@@ -140,8 +140,9 @@ function buildingAttribs(stride) {
   const P = buildingProgram, st = stride * 4; for (const [name, n, off] of [['aPos', 3, 0], ['aNorm', 3, 12], ['aCol', 3, 24], ['aPart', 1, 36], ['aInfo', 3, 40]]) { const loc = gl.getAttribLocation(P, name); if (loc < 0) continue; gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, n, gl.FLOAT, false, st, off); }
 }
 function rebuildBuildings() {
-  destroyBuildingMesh(); if (!LAYERS.buildings.length) return;
-  const m = HRDEMOsm.buildMesh(LAYERS.buildings, (x, z) => heightAt(clamp(x, -S.width / 2, S.width / 2), clamp(z, -S.depth / 2, S.depth / 2)), { extrude: LAYERS.extrude, scale: LAYERS.bscale, simple: LAYERS.simple });
+  destroyBuildingMesh(); const own = window.OzoneBuildLab ? OzoneBuildLab.placed() : [], all = own.length ? LAYERS.buildings.concat(own) : LAYERS.buildings; // with those set down from the Building Lab (4.8)
+  if (!all.length) return;
+  const m = HRDEMOsm.buildMesh(all, (x, z) => heightAt(clamp(x, -S.width / 2, S.width / 2), clamp(z, -S.depth / 2, S.depth / 2)), { extrude: LAYERS.extrude, scale: LAYERS.bscale, simple: LAYERS.simple });
   if (!m.indices.length) return;
   const vao = gl.createVertexArray(); gl.bindVertexArray(vao); const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, m.verts, gl.STATIC_DRAW);
   buildingAttribs(m.stride || 10);

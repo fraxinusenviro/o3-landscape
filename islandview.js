@@ -101,7 +101,7 @@
     ['Historical development',[['founded','Founded']],'The city grows outward through each period from its founding: pre-1800 lanes, Victorian grids, streetcar suburbs, post-war curves, infill and new towers. A Hybrid historical street pattern lays out each period in its own way.'],
     ['Land use and density',[['downtown','Downtown intensity (%)'],['height','Tallest building (m)',{step:2}],['resid','Residential density (%)'],['industry','Industry and port (%)'],['civic','Civic sites (%)'],['waterfront','Working waterfront (%)'],
       ['parks','Parkland (%)'],['canopy','Tree canopy (%)'],['vacant','Vacant land (%)'],['agri','Farmland fringe (%)'],['sprawl','Sprawl (%)']]],
-    ['Architectural character',[['style','Style'],['arch','Architecture seed',{number:1}],['density','Lot density (%)',{number:1}]]],
+    ['Architectural character',[['style','Style'],['massing','Building shape: corners, terraces, courts (%)'],['arch','Architecture seed',{number:1}],['density','Lot density (%)',{number:1}]]],
     ['Urban activity',[['pedestrians','Pedestrians (%)'],['traffic','Traffic (%)'],['transit','Public transit (%)'],['parking','Parking (%)'],['commerce','Commercial activity (%)'],['lighting','Street lighting (%)'],['rhythm','Follows the time of day',{check:1}]],
       'Seen in Travel: cars, buses and trams on the streets, people on the sidewalks, parked cars and car parks, street lamps. With the time of day on, the morning and evening rush come and go and the city lights up after dark (choose a sky look or set the Studio hour). These settings leave the streets and buildings as they are.'],
     ['People and street furniture',[['manner','Most people here are'],['furniture','Street furniture (%)'],['wear','Litter, graffiti and empty buildings (%)'],['mayhem','Mayhem: how far things fly, and odd wildlife (%)'],['works','Power lines, substation, power plant and lagoons',{check:1}]],
@@ -183,7 +183,7 @@
   /* THE CITY'S SETTINGS FROM INSIDE IT (2.3): islandflight.js shows these in its own panel. Look keeps the streets; the last group
    * lays them out anew. remake() generates the city again with what was changed and arrives in it where the visitor stood. */
   const SCENE=[
-    ['Look',[['style','Architectural style'],['height','Tallest building (m)',{step:2}],['arch','Architecture seed',{number:1}],['canopy','Tree canopy (%)'],['parks','Parkland (%)'],['furniture','Street furniture (%)'],['wear','Litter, graffiti and empty buildings (%)'],['works','Power lines, power plant and lagoons',{check:1}]]],
+    ['Look',[['style','Architectural style'],['massing','Building shape: corners, terraces, courts (%)'],['height','Tallest building (m)',{step:2}],['arch','Architecture seed',{number:1}],['canopy','Tree canopy (%)'],['parks','Parkland (%)'],['furniture','Street furniture (%)'],['wear','Litter, graffiti and empty buildings (%)'],['works','Power lines, power plant and lagoons',{check:1}]]],
     ['People and traffic',[['manner','Most people here are'],['mayhem','Mayhem: how far things fly, and odd wildlife (%)'],...PANELS[5][1]]],
     ['Layout (new streets)',[['pattern','Street pattern'],['pop','Population',{step:500}],['downtown','Downtown intensity (%)'],['resid','Residential density (%)'],['industry','Industry and port (%)'],['founded','Founded'],['setting','Setting']]]];
   function scenePanel(box,city,changed){

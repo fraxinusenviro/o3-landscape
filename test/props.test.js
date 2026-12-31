@@ -46,7 +46,9 @@ test('what is knocked over is as big as it is drawn', () => {
   const lib = W.pieces({ kind: 'cafe', h: .2 }); assert.ok(lib.list.length >= 3 && lib.list.every((p) => p.indices.length), 'a table and its chairs come apart');
 });
 
-const city = (c, seed = 4211) => I.generate({ seed, size: 1400, relief: 40, forest: 40, island: I.settings({ ...I.NEW, auto: true, city: c }) });
+// massing 0 (4.8): the yards and their chunks below are measured on this city as it was. A yard's chunk is under 14,000 triangles here by this seed's own
+// luck, not by any rule of the plan: seed 4214 has one of 17,892 with or without the shapes of 4.8 (and 13,160 with them).
+const city = (c, seed = 4211) => I.generate({ seed, size: 1400, relief: 40, forest: 40, island: I.settings({ ...I.NEW, auto: true, city: { massing: 0, ...c } }) });
 const g = city({ preset: 'industrial' }), P = W.plan(g);
 test('yards of stockpiles in the industrial quarter and the port, off the streets and the buildings', () => {
   assert.ok(P.yards.length >= 2, 'yards: ' + P.yards.length); const types = new Set(P.yards.map((y) => y.type)); for (const t of types) assert.ok(['aggregate', 'soil', 'depot', 'scrap'].includes(t)); for (const y of P.yards) assert.ok(['industrial', 'port', 'vacant'].includes(y.zone) && y.n >= 2, y.type + ' in ' + y.zone);

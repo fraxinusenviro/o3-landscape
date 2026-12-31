@@ -19,16 +19,18 @@
 
   /* ---------------------------------------------------------------------------------------------- the ground it is laid over */
   /** What may be pulled down to make room: low, of no great size, and nobody's landmark. */
-  const plain = (b) => (b.height || 9) < 17 && Math.max(b.w || 8, b.depth || 8) < 46 && !b.landmark && !b.keep;
+  // (4.8) A lot is weighed as the building it was given: by its whole height where its upper floors are now tiers (b.lotHeight), and
+  // without the wings, terraces and crowns buildgen.js has added to it (b.more), which go where their building goes.
+  const tall = (b) => b.lotHeight || b.height || 9, plain = (b) => tall(b) < 17 && Math.max(b.w || 8, b.depth || 8) < 46 && !b.landmark && !b.keep;
   function land(g, keep) {
     const { n, span, cell, H } = g, c = 12, M = Math.ceil(span / c), far = new Float32Array(M * M).fill(1e3), id = (x, z) => clamp(Math.floor((z + span / 2) / c), 0, M - 1) * M + clamp(Math.floor((x + span / 2) / c), 0, M - 1);
     const y = (x, z) => { const i = clamp((x + span / 2) / cell, 0, n - 1.001), j = clamp((z + span / 2) / cell, 0, n - 1.001), k = Math.floor(i) + n * Math.floor(j), a = i % 1, b = j % 1; return (H[k] * (1 - a) + H[k + 1] * a) * (1 - b) + (H[k + n] * (1 - a) + H[k + n + 1] * a) * b; };
     const bar = (x, z, r) => { for (let u = x - r; u <= x + r; u += c) for (let v = z - r; v <= z + r; v += c) far[id(u, v)] = 0; };
-    const soft = new Map(), S = 40; for (const b of g.buildings) if (plain(b)) { const k = Math.floor(b.x / S) * 4096 + Math.floor(b.z / S); if (!soft.has(k)) soft.set(k, []); soft.get(k).push(b); }
-    const homes = (x, z, R) => { let n = 0; for (let u = Math.floor((x - R) / S); u <= Math.floor((x + R) / S); u++) for (let v = Math.floor((z - R) / S); v <= Math.floor((z + R) / S); v++) for (const b of soft.get(u * 4096 + v) || []) if (Math.hypot(b.x - x, b.z - z) < R) n += .5 + (b.height || 9) * (b.w || 8) * (b.depth || 8) / 1400; return n; };
+    const soft = new Map(), S = 40, lots = g.buildings.filter((b) => !b.more); for (const b of lots) if (plain(b)) { const k = Math.floor(b.x / S) * 4096 + Math.floor(b.z / S); if (!soft.has(k)) soft.set(k, []); soft.get(k).push(b); }
+    const homes = (x, z, R) => { let n = 0; for (let u = Math.floor((x - R) / S); u <= Math.floor((x + R) / S); u++) for (let v = Math.floor((z - R) / S); v <= Math.floor((z + R) / S); v++) for (const b of soft.get(u * 4096 + v) || []) if (Math.hypot(b.x - x, b.z - z) < R) n += .5 + tall(b) * (b.w || 8) * (b.depth || 8) / 1400; return n; };
     const near = (x, z, R) => { for (let u = Math.floor((x - R - 30) / S); u <= Math.floor((x + R + 30) / S); u++) for (let v = Math.floor((z - R - 30) / S); v <= Math.floor((z + R + 30) / S); v++) for (const b of every.get(u * 4096 + v) || []) { const d = Math.hypot(b.x - x, b.z - z) - Math.max(b.w || 8, b.depth || 8) / 2; if (d < R && d > HALF - 2) return true; } return false; }; // beside it: what is under it goes
-    const every = new Map(); for (const b of g.buildings) { const k = Math.floor(b.x / S) * 4096 + Math.floor(b.z / S); if (!every.has(k)) every.set(k, []); every.get(k).push(b); }
-    for (const b of g.buildings) { if (plain(b)) continue; const w = (b.w || 8) / 2, d = (b.depth || 8) / 2, a = b.angle || 0, cs = Math.cos(a), sn = Math.sin(a); for (let u = -w; u <= w + .1; u += Math.max(4, w)) for (let v = -d; v <= d + .1; v += Math.max(4, d)) far[id(b.x + u * cs - v * sn, b.z + u * sn + v * cs)] = 0; }
+    const every = new Map(); for (const b of lots) { const k = Math.floor(b.x / S) * 4096 + Math.floor(b.z / S); if (!every.has(k)) every.set(k, []); every.get(k).push(b); }
+    for (const b of lots) { if (plain(b)) continue; const w = (b.w || 8) / 2, d = (b.depth || 8) / 2, a = b.angle || 0, cs = Math.cos(a), sn = Math.sin(a); for (let u = -w; u <= w + .1; u += Math.max(4, w)) for (let v = -d; v <= d + .1; v += Math.max(4, d)) far[id(b.x + u * cs - v * sn, b.z + u * sn + v * cs)] = 0; }
     for (const q of keep) bar(q.x, q.z, q.r);
     for (const r of g.roads) if (r.track) for (const p of r.line) bar(p[0], p[1], r.half);
     for (const e of [1, -1]) for (let q = 0; q < M * M; q++) { const k = e > 0 ? q : M * M - 1 - q, i = k % M, j = (k - i) / M, see = (a, b, d) => { if (i + a >= 0 && i + a < M && j + b >= 0 && j + b < M) far[k] = Math.min(far[k], far[k + b * M + a] + d); }; see(-e, 0, c); see(0, -e, c); see(-e, -e, c * 1.414); see(e, -e, c * 1.414); }
@@ -236,7 +238,7 @@
     const strip = (x, z, m) => { const q = F.near(x, z); if (!q) return false; const a = Math.abs(q.w); if (a < HALF + m) return true; return F.ramps.some((r) => { const d = r.d(q.s); return r.side === (q.w < 0 ? -1 : 1) && d > -2 && d < r.L && Math.abs(a - r.w(d)) < RAMP + m; }); }; F.strip = strip;
     /** Does it lie on the ground there, or so low over it that nothing has the room to grow? */
     F.low = (x, z, y) => { const q = F.near(x, z); if (!q) return false; const a = Math.abs(q.w); if (a < HALF + .8) return F.y(q.s) - y < 2.4; for (const r of F.ramps) if (r.side === (q.w < 0 ? -1 : 1)) { const d = r.d(q.s); if (d > -2 && d < r.split && Math.abs(a - r.w(d)) < RAMP + .4) return true; } return false; };
-    const gone = g.buildings.filter((b) => edges(b).some((e) => strip(e[0], e[1], 2.2))); const parcels = new Set(gone.map((b) => b.parcel).filter((v) => v != null)), out = new Set(gone); if (parcels.size) for (const b of g.buildings) if (b.part && parcels.has(b.parcel)) out.add(b); F.gone = [...out]; g.buildings = g.buildings.filter((b) => !out.has(b));
+    const gone = g.buildings.filter((b) => edges(b).some((e) => strip(e[0], e[1], 2.2))); const parcels = new Set(gone.map((b) => b.parcel).filter((v) => v != null)), out = new Set(gone); if (parcels.size) for (const b of g.buildings) if ((b.part || b.more) && parcels.has(b.parcel)) out.add(b); F.gone = [...out]; g.buildings = g.buildings.filter((b) => !out.has(b));
     const P = g.city.works, A = g.city.activity, lost = (x, z) => F.gone.some((b) => Math.abs(b.x - x) < 40 && Math.abs(b.z - z) < 40 && Math.hypot(b.x - x, b.z - z) < Math.max(b.w || 8, b.depth || 8) * .72 + 1);
     if (P) {
       const tall = /tree|sign|signal|billboard|light|shelter|sculpture|column|pylon|giant|roof|blade|mural/, take = (q) => { const p = F.near(q.x, q.z), under = p && Math.abs(p.w) < HALF && F.up(p.s) && !F.shut[Math.round(p.s / F.step) % F.n]; return strip(q.x, q.z, .8) && !(under && !tall.test(q.kind)) || lost(q.x, q.z); };

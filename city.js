@@ -1,9 +1,9 @@
 /* City Creator: Atlantic Harbour (1.0) and City Creator 2.0. Local metres, x east and z south. Plain data crosses the
  * existing island worker boundary. No DOM, renderer or camera dependency. */
 (function(root,factory){
-  if(typeof module==='object'&&module.exports)module.exports=factory(require('./procworld'));
-  else root.OzoneCity=factory(root.OzoneProcWorld);
-})(typeof self==='object'?self:this,function(PW){
+  if(typeof module==='object'&&module.exports)module.exports=factory(require('./procworld'),require('./buildgen'));
+  else root.OzoneCity=factory(root.OzoneProcWorld,root.OzoneBuildGen);
+})(typeof self==='object'?self:this,function(PW,BG){
   'use strict';
   const clamp=t=>Math.min(1,Math.max(0,t));
   function random(seed){
@@ -166,6 +166,8 @@
     ['parks','pk',0,40],['canopy','ca',0,80],['vacant','va',0,40],['agri','ag',0,100],['sprawl','sp',0,100],
     // 5 · architectural character
     ['style','st',STYLES],
+    // how much more shape a lot's building is given (4.8, buildgen.js articulate): 0 leaves every building as it was before 4.8
+    ['massing','mg',0,100],
     // 6 · urban activity (does not change the streets or buildings)
     ['pedestrians','pe',0,100],['traffic','tr',0,100],['transit','tn',0,100],['parking','pg',0,100],['commerce','cm',0,100],['lighting','lt',0,100],['rhythm','ry',0,1],
     // 7 · street furniture, the utilities (cityworks.js) and how its people talk (citypeople.js) (2.3)
@@ -177,7 +179,7 @@
   const BASE={arch:314,density:100,extent:0,orient:360,place:0,px:50000,pz:50000,wetlands:1,flood:1,setback:30,slope:20,relief:30,regularity:70,curvature:15,
     blockL:130,blockW:80,conform:50,hierarchy:50,connect:70,culdesac:10,bridges:50,founded:0,downtown:50,height:40,resid:50,industry:10,civic:5,waterfront:50,
     parks:10,canopy:30,vacant:5,agri:40,sprawl:40,centres:'single',pattern:'grid',setting:'coastal',style:'maritime',pop:10000,
-    pedestrians:50,traffic:50,transit:40,parking:50,commerce:50,lighting:70,rhythm:1,furniture:60,works:1,manner:'unhinged',wear:35,mayhem:60};
+    pedestrians:50,traffic:50,transit:40,parking:50,commerce:50,lighting:70,rhythm:1,furniture:60,works:1,manner:'unhinged',wear:35,mayhem:60,massing:50};
   /** The six starting cities: procedural interpretations of regional settlement patterns, not maps of real places. */
   const PRESETS={
     harbour:{name:'Atlantic Harbour',after:'Halifax',pop:150000,setting:'estuary',pattern:'historic',centres:'poly',founded:0,relief:35,slope:20,regularity:65,curvature:15,blockL:120,blockW:80,conform:55,hierarchy:60,connect:70,culdesac:15,bridges:55,downtown:65,height:70,resid:50,industry:12,civic:6,waterfront:70,parks:10,canopy:35,vacant:4,agri:30,sprawl:50,style:'maritime',pedestrians:60,traffic:60,transit:55,parking:50,commerce:60,lighting:75},
@@ -198,6 +200,8 @@
       if(Array.isArray(a))out[key]=a.includes(src[key])?src[key]:Number.isInteger(+src[key])&&a[+src[key]]?a[+src[key]]:d;
       else out[key]=num2(src[key],a,b,d);
     }
+    // A city made before 4.8 (a complete description, kept in a saved game or a project) says nothing of massing: its buildings stay as they were.
+    if(c.v===2&&c.massing===undefined)out.massing=0;
     out.preset=pre;return out;
   }
   /** A preset's city, keeping the seeds and the lot density of `keep`. */
@@ -215,6 +219,7 @@
   function decode2(s){
     const m=/^c2-([a-z0-9-]+)$/.exec(String(s||''));if(!m)return null;const o={};
     for(const t of m[1].split('-')){const q=/^([a-z]{2})(\d+)$/.exec(t);if(!q)continue;const f=FIELDS.find(f=>f[1]===q[1]);if(f)o[f[0]]=Array.isArray(f[2])?f[2][+q[2]]:+q[2];}
+    if(o.massing===undefined)o.massing=0; // an id written before 4.8: the buildings it had
     return normalize2(o);
   }
   /** The urban extent (km²): as set, or from the population at the density the land use asks for. */
@@ -768,17 +773,17 @@
     // The building's footprint and tiers (1.92): an L or U plan on a deep lot, a cut corner in the centre, a podium and
     // a tower set back above it, a top floor set back from the street. Local plan: s along the street, t away from it
     // (t = -d/2 is the street face). Upper tiers are parts (OSM's building:part): minHeight, inside the footprint.
-    function massing(b,{d,per,tower,ux,uz,nx,nz,ht,apt},r){
+    function massing(b,{d,per,tower,ux,uz,nx,nz,ht,apt},r,more){
       const w=b.w/2,dd=b.depth/2,cx=b.x,cz=b.z,at=([s,t])=>[Math.round((cx+ux*s+nx*t)*100)/100,Math.round((cz+uz*s+nz*t)*100)/100];
       const ring=L=>{const q=L.map(at);q.push(q[0].slice());return [q];};
       b.facade=facadeOf(style,per,d,tower,ht);
       const civic=d===D_.civic,centre=d===D_.centre||d===D_.market,deep=b.depth>=17&&b.w>=20;
-      let plan=null;
+      let plan=null,notch=null;
       if((apt||civic||centre&&!tower)&&deep&&r()<(civic?.6:apt?.5:.3)){
         // The notch of a U starts behind the lot's centre, so the centre stays inside the building.
         const a=Math.max(7,Math.min(b.w*.3,11)),t0=Math.max(1,-dd+Math.max(7,Math.min(b.depth*.45,12)));
         if(b.w-2*a>=6&&r()<(style==='european'||style==='mediterranean'||civic?.65:.35))
-          plan=[[-w,-dd],[w,-dd],[w,dd],[w-a,dd],[w-a,t0],[-w+a,t0],[-w+a,dd],[-w,dd]],b.form='U';
+          plan=[[-w,-dd],[w,-dd],[w,dd],[w-a,dd],[w-a,t0],[-w+a,t0],[-w+a,dd],[-w,dd]],b.form='U',notch={a,t0};
         else{const sd=r()<.5?1:-1,s0=sd*(w-Math.max(7,b.w*.45));plan=sd>0?[[-w,-dd],[w,-dd],[w,t0],[s0,t0],[s0,dd],[-w,dd]]:[[-w,-dd],[w,-dd],[w,dd],[s0,dd],[s0,t0],[-w,t0]];b.form='L';}
       }else if(centre&&!tower&&b.w>=14&&r()<.28){
         const c=Math.min(4,b.w*.2),sd=r()<.5?1:-1;
@@ -797,6 +802,14 @@
       }else if(!plan&&(centre||apt)&&ht>=14&&per>=3&&r()<.45){
         // A top floor set back from the street.
         const top=3.2,H0=b.height;b.height=Math.round((H0-top)*10)/10;part(1,.8,2.4,.8,H0-top-1.2,H0);
+      }
+      /* MORE SHAPE (4.8, buildgen.js): rounded and cut corners, pavilions, terraces, a court, a tower's shaft and crown, a
+       * house's ell. Drawn from a stream of its own (`more`), after everything above and inside the lot it was given, so the
+       * lots, the colours and the draws above are as they were; with massing at 0 nothing is asked. */
+      if(BG&&more&&C.massing>0){
+        const district=civic?'civic':d===D_.centre?'centre':d===D_.market?'market':d===D_.residential?'residential':'works';
+        out.push(...BG.articulate({b,parts:out.slice(1),plan,notch,w:b.w,depth:b.depth},{district,family:b.facade,tower,home:d===D_.residential&&!apt,apt,per,style,ht,
+          at,world:ring,local:([x,z])=>[(x-cx)*ux+(z-cz)*uz,(x-cx)*nx+(z-cz)*nz]},more,C.massing/100));
       }
       return out;
     }
@@ -835,7 +848,7 @@
             const height=Math.round((ht*(.9+.2*rnd()))*10)/10;
             parcels.push({id:'p'+id,street:r.name,district,period:PERIODS[per].id});
             const b={id:'city-'+id,parcel:'p'+id,x:cx0,z:cz0,w:bw,depth:dp,angle:Math.atan2(uz,ux),rings:[P.map(([x,z])=>[Math.round(x*100)/100,Math.round(z*100)/100])],height,colour,district:d===D_.industrial?'port':district==='centre'&&!tower&&ht<14?'market':district,period:PERIODS[per].id,source:'City'};
-            buildings.push(...massing(b,{d,per,tower,ux,uz,nx,nz,ht,apt:d===D_.residential&&bw>=22&&ht>=10},random(seed*131+id*7919+7)));
+            buildings.push(...massing(b,{d,per,tower,ux,uz,nx,nz,ht,apt:d===D_.residential&&bw>=22&&ht>=10},random(seed*131+id*7919+7),random(seed*977+id*104729+13)));
           }
         }
     }

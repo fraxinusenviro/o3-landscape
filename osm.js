@@ -221,16 +221,19 @@
         if (under) face([[pts[i][0], y0, pts[i][1]], [pts[j][0], y0, pts[j][1]], [out[j][0], y0, out[j][1]], [out[i][0], y0, out[i][1]]], c, 6, [0, -1, 0]); }
     }
     function trims(fam, pts, wall, floor, base, top, minH) {
-      const [cp, ch, sp, pp, pier] = TRIM[fam] || TRIM[4], lum = wall[0] * .3 + wall[1] * .55 + wall[2] * .15;
+      let [cp, ch, sp, pp, pier] = TRIM[fam] || TRIM[4], courses = 1, strg = 0; const lum = wall[0] * .3 + wall[1] * .55 + wall[2] * .15, own = curTrim;
+      // A building may ask for its own (4.8, buildgen.js): b.trim { cornice: [projection, height, courses], string, plinth, corner }.
+      if (own) { if (own.cornice) { cp = +own.cornice[0] || 0; ch = +own.cornice[1] || .3; courses = Math.max(1, Math.min(4, own.cornice[2] | 0 || 1)); } if (own.string != null) strg = +own.string || 0; if (own.plinth != null) pp = +own.plinth || 0; if (own.corner === 'none') pier = 0; else if (own.corner === 'pier' || own.corner === 'quoins') pier = pier || .42; }
       const stone = fam === 7 ? wall.map((v) => v * .78) : fam === 3 ? wall.map((v) => Math.min(1, v * 1.1)) : lum > .72 ? [.80, .78, .72] : [.88, .86, .80];
-      if (cp && top - floor > 4) band(pts, cp, top - ch, top, stone);
+      if (cp && top - floor > 4) for (let i = 0; i < courses; i++) band(pts, cp * (i + 1) / courses, top - ch + ch * i / courses, top - ch + ch * (i + 1) / courses, stone, i === 0); // in courses, each standing out past the one below
+      if (strg > 0) for (let y = floor + 3.5; y < top - (cp ? ch : 0) - 1.2; y += 3.5) band(pts, strg, y - .1, y + .14, stone);
       // The string course over the ground floor is drawn by the shaders (as are those over the other floors): geometry
       // for it would nearly double a city's walls.
-      if (pp && !minH && top - floor > 9) band(pts, pp, base, floor + 0.42, fam === 7 ? found7 : [.58, .57, .54], false); // on the larger blocks; the shaders darken the rest's base
+      if (pp && !minH && (top - floor > 9 || own && own.plinth != null)) band(pts, pp, base, floor + 0.42, fam === 7 ? found7 : [.58, .57, .54], false); // on the larger blocks; the shaders darken the rest's base
       if (pier) for (let i = 0; i < pts.length; i++) { // the convex corners only
         const p = pts[(i + pts.length - 1) % pts.length], c = pts[i], q = pts[(i + 1) % pts.length];
-        if ((c[0] - p[0]) * (q[1] - c[1]) - (c[1] - p[1]) * (q[0] - c[0]) <= 0) continue;
-        const e = [q[0] - c[0], q[1] - c[1]], l = Math.hypot(e[0], e[1]) || 1;
+        const turn = (c[0] - p[0]) * (q[1] - c[1]) - (c[1] - p[1]) * (q[0] - c[0]); if (turn <= 0) continue;
+        const e = [q[0] - c[0], q[1] - c[1]], l = Math.hypot(e[0], e[1]) || 1; if (turn < .5 * l * Math.hypot(c[0] - p[0], c[1] - p[1])) continue; // not where the wall only bends, as round a rounded corner
         const u = [e[0] / l, e[1] / l], v = [-u[1], u[0]], y0 = minH ? floor : floor + 0.42, y1 = top - (cp ? ch : 0);
         const P = [[-pier, -pier], [pier, -pier], [pier, pier], [-pier, pier]].map(([s, t]) => [c[0] + u[0] * s + v[0] * t, c[1] + u[1] * s + v[1] * t]), ws = signedArea(P) > 0 ? 1 : -1;
         // Only the two faces outside the walls (the other two are inside the building), and no top: it is under the cornice.
@@ -238,7 +241,7 @@
         for (let k = 0; k < 4; k++) { const a = P[k], bq = P[(k + 1) % 4], nx = (bq[1] - a[1]) * ws, nz = -(bq[0] - a[0]) * ws, nl = Math.hypot(nx, nz) || 1;
           if ((nx * n1[0] + nz * n1[1]) / nl > .3 || (nx * n2[0] + nz * n2[1]) / nl > .3) wallQuad(a, bq, y0, y1, y0, y1, stone, 6, ws); } }
     }
-    const found7 = [.42, .26, .21];
+    const found7 = [.42, .26, .21]; let curTrim = null;
     /* A RUIN (2.4): what is left of the walls, ragged along the top and lowest where a corner has gone, a wall's thickness to
      * them; what was the roof and the floors lies in a heap inside. The windows are holes (buildings.js: 128 in the material). */
     function ruin(pts, floor, base, top, wall, r) {
@@ -269,7 +272,7 @@
       const tri = triangulate(outer); if (!tri.tris || !tri.tris.length) continue;
       const pts = signedArea(tri.pts) > 0 ? tri.pts : tri.pts.slice().reverse(), area = Math.abs(signedArea(pts)); // pts: signedArea > 0, so the edge's right side is outward
       let gmin = Infinity, gmax = -Infinity, gsum = 0; for (const [x, z] of pts) { const g = ground(x, z); gmin = Math.min(gmin, g); gmax = Math.max(gmax, g); gsum += g; }
-      const gmean = gsum / pts.length, k = hash(String(b.id ?? pts[0][0] + ',' + pts[0][1])), r = (n) => { const x = Math.sin((k * 1000 + 1) * (n + 1) * 12.9898) * 43758.5453; return x - Math.floor(x); }; // stable draws per building
+      const gmean = gsum / pts.length, k = hash(String(b.like ?? b.id ?? pts[0][0] + ',' + pts[0][1])), r = (n) => { const x = Math.sin((k * 1000 + 1) * (n + 1) * 12.9898) * 43758.5453; return x - Math.floor(x); }; // stable draws per building
       const hgt = (b.height || nominalHeight(b)) * scale, minH = (b.minHeight || 0) * scale, ob = orientedRect(pts), rect = ob ? area / Math.max(1e-6, ob.A) : 0;
       const colour = b.colour && /^#[0-9a-f]{6}$/i.test(b.colour) ? [parseInt(b.colour.slice(1, 3), 16) / 255, parseInt(b.colour.slice(3, 5), 16) / 255, parseInt(b.colour.slice(5, 7), 16) / 255] : null;
       if (!extrude) { // the flat footprint on the ground
@@ -286,6 +289,9 @@
       }
       if (b.district === 'market') form = 'block';
       if (form === 'gambrel' && area < 70) form = 'gable';
+      // A building may say what it is built as (4.8, buildgen.js): b.build, one of the forms above.
+      if (b.build && !opts.simple && (b.build === 'block' || ob && !minH && ['shed', 'gable', 'hip', 'gambrel', 'lowgable', 'complex'].includes(b.build))) form = b.build;
+      curTrim = b.trim || null;
       const fx = BF ? BF.pick(b, { form, area, hgt, minH, ob, rect, pts }, lots) : null;
       const house = form !== 'block', barn = form === 'lowgable' || (form === 'gambrel' && area >= 420);
       const mat = b.district === 'market' ? 5 : house ? (barn ? (form === 'gambrel' ? 0 : 4) : r(4) < 0.22 ? 1 : 0) : [2, 2, 3, 3, 4][Math.floor(r(4) * 5)];
@@ -341,11 +347,11 @@
         // ---- the outline's own walls: a house of a complex plan, or a block
         let roofIn = null; const pitchC = (24 + r(8) * 14) * Math.PI / 180, d = form === 'complex' && ob ? Math.min(ob.W * 0.42, 3.4) : 0;
         let dd = d; if (form === 'complex') { while (dd >= 1.1 && !(roofIn = inset(pts, dd))) dd *= 0.8; if (!roofIn) form = 'block'; } // the deepest inset the plan's narrowest wing allows
-        const rise = roofIn ? dd * Math.tan(pitchC) : 0, parapet = form === 'block' && !minH && !opts.simple ? 0.6 + r(8) * 0.6 : 0;
+        const rise = roofIn ? dd * Math.tan(pitchC) : 0, parapet = form !== 'block' || opts.simple ? 0 : Number.isFinite(b.parapet) ? Math.max(0, b.parapet) : minH ? 0 : 0.6 + r(8) * 0.6; // b.parapet: its own (4.8)
         const top = form === 'block' ? Math.max(floor + 2.6, gmean + hgt) : floor + Math.max(2.6, Math.min(hgt - rise * 0.55, hgt * 0.8));
         if (fx && fx.any && form === 'block' && BF.block(T, fx, G, top, parapet, opts.meta)) { forms[form] = (forms[form] || 0) + 1; count++; continue; } // one of buildforms.js
         for (let i = 0; i < pts.length; i++) { const a = pts[i], bb = pts[(i + 1) % pts.length]; if (!minH) wallQuad(a, bb, base, sill, base, sill, found, 4, 1); wallQuad(a, bb, sill, top + parapet, sill, top + parapet, wall, 0, 1); }
-        if (fam && form === 'block' && !opts.simple) trims(fam, pts, wall, floor, base, top + parapet, minH);
+        if ((fam || curTrim) && form === 'block' && !opts.simple) trims(fam, pts, wall, floor, base, top + parapet, minH);
         if (opts.meta) opts.meta.push({ b, pts, floor, top: top + parapet, seed: k, mat: wmat, family: fam });
         if (roofIn) {
           const ovp = inset(pts, -0.4) || pts, ye = top - 0.4 * Math.tan(pitchC), yr = top + rise;

@@ -4,6 +4,41 @@ Newest first. Each entry is `version: title, subtitle`, as on its commit.
 
 <!-- NEW: the next entry goes here, above the last -->
 
+## 4.8.0: buildings with more shape, and a Building Lab
+
+After Metropolygonia's generator: geometry from explicit rules, settings that can be edited and a seed that repeats. One new file
+(`buildgen.js`) holds the plan tools and the description of a building, and both the city and a new lab use it.
+
+- **The city's buildings have more shape** (`city.js` massing, `buildgen.js` articulate), in the City Creator's islands, the Studio squares
+  cut from them, and the cities of Pigeon City's random games and free play. On the lots a city already had: corners rounded (Art Deco, modern and Nordic streets) or cut;
+  pavilions along a street face, the door's bay always at the face; upper floors stepped back in one terrace or two; a U closed at
+  the back by a lower wing, which makes a court; towers with eight-sided or round-cornered shafts, and a crown on the tallest; houses
+  with an ell, hipped from their own outline. Every draw is from a stream of the lot's own, apart from the one that laid the lot
+  out, and everything stays inside the lot: the streets, lots, colours, families and ids of a city are what they were.
+- **Building shape (%)** is a setting of the City Creator (Architectural character, and Look). A new city has it at 50; at 0 a city is
+  the city of 4.7, corner for corner. **A city made before this keeps its buildings**: an id with no `mg` in it, and a city kept
+  whole in a saved game or a project, are read as 0.
+- **The story's city of Pigeon City is not changed** (its massing is 0). Its places, its freeway and its wind farm were laid among
+  the buildings it has: with the new shapes the freeway takes another way round and no turbine finds open ground, so the story
+  keeps its city until its places have been looked at again. The freeway now weighs a lot by the building it was given (its
+  whole height where the upper floors are tiers, and not the wings and terraces added to it), which keeps its way steadier.
+- **What it costs.** A metropolis of 13,600 buildings goes from 795,000 triangles to 861,000 (8%) at 50, and to 924,000 (16%) at 100.
+- **Building Lab** (`buildlab.js`; Home, under the labs, and the Studio's environment menu). One building from settings and a seed:
+  nine footprints (rectangle, row housing, projected bays, pavilions, L, U, T, enclosed court, articulated), floors, cut and
+  rounded corners (how many, how large, which first), tiers stepped back on all sides or from the street, the eight facade families,
+  glass and concrete walls, a shop-front ground floor, colour, a cornice in courses, string courses, plinth and corner piers, the
+  parapet, twenty roofs and planted roofs. Eleven building types to start from, each a set of those settings and nothing more;
+  Randomise draws another variant of the type (with Custom, only another seed). It is meshed by `osm.js` and drawn by `buildings.js`, so the preview is the building
+  the City Explorer and Studio draw; Solid or Wireframe, by day, at dusk and at night.
+- **Place in Studio.** A building is set down on the ground of the scene or project that is open by a click, facing the way asked.
+  It is kept with that terrain in this browser as its settings (a string of about 160 letters, `b1-…`), made again when the terrain
+  is opened, and drawn and shadowed with Studio's other buildings.
+- **Export.** A `.glb` (metres, y up, a material for each part and colour, window panes on masonry walls) and the settings as JSON.
+  The string can be copied and loaded again.
+- **For any building** (`osm.js` buildMesh): `b.trim` (its own cornice, string course, plinth and corners), `b.parapet`, `b.build` (the
+  form it is built as) and `b.like` (the building whose seed it shares, so a wing or a tier has its walls). One that asks for none
+  is meshed as before. A corner that is only a bend in a wall, as round a rounded corner, has no pier.
+
 ## 4.7.3: a wind farm, the great houses in town, and a freeway of the land
 
 - **A wind farm** (`windfarm.js`). The turbine of the Structures library (139 m to the tip) stands where one would be built: up to six on the highest

@@ -13,6 +13,7 @@ What a place is: a real-terrain square, a generated island, a planet, a city and
 | `bogs.js` | PATTERNED BOGS AND FENS (2.15) |
 | `boulders.js` | big rock (boulders.js) |
 | `buildforms.js` | BUILDING FORMS (4.7): glass and concrete, more roof lines, and roofs that are planted. osm.js buildMesh reads a footprint for its form and builds it; this file is what it builds when a building is one |
+| `buildgen.js` | BUILDING GENERATOR (4.8) |
 | `buildings.js` | BUILDINGS' MATERIALS: what walls, roofs, street furniture and works are made of, for both views (2.3). osm.js builds the same mesh for the City Explorer (islandflight.js) and the Studio (layers.js); t |
 | `channel.js` | watercourse channels (HRDEMChannel) |
 | `city.js` | City Creator: Atlantic Harbour (1.0) and City Creator 2.0. Local metres, x east and z south. Plain data crosses the existing island worker boundary. No DOM, renderer or camera dependency. |
@@ -243,6 +244,7 @@ Where reusable resources are made and managed.
 | `assetlib.js` | the Asset Library (1.79) |
 | `assetview.js` | the asset viewer (assetview.js; classic script, before assetlib.js) |
 | `terrainlab.js` | OZONE Terrain Lab (1.94; glacial till 1.97) |
+| `buildlab.js` | OZONE Building Lab (4.8) |
 | `vegapp.js` | Procedural Vegetation Engine integration |
 | `veglab.js` | the Vegetation Lab's workbench, the parts that need no page (veglab.js) |
 

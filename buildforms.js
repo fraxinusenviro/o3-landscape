@@ -203,7 +203,7 @@
     if (roof === 'taper') for (let i = 0; i < n; i++) { const j = (i + 1) % n, a = pts[i], q = pts[j]; T.face([[a[0], wallTop, a[1]], [q[0], wallTop, q[1]], [inn[j][0], top, inn[j][1]], [inn[i][0], top, inn[i][1]]], wallC, part, [q[1] - a[1], 0, -(q[0] - a[0])]); }
     if (roof === 'slant' && skin === 7) slab(T, pts, yT, wallC, 7);
     T.info(was);
-    if (!skin && fam) T.trims(fam, pts, wall, floor, base, wallTop, minH);
+    if (!skin && (fam || b.trim)) T.trims(fam, pts, wall, floor, base, wallTop, minH);
     if (meta) meta.push({ b, pts, floor, top: yT ? top : wallTop, seed: k, mat: G.wmat, family: skin ? 0 : fam });
     const metal = [[.3, .32, .34], [.46, .5, .52], [.25, .33, .3], [.5, .3, .22]][Math.floor(r(205) * 4)], taken = [];
     if (roof === 'mansard') { const o = T.kind(2), slate = r(206) < .6 ? [.36, .38, .42] : [.3, .31, .34]; skirt(T, T.inset(pts, -.12) || pts, wallTop - .05, inn, top, slate, 2); T.kind(o); T.flatTop(inn, top, [.4, .41, .43], 1);

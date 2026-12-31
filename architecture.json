@@ -10,6 +10,7 @@
         "bogs",
         "boulders",
         "buildforms",
+        "buildgen",
         "buildings",
         "channel",
         "city",
@@ -236,6 +237,7 @@
             "assetlib",
             "assetview",
             "terrainlab",
+            "buildlab",
             "vegapp",
             "veglab"
           ]

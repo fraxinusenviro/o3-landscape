@@ -89,9 +89,11 @@ test('the same seed is the same city: footprints, heights and ids as they were, 
   const g = city('village'), again = I.generate({ seed: 42, size: 1000, relief: 1, island: I.settings({ city: { preset: 'village' } }) });
   const print = (bs) => bs.map((b) => [b.id, b.parcel, b.height, b.minHeight || 0, b.district, b.facade, b.rings[0].map((p) => p.join(',')).join(' ')].join('|'));
   assert.deepEqual(print(again.buildings), print(g.buildings));
-  // What 4.6 made of this seed (city.js is not touched by any of this): the count, and a sum over every corner.
-  let sum = 0; for (const b of g.buildings) for (const p of b.rings[0]) sum += p[0] * 3 + p[1] * 7 + (b.height || 0);
-  assert.equal(g.buildings.length, 625); assert.equal(Math.round(sum), WAS.village);
+  // What 4.6 made of this seed (city.js is not touched by any of 4.7): the count, and a sum over every corner. Since 4.8 that is
+  // the city with its massing at 0; a new city's buildings are given more shape (buildgen.js; test/buildgen.test.js).
+  const old = I.generate({ seed: 42, size: 1000, relief: 1, island: I.settings({ city: { preset: 'village', massing: 0 } }) });
+  let sum = 0; for (const b of old.buildings) for (const p of b.rings[0]) sum += p[0] * 3 + p[1] * 7 + (b.height || 0);
+  assert.equal(old.buildings.length, 625); assert.equal(Math.round(sum), WAS.village);
   const before = JSON.stringify(g.buildings), m = O.buildMesh(g.buildings, () => 3); assert.equal(JSON.stringify(g.buildings), before, 'buildMesh leaves the buildings alone');
   sound(m, 'village'); const twice = O.buildMesh(again.buildings, () => 3); assert.deepEqual(twice.verts, m.verts); assert.deepEqual(twice.roofs, m.roofs);
 });
@@ -110,8 +112,11 @@ test('which buildings are glass or concrete is theirs alone: the same whatever t
   // In the mesh: the towers downtown that are glass have glass walls, their lots' ids and nothing else deciding it.
   const m = O.buildMesh(g.buildings, () => 3); assert.ok(m.roofs.glass > 300 && m.roofs.concrete > 200, JSON.stringify(m.roofs));
   for (const name of ['sawtooth', 'barrel', 'dome', 'mansard', 'hipped', 'slant', 'taper', 'ziggurat', 'mast', 'green', 'garden', 'dormer', 'halfhip']) assert.ok(m.roofs[name] > 0, name + ' is somewhere in a metropolis: ' + JSON.stringify(m.roofs));
-  // What it costs: a city's mesh stays within what it was by a sixth (700,942 triangles at 4.6).
-  assert.ok(m.indices.length / 3 < 700942 * 1.17, 'triangles: ' + m.indices.length / 3);
+  // What it costs: a city's mesh stays within what it was by a sixth (700,942 triangles at 4.6) with its massing at 0, and by a
+  // quarter with the corners, terraces, courts and crowns of 4.8 (buildgen.js) at their usual share.
+  const plain = O.buildMesh(I.generate({ seed: 42, size: 1000, relief: 1, island: I.settings({ city: { preset: 'metro', massing: 0 } }) }).buildings, () => 3);
+  assert.ok(plain.indices.length / 3 < 700942 * 1.17, 'triangles, massing 0: ' + plain.indices.length / 3);
+  assert.ok(m.indices.length / 3 < 700942 * 1.25, 'triangles: ' + m.indices.length / 3);
 });
 
 test('a roof something stands on stays flat, and a tower\'s crown is only on its top tier', () => {

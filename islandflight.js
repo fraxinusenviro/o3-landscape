@@ -1689,6 +1689,9 @@
      * CHUNK squares near the eye, the poles and their wires by larger ones, the works and the pylons from as far as they are
      * seen; one new piece a frame at most, nearest first. */
     const WK=root.OzoneCityWorks,works=g.city&&WK?WK.plan(g):null,built=new Map();
+    if(works&&root.OzoneCityFurnish){const FU=root.OzoneCityFurnish,p0=surface.perch,s0=surface.solids,up=(x,z)=>surface.sample(x,z).y; // (4.7) a heap is climbed (cityfurnish.js over): the floor of one on foot rises with it, and its steepest face turns them
+      surface.perch=(x,z,y)=>{const a=p0?p0(x,z,y):null,h=FU.over(works,x,z);if(h<=0)return a;const gy=up(x,z)+h;return y<gy-FU.STEP||a&&a.y>=gy?a:{y:gy,vx:0,vz:0};};
+      surface.solids=(x,z,r,y)=>s0&&s0(x,z,r,y)||FU.face(works,x,z,y===undefined?0:y-up(x,z));}
     let worksNow=[];
     function worksNear(s){
       worksNow=[];if(!works)return;

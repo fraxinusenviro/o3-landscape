@@ -80,6 +80,7 @@ What happens in a world: water, plants, roads, traffic, people, animals, vehicle
 | `citypeople.js` | THE CITY'S PEOPLE (2.3) |
 | `cityphysics.js` | knocks and wreckage for Travel (2.0) |
 | `controls.js` | one set of controls for moving about, in Studio, on an Island and on a Planet (1.79) |
+| `fire.js` | FIRE (4.7). Something catches, burns, sets light to what stands near it, and goes out: by itself when there is nothing left of it, sooner in the rain, at once under a hose or a broken hydrant. No DOM, |
 | `forestlayer.js` | the streamed forest layer (experimental, off unless asked for) |
 | `forestworker.js` | the forest layer's worker |
 | `herotrees.js` | which placed trees Studio draws at the HERO level (veg/trees.js THE HERO LEVEL |
@@ -105,6 +106,7 @@ What happens in a world: water, plants, roads, traffic, people, animals, vehicle
 | `veg/trees.js` | tree generator (VegTrees) |
 | `veg/worker.js` | prototype worker. Generates plant prototypes off the main thread so streaming a forest never stalls the frame. Same code as the main thread (VegEngine.buildPlant), so a prototype is bit-identical wher |
 | `vehiclelooks.js` | how the driveable vehicles are finished |
+| `weather.js` | THE WEATHER (4.7). What the sky does over a city as its time goes by, and what that does to the ground: no DOM, no GL, tested (test/weather.test.js). It is the same weather for the same seed and secon |
 
 ## Presentation
 
@@ -151,6 +153,7 @@ How a world is drawn, heard and moved through: the three renderers and what they
 | `veg/preview.js` | specimen preview (VegPreview) |
 | `wacky.js` | the wacky library |
 | `water.js` | standing water |
+| `weatherfx.js` | WHAT WEATHER AND FIRE LOOK LIKE (4.7) |
 
 ## Experiences
 
@@ -300,4 +303,4 @@ exactly these scripts, and what they need in turn.
 - **acornalley** — `OzoneAudio` (`audio.js`), `OzoneLaunchUI` (`launch.js`), `OzonePause` (`games/pause.js`), `OzoneStick` (`games/stick.js`)
 - **botanyblast** — `OzoneAudio` (`audio.js`), `OzoneLaunchUI` (`launch.js`), `OzonePause` (`games/pause.js`), `OzoneStick` (`games/stick.js`), `VegTrees` (`veg/trees.js`)
 - **deadfall** — `IslandFlight` (`islandflight.js`), `OzoneBuildings` (`buildings.js`), `OzoneCitizens` (`citizens.js`), `OzoneCity` (`city.js`), `OzoneCityPhysics` (`cityphysics.js`), `OzoneCityWorks` (`cityworks.js`), `OzoneGameUpdate` (`games/update.js`), `OzoneHands` (`hands.js`), `OzoneIsland` (`island.js`), `OzoneNursery` (`games/nursery.js`), `OzoneQuality` (`quality.js`)
-- **pigeoncity** — `IslandFlight` (`islandflight.js`), `OzoneAtmosphere` (`atmosphere.js`), `OzoneAudio` (`audio.js`), `OzoneBeastModels` (`beastmodels.js`), `OzoneBuildings` (`buildings.js`), `OzoneCitizens` (`citizens.js`), `OzoneCity` (`city.js`), `OzoneCityActivity` (`cityactivity.js`), `OzoneCityBeasts` (`citybeasts.js`), `OzoneCityHydro` (`cityhydro.js`), `OzoneCityPhysics` (`cityphysics.js`), `OzoneCityWorks` (`cityworks.js`), `OzoneFreeway` (`freeway.js`), `OzoneGameUpdate` (`games/update.js`), `OzoneHands` (`hands.js`), `OzoneInfra` (`infra.js`), `OzoneIsland` (`island.js`), `OzoneMusic` (`music.js`), `OzoneNursery` (`games/nursery.js`), `OzonePlaces` (`places.js`), `OzonePlanetDrive` (`planetdrive.js`), `OzoneRoadNet` (`roadnet.js`), `OzoneRoadWorks` (`roadworks.js`)
+- **pigeoncity** — `IslandFlight` (`islandflight.js`), `OzoneAtmosphere` (`atmosphere.js`), `OzoneAudio` (`audio.js`), `OzoneBeastModels` (`beastmodels.js`), `OzoneBuildings` (`buildings.js`), `OzoneCitizens` (`citizens.js`), `OzoneCity` (`city.js`), `OzoneCityActivity` (`cityactivity.js`), `OzoneCityBeasts` (`citybeasts.js`), `OzoneCityHydro` (`cityhydro.js`), `OzoneCityPhysics` (`cityphysics.js`), `OzoneCityWorks` (`cityworks.js`), `OzoneFire` (`fire.js`), `OzoneFreeway` (`freeway.js`), `OzoneGameUpdate` (`games/update.js`), `OzoneHands` (`hands.js`), `OzoneInfra` (`infra.js`), `OzoneIsland` (`island.js`), `OzoneMusic` (`music.js`), `OzoneNursery` (`games/nursery.js`), `OzonePlaces` (`places.js`), `OzonePlanetDrive` (`planetdrive.js`), `OzoneRoadNet` (`roadnet.js`), `OzoneRoadWorks` (`roadworks.js`), `OzoneWeather` (`weather.js`), `OzoneWeatherFx` (`weatherfx.js`)

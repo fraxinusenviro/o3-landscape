@@ -1204,7 +1204,7 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
     /** One step of the car's own: the wheels eased over, the turn they can hold, and the speed. What braking takes of the tyres' hold is
      *  not there for the turn, nor the other way about. */
     function propel(input,dt){
-      const P=setUp(),V=s.vehicle,C=contacts(),{grip,grade}=C,v=Math.abs(s.speed);
+      const P=setUp(),V=s.vehicle,C=contacts(),grade=C.grade,grip=C.grip*(s.gripK??1),v=Math.abs(s.speed); // s.gripK: what the weather leaves of it (4.7, weather.js grip)
       const cmd=input.drive||NAV.driveCommand({steer:clamp((input.side||0)+(input.turn||0),-1,1),push:input.forward,brake:input.brake},latch,s.speed,dt);
       const easing=Math.abs(cmd.steer)<Math.abs(s.wheel)||cmd.steer*s.wheel<0,rate=1/(easing?P.centre:P.turn*(1+P.heavy*v/20));
       s.wheel+=clamp(cmd.steer-s.wheel,-rate*dt,rate*dt);

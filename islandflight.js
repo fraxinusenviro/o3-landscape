@@ -326,6 +326,10 @@
   uniform float night,cityLighting,commerce;
   uniform float blast; // a shot just fired from the eye: how much of its light is left
   uniform float ruin; // 0 to 1: a town let go for years (a game's ruin): moss and grass on its paving, rust on its cars, stains on its walls
+  // THE WEATHER AND FIRE (4.7, weather.js and fire.js): how wet the ground is, how much water stands on it, how much snow lies, how hard it rains;
+  // and the three fires that light this place most: where each is, and how strong.
+  uniform vec4 uWx;
+  uniform vec4 uFire[3];
   uniform sampler2D cityLight;
   uniform highp sampler2DArray uPeopleT; // the citizens' (citizens.js)
   uniform highp sampler2DArray uCarT; // the cars' pictures (carpack.js): alpha is where the paint is
@@ -736,6 +740,18 @@
         glow+=vec3(1.,.94,.8)*c*beam*night*max(n.y,0.);
       }
     }
+    if(uWx.x+uWx.z>0.&&!water&&(kind==0||kind==1||kind==6||kind==9||kind==13||kind==14)){
+      // THE WEATHER (4.7). What faces the sky is darker when wet and takes the sky's picture; water stands in the hollows of what is flat, with
+      // rings in it while it rains and the street lamps in it at night; snow lies on it, on the level first.
+      float up=smoothstep(.5,.92,flatN.y),nearK=1.-smoothstep(120.,420.,d),hollow_=noise(p.xz*.19+3.)*.62+noise(p.xz*.83+11.)*.38,brim=mix(.92,.56,uWx.y);
+      float pool=up*step(.985,flatN.y)*smoothstep(brim,brim+.05,hollow_)*step(.01,uWx.y);
+      float white=uWx.z*up*smoothstep(.75-uWx.z*.9,1.05-uWx.z*.9,noise(p.xz*.6)*.5+noise(p.xz*3.1)*.2+.3*flatN.y);
+      c*=1.-.36*uWx.x*(1.-white)*mix(.3,1.,up);c=mix(c,vec3(.05,.055,.06),pool*.6);
+      if(pool>0.&&uWx.w>0.&&d<60.){vec2 cell=floor(p.xz*2.2),q=fract(p.xz*2.2)-.5;float t=fract(clock*1.6+hash(cell)),ring=smoothstep(.08,0.,abs(length(q)-t*.5))*(1.-t);n=normalize(n+vec3(q.x,0.,q.y)*ring*1.5*uWx.w);}
+      if(pool>0.&&city&&night*cityLighting>0.){vec3 r=reflect(-view,vec3(0.,1.,0.));vec2 hit=(p.xz+r.xz*(6./max(.12,r.y))-cityBox.xy)/(2.*cityBox.z)+.5;if(all(lessThan(abs(hit-.5),vec2(.5))))glow+=vec3(1.,.8,.56)*pow(textureLod(cityLight,hit,0.).r,3.)*pool*night*cityLighting*2.2;}
+      wetness=max(wetness,nearK*(1.-white)*max(pool*.85,uWx.x*up*.3));
+      c=mix(c,vec3(.86,.89,.94),white);
+    }
     float fogK=smoothstep(.05,1.,d/lens.z);
     vec3 seen;
     if(nature>.5){
@@ -747,6 +763,10 @@
       if(bkGlass>0.)seen=mix(seen,mix(min(bkRefl,vec3(1.5))+sceneLight*vec3(1.,.93,.8)*step(.5,shade)*.9*pow(max(dot(reflect(-view,flatN),sun),0.),300.),enc(uFogC),fogK),bkGlass);
     }else seen=mix(c*light*sceneLight+finishLight,haze,fogK);
     if(blast>0.)seen+=c*vec3(1.,.66,.34)*blast*(.25+.75*max(dot(flatN,view),0.))/(1.+.05*d*d);
+    for(int i=0;i<3;i++)if(uFire[i].w>0.){ // a fire near by lights what faces it (4.7), and flickers
+      vec3 L=uFire[i].xyz-p;float q=dot(L,L),fl=.6+.25*sin(clock*17.+float(i)*2.)*sin(clock*23.)+.15*sin(clock*41.);
+      seen+=(finished?vec3(.45):c)*vec3(1.,.52,.2)*uFire[i].w*fl*(.3+.7*max(dot(flatN,L*inversesqrt(q+.01)),0.))/(1.+.35*q)*(.3+.7*night)*(1.-fogK);
+    }
     if(wetness>0.){vec3 r=reflect(-view,n);r.y=abs(r.y);float fr=wetness*(.05+.8*pow(1.-max(dot(view,n),0.),3.5));seen=mix(seen,sky(normalize(r)),fr*(1.-fogK));cover=max(cover,fr);}
     frag=vec4(seen+glow*(1.-fogK*.8),cover);
   }`;
@@ -973,6 +993,7 @@
     if(g.city){gl.uniform1i(gl.getUniformLocation(prog,'city'),1);gl.uniform3fv(gl.getUniformLocation(prog,'cityBox'),cityBox(g));}
     const NAMES=['eye','carPose','carSize','rot','lens','lensK','kind','clock','uSea','keyLight','skyTop','horizon','sceneLight','daylight','vehicleOrigin','vehicleAxes','night','cityLighting','commerce','tilt','moved','morph','nature','detailed','sunView',
       'uSunDir','uSunCol','uAmbC','uNightA','uFogC','uExpo','uShM','uShP','uTexOn','uBody','uTalk','uHold','uGait','ruin','blast'];
+    NAMES.push('uWx','uFire'); // the weather on the ground, and the fires' light (4.7)
     const uniforms=prog=>{const U={};for(const name of NAMES)U[name]=gl.getUniformLocation(prog,name);return U;};
     let U=uniforms(prog); // the program being drawn with: the picture's, or while the shadows are made the casters'
     const main=U;
@@ -1339,6 +1360,7 @@
     // WATER, FIRE, SMOKE AND BIRDS (2.4, cityfx.js); and what of the street furniture has been knocked away (cityworks.js).
     const FX=root.OzoneCityFx||null;let fx=null,flock=null,airAt=-9,startle=0;
     if(FX&&g.city)try{fx=FX.create(gl);}catch(e){console.warn('Water, smoke and birds are not drawn',e);}
+    const NOFIRE=new Float32Array(12);let wfx=null;if(root.OzoneWeatherFx&&g.city)try{wfx=root.OzoneWeatherFx.create(gl);}catch(e){console.warn('Rain and fire are not drawn',e);} // 4.7 (weatherfx.js)
     const groundY=(x,z)=>surface.sample(x,z).y;
     if(fx){
       const near=(L,x,z,r)=>L.filter(q=>Math.hypot(q.x-x,q.z-z)<r); // `works` is laid out below, before the first frame
@@ -1966,6 +1988,7 @@
       gl.useProgram(prog);bindTextures();const who=(render.insiders||[]).filter(q=>Math.hypot(q.x-ex,q.z-ez)<46&&Math.abs(q.y-ey)<9);
       stats.rooms=rooms.draw(P,{VP,eye:[ex,ey,ez],feet:[s.x,P.feet,s.z],look:[cp*sy,sp,-cp*cy],walls,ground:!!(ground&&ground.on),time:time*.001,day,sky:sky?.fog||[.77,.845,.87],others:who.map(q=>[q.x,q.y,q.z])});
       gl.useProgram(prog);bindTextures();gl.uniform3f(U.eye,ex,ey,ez);gl.uniform4f(U.rot,cy,sy,cp,sp);gl.uniform3f(U.lens,asp,nearZ,farZ);gl.uniform1f(U.lensK,LK);gl.uniform1f(U.clock,time*.001);gl.uniform4f(U.carSize,0,0,0,0);gl.uniform1f(U.nature,0);gl.uniform1f(U.detailed,1);gl.uniform1f(U.daylight,1);gl.uniform1f(U.night,0);gl.uniform1f(U.blast,0);if(walls)BK.bind(gl,prog,walls,7,time*.001);gl.uniform3fv(U.horizon,P.fog.map(v=>Math.sqrt(v)));
+      gl.uniform4f(U.uWx,0,0,0,0);gl.uniform4fv(U.uFire,NOFIRE); // nor weather under a roof (4.7)
       const lit=(x,y,z)=>{const q=rooms.lightAt(P,x,y+1.2,z,day,time*.001);gl.uniform3fv(U.sceneLight,q.c);gl.uniform3fv(U.keyLight,q.dir);};
       if(show&&!near_){lit(s.x,feet_,s.z);drawWalker(s,time);}
       if(RIG&&CZ)for(const q of who){lit(q.x,q.y,q.z);drawCitizen(q.k,RIG.islandAxes(q.yaw,0,0),[q.x,q.y,q.z],q.phase??-1,0,null);}
@@ -2079,6 +2102,7 @@
       gl.uniform1f(U.daylight,sky?.day??1);
       if(render.ruin!==render.ruinSet){render.ruinSet=render.ruin;gl.uniform1f(U.ruin,render.ruin||0);} /* a game's town let go (games/deadfall/) */
       gl.uniform1f(U.blast,render.blast||0);
+      {const W=render.weather;gl.uniform4f(U.uWx,W?W.wet:0,W?W.puddle:0,W?W.snow:0,W?W.raining:0);gl.uniform4fv(U.uFire,W&&W.lights||NOFIRE);} /* the weather on the ground, the fires' light (4.7) */
       if(render.lampsAt!=null){gl.uniform1f(U.cityLighting,lampLight&&life?life.lighting*render.lampsAt:0);if(render.lampsAt===1)render.lampsAt=null;} /* a game may dim the town's lamps */
       {const day=sky?.day??1,t=Math.min(1,Math.max(0,(day-.45)/.35));gl.uniform1f(U.night,1-t*t*(3-2*t));}
       // Travel writes directly to an sRGB canvas. Lift the shadows with
@@ -2141,9 +2165,10 @@
       }
       if(nature){kit.draw();gl.useProgram(prog);}
       if(fx&&full){
-        const day=sky?.day??1,wd=(sky?.windDir??240)*Math.PI/180,ws=1.1; // blown from windDir, as the clouds are
+        const day=sky?.day??1,wd=(sky?.windDir??240)*Math.PI/180,ws=render.weather?.blow??1.1; // blown from windDir, as the clouds are
         if(fx.draw({VP,eye:[ex,ey,ez],time:time*.001,aspect:asp,light:sky?sky.amb.map((v,i)=>Math.min(1.2,Math.sqrt(Math.max(.001,v*.66+sky.sunTint[i]*sky.power*.48)))):[1,1,1],sun:sky?.keyDir||[-.5,.8,.33],haze:sky?.fog||[.77,.845,.87],night:1-day,wind:[-Math.sin(wd)*ws,Math.cos(wd)*ws],birds:s.agl<300?flock.birds:[]}))gl.useProgram(prog);
       }
+      if(wfx&&full&&render.weather){render.wfx=wfx;if(wfx.draw({VP,eye:[ex,ey,ez],time:time*.001,aspect:asp,px:1/h,sky,W:render.weather}))gl.useProgram(prog);} // rain, snow and fire (4.7, weatherfx.js)
       if(render.hands?.length&&s.mode==='walk'&&!s.seeWalker&&nature&&root.OzoneHands){ // what a game holds up before the eye (hands.js)
         hands||=root.OzoneHands.create(gl);const L=NK.light(sky);
         hands.draw(render.hands,{cy,sy,cp,sp,asp,light:L,sky,expo:hdr?L.expo:-L.expo,shadow:kit.shadow,blast:render.blast});gl.useProgram(prog);
@@ -2929,7 +2954,7 @@
             biome:OzoneIsland.names[a.biome]||'shore',vehicle:s.vehicleId,top:26*(s.vehicle?.top||1),
             hard:!!s.aloft||a.kerb>0||(a.road<0&&a.paved),gravel:!s.aloft&&a.road<0&&!a.paved,water:a.wadeDepth>.03,
             slip:s.slip,throttle:s.mode==='drive'&&F&&!s.touring?Math.max(0,F.throttle||0,F.reverse?.4:0):undefined,brake:s.mode==='drive'&&F?F.brake:0,air:s.mode!=='fly'&&!!s.fall,
-            talking:!!chat,run:v>NAV.WALK+.5,...(on?ears(s,time,a):{})});
+            talking:!!chat,run:v>NAV.WALK+.5,...(on?ears(s,time,a):{}),...(render.weather?.sound||{})});
         }
         if(hud){
           const look=skySelect.value&&AM?AM.byId(skySelect.value):null;

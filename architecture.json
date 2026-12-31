@@ -30,6 +30,7 @@
         "lithos",
         "lithos-worker",
         "infra",
+        "windfarm",
         "places",
         "planet",
         "planetenv",
@@ -381,8 +382,10 @@
       "OzoneRoadNet (roadnet)",
       "OzoneRoadWorks (roadworks)",
       "OzoneSkate (skate)",
+      "OzoneStructures (structures)",
       "OzoneWeather (weather)",
-      "OzoneWeatherFx (weatherfx)"
+      "OzoneWeatherFx (weatherfx)",
+      "OzoneWindFarm (windfarm)"
     ]
   }
 }

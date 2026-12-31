@@ -193,7 +193,7 @@
   function remove(g, ref) { const p = ref.prop; (p.off = p.off || new Set()).add(ref.i); if (p.block) p.block.off = true; return p.pole ? 'l' + p.line : 'p' + Math.floor(p.x / CHUNK) + '/' + Math.floor(p.z / CHUNK); }
 
   /* ---------------------------------------------------------------------------------------------------- where it goes */
-  function plan(g) {
+  function plan(g, O) {
     if (!g || !g.city || g.city.v !== 2 || !g.city.settings) return null;
     if (g.city.works) return g.city.works;
     const { n, span, cell, H, sea, lake, roads, buildings } = g, C = g.city, A = C.activity || {}, S = C.settings, seed = (S.arch || 1) * 13 + roads.length * 7 + buildings.length;
@@ -254,6 +254,29 @@
       if (best) { const c = Math.cos(best.yaw), n = Math.sin(best.yaw), W = w / 2 + 14, D = d / 2 + 14; let hi = -Infinity; for (let u = -W; u <= W; u += 3) for (let v = -D; v <= D; v += 3) { const y = ground(best.x + u * c - v * n, best.z + u * n + v * c); if (y > hi) hi = y; if (y < best.low && Math.abs(u) < W - 8 && Math.abs(v) < D - 8) best.low = y; } best.y = hi + .3; }
       return best;
     }
+    /* (4.7.3) IN TOWN. A cathedral, a city hall, a colosseum stand among the streets, not out in the woods: where no such ground is free they take a
+     * block, and what stood on it is gone (plan(g, { town: true }): asked for once, by a game, before anything else has looked at the buildings).
+     * The plot keeps clear of every street, lies in a built district, and is turned as the houses it replaces were. */
+    const URBAN = /centre|civic|market|residential/;
+    function town(kind, w0, d0, want, steep) {
+      if (!O || !O.town) return null; const lots = A.lots || [];
+      for (const k of [1, .8, .62, .5]) { const w = w0 * k, d = d0 * k; let best = null, bs = Infinity;
+        for (let q = 0; q < 1400; q++) { const a = rnd() * TAU, R = reach * .62 * Math.sqrt(rnd()), x = mid[0] + Math.cos(a) * R, z = mid[1] + Math.sin(a) * R; if (!URBAN.test(zone(x, z))) continue;
+          let nb = null, nd = 70; for (const b of bh.get(hk(Math.floor(x / BB), Math.floor(z / BB))) || []) { const l = Math.hypot(b.x - x, b.z - z); if (l < nd) { nd = l; nb = b; } } if (!nb) continue; // among houses
+          const yaw = (nb.angle || 0) + (q % 2 ? Math.PI / 2 : 0), c = Math.cos(yaw), sn = Math.sin(yaw); let lo = Infinity, hi = -Infinity, ok = true, front = 99;
+          for (let u = -.5; ok && u <= .501; u += .125) for (let v = -.5; v <= .501; v += .125) { const px = x + u * (w + 5) * c - v * (d + 5) * sn, pz = z + u * (w + 5) * sn + v * (d + 5) * c, rg = roadGap(px, pz); if (!dry(px, pz) || rg < 3.2 || !URBAN.test(zone(px, pz))) { ok = false; break; } front = Math.min(front, rg); const y = ground(px, pz); lo = Math.min(lo, y); hi = Math.max(hi, y); }
+          if (!ok || front > 12 || hi - lo > steep / k || lots.some((l) => Math.hypot(l.x - x, l.z - z) < l.side * .7 + Math.hypot(w, d) / 2) || sites.some((s) => Math.hypot(s.x - x, s.z - z) < (Math.hypot(s.w, s.d) + Math.hypot(w, d)) / 2 + 10)) continue;
+          let gone = 0; for (const b of buildings) { const dx = b.x - x, dz = b.z - z; if (Math.abs(dx) < 90 && Math.abs(dz) < 90 && Math.abs(dx * c + dz * sn) < w / 2 + b.w / 2 + 3 && Math.abs(dz * c - dx * sn) < d / 2 + b.depth / 2 + 3) gone += b.landmark || b.hero ? 99 : 1; }
+          const sc = want(x, z) + (hi - lo) * 25 + gone * 4; if (sc < bs) { bs = sc; best = { x, z, yaw, w, d, y: hi + .12, low: lo }; } }
+        if (!best) continue; const { x, z, yaw } = best, c = Math.cos(yaw), sn = Math.sin(yaw), out = new Set(), inside = (px, pz, m) => Math.abs((px - x) * c + (pz - z) * sn) < w / 2 + m && Math.abs((pz - z) * c - (px - x) * sn) < d / 2 + m;
+        for (const b of buildings) { const dx = b.x - x, dz = b.z - z; if (Math.abs(dx) < 90 && Math.abs(dz) < 90 && Math.abs(dx * c + dz * sn) < w / 2 + b.w / 2 + 3 && Math.abs(dz * c - dx * sn) < d / 2 + b.depth / 2 + 3) out.add(b); }
+        const parcels = new Set([...out].map((b) => b.parcel).filter((v) => v != null)); if (parcels.size) for (const b of buildings) if (b.part && parcels.has(b.parcel)) out.add(b);
+        for (let i = buildings.length; i--;) if (out.has(buildings[i])) buildings.splice(i, 1); for (let i = props.length; i--;) if (inside(props[i].x, props[i].z, 4)) { if (props[i].block) props[i].block.off = true; props.splice(i, 1); }
+        { let hi = -Infinity; const W = w / 2 + 14, D = d / 2 + 14; for (let u = -W; u <= W; u += 3) for (let v = -D; v <= D; v += 3) { const y = ground(x + u * c - v * sn, z + u * sn + v * c); if (y > hi) hi = y; if (y < best.low && Math.abs(u) < W - 8 && Math.abs(v) < D - 8) best.low = y; } best.y = hi + .3; }
+        best.kind = kind; best.k = k; best.town = true; best.cleared = out.size; best.ring = corner(x, z, yaw, w, d); best.ring.push(best.ring[0].slice()); sites.push(best); (W0.cleared || (W0.cleared = [])).push(...out); return best; }
+      return null;
+    }
+    const W0 = {};
     const add = (kind, w, d, want, steep) => { for (const k of [1, .8, .62]) { const s = free(w * k, d * k, want, steep / k); if (s) { s.kind = kind; s.k = k; s.ring = corner(s.x, s.z, s.yaw, s.w, s.d); s.ring.push(s.ring[0].slice()); sites.push(s); return s; } } return null; };
     if (S.works !== false && S.works !== 0 && buildings.length > 40) {
       const far = (o) => (x, z) => Math.abs(Math.hypot(x - mid[0], z - mid[1]) - o) * .5 + (ind ? Math.hypot(x - ind[0], z - ind[1]) * .35 : 0);
@@ -268,7 +291,7 @@
     }
     room = Infinity; const wear = WEAR.place({ g, S, seed, zone, roadGap, nearB, near, take, dry, ground, put, props, roads, buildings, clsOf, sites: () => sites }); BEASTS.place({ S, seed, put, props, roads, buildings }); ART.place({ S, seed, zone, roadGap, nearB, near, take, dry, ground, props, roads, buildings, clsOf });
     // The landmarks, and the doors that open (places.js): last of all, so that everything else is where it was.
-    const places = PL && g.places && S.works !== false && S.works !== 0 && buildings.length > 40 ? PL.place({ g, S, seed, zone, roadGap, nearB, near, take, dry, ground, props, roads, buildings, sites, towers, add, mid, reach, ind }) : null;
+    const places = PL && g.places && S.works !== false && S.works !== 0 && buildings.length > 40 ? PL.place({ g, S, seed, zone, roadGap, nearB, near, take, dry, ground, props, roads, buildings, sites, towers, add, town, mid, reach, ind }) : null;
     // (4.7) The yards of stockpiles, the builders' piles and the rest of cityfurnish.js: after all of that, with its own draws.
     if (FURN) wear.yards = FURN.place({ g, S, seed, zone, roadGap, nearB, near, take, dry, ground, props, roads, buildings, clsOf, sites, fx: wear.fx }).yards;
     if (SK && S.works !== false && S.works !== 0 && amount > 0) SK.place({ seed, zone, roadGap, nearB, near, take, dry, ground, props, sites, mid, reach, buildings }); // (4.7) a skate park, after all else: nothing is moved by it

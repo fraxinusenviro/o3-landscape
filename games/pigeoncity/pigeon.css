@@ -353,7 +353,7 @@ body{overflow:hidden;-webkit-tap-highlight-color:transparent}
 /* ------------------------------------------------------------------------------------------- 4.7: a skateboard (skate.js) */
 .is-trip .pc-sk{position:absolute;z-index:3;display:grid;place-items:center;padding:0;width:64px;height:64px;border:2px solid var(--edge);border-radius:50%;background:#0a1c22d9;color:var(--edge);font:italic 700 13px/1 Oswald,sans-serif;text-transform:uppercase;cursor:pointer;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .is-trip .pc-sk[hidden]{display:none}.pc-sk:active{background:var(--go);color:var(--ink)}.is-trip .pc-sk-board[aria-pressed=true]{background:var(--edge);color:var(--ink)}
-.is-trip .pc-sk-board{right:calc(max(18px,env(safe-area-inset-right)) + 20px);bottom:calc(max(30px,env(safe-area-inset-bottom)) + 186px);width:58px;height:58px}
+.is-trip .pc-sk-board{right:calc(max(18px,env(safe-area-inset-right)) + 20px);bottom:calc(max(30px,env(safe-area-inset-bottom)) + 266px);width:58px;height:58px}
 .is-trip :is(.pc-sk-flip,.pc-sk-shove,.pc-sk-grab){display:none}.is-trip.skating :is(.pc-sk-flip,.pc-sk-shove,.pc-sk-grab){display:grid}.is-trip.skating .pc-fist{display:none}
 .is-trip .pc-sk-grab{right:calc(max(18px,env(safe-area-inset-right)) + 112px);bottom:max(30px,env(safe-area-inset-bottom))}
 .is-trip .pc-sk-flip{right:calc(max(18px,env(safe-area-inset-right)) + 186px);bottom:calc(max(30px,env(safe-area-inset-bottom)) + 18px)}
@@ -366,10 +366,10 @@ body{overflow:hidden;-webkit-tap-highlight-color:transparent}
 @media(max-height:510px){.pc-skate{bottom:96px}.pc-skate b{font-size:20px}.is-trip .pc-sk{width:56px;height:56px}.is-trip .pc-sk-board{bottom:calc(max(30px,env(safe-area-inset-bottom)) + 104px)}.is-trip .pc-sk-flip{right:calc(max(18px,env(safe-area-inset-right)) + 262px);bottom:18px}.is-trip .pc-sk-shove{right:calc(max(18px,env(safe-area-inset-right)) + 262px);bottom:84px}.is-trip .pc-sk-grab{bottom:18px}}
 
 /* (4.7.1) The hour and the weather, side by side under the score: the clock is pressed for night or day; the line under it is how far through the day, or the night, it is. */
-.is-trip .pc-sky{position:absolute;z-index:3;left:50%;top:calc(max(10px,env(safe-area-inset-top)) + 56px);transform:translateX(-50%);display:flex;gap:6px;align-items:center}
+.is-trip .pc-sky{position:absolute;z-index:3;left:50%;top:calc(max(10px,env(safe-area-inset-top)) + 56px + var(--cmp,0px));transform:translateX(-50%);display:flex;gap:6px;align-items:center}
 .is-trip .pc-sky .pc-wx{position:relative;left:auto;top:auto;transform:none}
 .pc-clock{overflow:hidden;font-variant-numeric:tabular-nums}.pc-clock i{display:none;line-height:0}.pc-clock:is([data-k=day],[data-k=dawn],[data-k=dusk]) .sun,.pc-clock[data-k=night] .moon{display:block}
 .pc-clock[data-k=day]{color:#ffe9a8}.pc-clock:is([data-k=dawn],[data-k=dusk]){color:#ffb37a}.pc-clock[data-k=night]{color:#b9c6ff}
 .pc-clock b{position:absolute;left:0;bottom:0;height:2px;background:currentColor;opacity:.7}
 :is(.talking,.racing,.pc-paused) .pc-sky{visibility:hidden}
-@media(max-height:510px){.is-trip .pc-sky{top:50px}}
+@media(max-height:510px){.is-trip .pc-sky{top:calc(50px + var(--cmp,0px))}}

@@ -4,6 +4,21 @@ Newest first. Each entry is `version: title, subtitle`, as on its commit.
 
 <!-- NEW: the next entry goes here, above the last -->
 
+## 4.7.3: a wind farm, the great houses in town, and a freeway of the land
+
+- **A wind farm** (`windfarm.js`). The turbine of the Structures library (139 m to the tip) stands where one would be built: up to six on the highest
+  open ground outside the town, each on a gravel crane pad with its foundation and transformer, at the end of an access track that leaves the
+  nearest road or the turbine before it; and up to four in the shallow sea a few hundred metres off the shore, each on an engineered knoll of rock
+  armour with a concrete plinth, a landing and a light. The rotors turn. It is on the map as the Wind Farm.
+- **In town.** The cathedral, the city hall and the colosseum needed a large empty plot, and the only such ground was out in the woods. They now
+  take a block among the streets, and what stood on it is gone. The mall, the university, the hospital and the school do the same where the town
+  has a block for them, and otherwise stand at its edge.
+- **The freeway keeps to the land.** It was drawn round the middle of town, which in a city on the coast put half of it over the sea (49% over
+  ten cities, with crossings of up to six kilometres). It is now drawn round a point inland of the town, and water costs it dear: 6% over the
+  same ten. On an island too small for a ring it still crosses (the story's: 28%, where it was 30%).
+- **On the screen.** The hour and the weather lie under the compass when it is shown, not over it, and the board's button is above the die.
+- A pier's head is always over water, and the landfill keeps off the shore.
+
 ## 4.7.2: a stream goes under the street, not through it
 
 - A stream's water lay a hand below its bank all the way, so where it met a street the pipe and its headwall stood above the road. It is now cut

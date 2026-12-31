@@ -7,9 +7,9 @@ const I = r('island.js'), C = r('city.js'), WK = r('cityworks.js'), W = r('games
 function city() {
   const g = I.generate(W.params(I, C)), place = Play.ready({ g, mode: 'story', seed: 1, I, isle: true }), { L } = place, kept = [...L.sites, ...Object.values(L.at), ...L.items].filter((q) => Number.isFinite(q.x)).map((q) => ({ x: q.x, z: q.z, r: Math.min(q.r || 2, 14) }));
   RW.open(g, { seed: 1, gen: RW.GEN, fair: true, keep: kept }); const F = Play.freeway(place), wl = Play.wilds(place), P = WK.plan(g);
-  const was = () => JSON.stringify([g.roads.map((q) => [q.name, q.half, q.line]), g.buildings.map((b) => [b.x, b.z, b.w, b.depth, b.height, b.angle]), P.sites.map((s) => [s.kind, s.x, s.z, s.yaw, s.w, s.d, s.y]), P.towers.map((t) => t.row.map((q) => [q.x, q.z])), P.poles.map((q) => q.length), P.props.filter((p) => p.kind !== 'doorway').length, F && F.line, wl.map((w) => [w.x, w.z, w.r]), L.sites.map((q) => [q.x, q.z]), L.items.map((q) => [q.x, q.z]), (P.camps || []).map((q) => [q.x, q.z])]);
-  const before = was(), blocks = P.blocks.length, doors = P.doors.length, sights = g.city.sights.length, X = Play.infra(place);
-  return { g, place, P, F, wl, X, before, after: was(), blocks, doors, sights };
+  const was = () => JSON.stringify([g.roads.map((q) => [q.name, q.half, q.line]), P.sites.map((s) => [s.kind, s.x, s.z, s.yaw, s.w, s.d, s.y]), P.towers.map((t) => t.row.map((q) => [q.x, q.z])), P.poles.map((q) => q.length), F && F.line, wl.map((w) => [w.x, w.z, w.r]), L.sites.map((q) => [q.x, q.z]), L.items.map((q) => [q.x, q.z]), (P.camps || []).map((q) => [q.x, q.z])]);
+  const before = was(), blocks = P.blocks.length, doors = P.doors.length, sights = g.city.sights.length, stood = g.buildings.slice(), X = Play.infra(place);
+  return { g, place, P, F, wl, X, before, after: was(), blocks, doors, sights, stood };
 }
 const A = city(), { g, P, X } = A, at = (x, z) => { const { n, span, cell, H } = g, i = Math.min(n - 1.001, Math.max(0, (x + span / 2) / cell)), j = Math.min(n - 1.001, Math.max(0, (z + span / 2) / cell)), k = Math.floor(i) + n * Math.floor(j), a = i % 1, b = j % 1; return (H[k] * (1 - a) + H[k + 1] * a) * (1 - b) + (H[k + n] * (1 - a) + H[k + n + 1] * a) * b; };
 const of = (k) => X.sites.find((s) => s.kind === k), local = (s, x, z) => { const c = Math.cos(s.yaw), n = Math.sin(s.yaw), dx = x - s.x, dz = z - s.z; return [dx * c + dz * n, dz * c - dx * n]; }, world = (s, u, v) => { const c = Math.cos(s.yaw), n = Math.sin(s.yaw); return [s.x + u * c - v * n, s.z + u * n + v * c]; };
@@ -22,7 +22,9 @@ test('the story’s city has all of it: a terminal, a harbour, a pier, a canal, 
   assert.ok(g.city.sights.length - A.sights >= X.sites.length, 'each is drawn when it is near'); for (const k of IF.KINDS) assert.ok(IF.FAR[k] > 300, k);
 });
 test('laying it moves nothing the city had: streets, buildings, works, pylons, the game’s places, the freeway, the country', () => {
-  assert.equal(A.after, A.before); assert.ok(P.blocks.length > A.blocks + 100, 'what stands on it is solid'); assert.ok(P.blocks.slice(0, A.blocks).every((b) => !b.infra)); assert.ok(P.blocks.slice(A.blocks).every((b) => b.infra && b.rings[0].length === 5 && b.rings[0].every((p) => Number.isFinite(p[0]) && Number.isFinite(p[1])) && b.height > 0));
+  assert.equal(A.after, A.before); { const now = new Set(g.buildings), gone = A.stood.filter((b) => !now.has(b)), town = X.sites.filter((s) => s.town); assert.equal(g.buildings.filter((b) => !A.stood.includes(b)).length, 0); assert.ok(gone.length <= A.stood.length * .03, gone.length + ' taken down'); // (4.7.3) but the houses of a block a campus takes in town
+    for (const b of gone) assert.ok(b.part || town.some((s) => inside(s, b.x, b.z, Math.max(b.w, b.depth) / 2 + 5)), 'a house gone from nowhere near a campus'); }
+  assert.ok(P.blocks.length > A.blocks + 100, 'what stands on it is solid'); assert.ok(P.blocks.slice(0, A.blocks).every((b) => !b.infra)); assert.ok(P.blocks.slice(A.blocks).every((b) => b.infra && b.rings[0].length === 5 && b.rings[0].every((p) => Number.isFinite(p[0]) && Number.isFinite(p[1])) && b.height > 0));
 });
 test('each stands clear of the streets, the buildings, the works, the track, the freeway, the country’s places, and of the others', () => {
   const L = PADS.map(of), T = A.place.track;

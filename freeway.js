@@ -41,11 +41,20 @@
 
   /* ------------------------------------------------------------------------------------------------------- the way round */
   const even = (L, step) => { const cum = [0]; for (let i = 1; i <= L.length; i++) cum.push(cum[i - 1] + Math.hypot(L[i % L.length][0] - L[i - 1][0], L[i % L.length][1] - L[i - 1][1])); const all = cum[L.length], n = Math.round(all / step), out = []; let k = 0; for (let i = 0; i < n; i++) { const s = all * i / n; while (cum[k + 1] < s) k++; const u = (s - cum[k]) / (cum[k + 1] - cum[k] || 1), a = L[k], b = L[(k + 1) % L.length]; out.push([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]); } return out; };
+  /** (4.7.3) What a metre over water costs it, against one over open land: it is a road of the land, and crosses water only where it must. */
+  const WET = 11;
+  /** (4.7.3) Where the ring is drawn round: not the middle of town, if that is by the sea, but as far inland of it as lets a ring of `near` lie on land. */
+  function inland(g, G, C, near) {
+    const lim = g.span / 2 - 140, sea = (x, z) => { let w = 0; for (let a = 0; a < 40; a++) { const t = a / 40 * TAU, px = x + Math.sin(t) * near, pz = z - Math.cos(t) * near; if (Math.abs(px) > lim || Math.abs(pz) > lim || G.wet(px, pz)) w++; } return w / 40; };
+    let best = C, bs = sea(C.x, C.z); if (bs < .04) return C;
+    for (let r = 150; r <= Math.min(1500, near * 1.25); r += 150) for (let a = 0; a < 16; a++) { const x = C.x + Math.sin(a / 16 * TAU) * r, z = C.z - Math.cos(a / 16 * TAU) * r; if (Math.abs(x) > lim || Math.abs(z) > lim || G.wet(x, z)) continue; const v = sea(x, z) + r / 6000; if (v < bs - 1e-9) { bs = v; best = { x, z }; } }
+    return best;
+  }
   function round(g, G, C, near) {
     const K = 120, R0 = 600, DR = 24, lim = g.span / 2 - 120, N = Math.floor((Math.min(lim * 1.2, 2600) - R0) / DR), cost = new Float32Array(K * N), bad = 1e4;
     for (let a = 0; a < K; a++) for (let r = 0; r < N; r++) {
       const R = R0 + r * DR; let c = 0; for (const e of [-.33, 0, .33]) { const t = (a + e) / K * TAU, x = C.x + Math.sin(t) * R, z = C.z - Math.cos(t) * R; if (Math.abs(x) > lim || Math.abs(z) > lim) { c += bad; continue; }
-        const q = G.gap(x, z), w = R * TAU / K / 3; if (q < HALF + 9) c += bad * (1.3 - q / (HALF + 9)); else if (q < 60) c += (60 - q) * .02 * w; if (G.wet(x, z)) c += 1.5 * w; c += G.homes(x, z, HALF + 9) * 7;
+        const q = G.gap(x, z), w = R * TAU / K / 3; if (q < HALF + 9) c += bad * (1.3 - q / (HALF + 9)); else if (q < 60) c += (60 - q) * .02 * w; if (G.wet(x, z)) c += WET * w; c += G.homes(x, z, HALF + 9) * 13;
         let s = 0; G.streets(x, z, 20, (e2) => { const u = e2.b[0] - e2.a[0], v = e2.b[1] - e2.a[1], l = Math.hypot(u, v) || 1, k = clamp(((x - e2.a[0]) * u + (z - e2.a[1]) * v) / (l * l), 0, 1); if (Math.hypot(x - e2.a[0] - u * k, z - e2.a[1] - v * k) < 20 + e2.r.half) s = Math.max(s, .25 + 1.6 * Math.abs(Math.cos(t) * u / l + Math.sin(t) * v / l) ** 4); }); c += s * w;
         const h = G.y(x, z); c += Math.abs(G.y(x + 30 * Math.sin(t), z - 30 * Math.cos(t)) - h) * .06 * w; }
       cost[a * N + r] = c + Math.abs(R - near) * .035 * TAU * R / K / 10 + R * .035;
@@ -215,7 +224,7 @@
   const bank = (q) => (Number.isFinite(q.y) && Number.isFinite(q.low) ? Math.min(60, (q.y - q.low + 1.2) * 1.6 + 2) : 0);
   function lay(g, o = {}) {
     if (!g.city || !g.centres || !g.centres.length || !g.buildings.length) return null; const C = g.centres[0], works = g.city.works, keep = [...(o.keep || []), ...(works ? works.sites.map((q) => ({ x: q.x, z: q.z, r: Math.hypot((q.w || 60) + 2 * bank(q), (q.d || 60) + 2 * bank(q)) / 2 + 6 })) : []), ...(works ? works.towers.flatMap((t) => t.row.map((q) => ({ x: q.x, z: q.z, r: 7 }))) : [])], G = land(g, keep), far = g.buildings.map((b) => Math.hypot(b.x - C.x, b.z - C.z)).sort((a, b) => a - b), near = far[Math.floor(far.length * .8)] * .8;
-    let F = null; for (const k of [1, .78, 1.25, .6, 1.5, 1.8]) { const line = round(g, G, C, near * k); if (line.length < 300) continue; const f = shape(line); if (!keep.some((q) => { const p = f.near(q.x, q.z); return p && Math.abs(p.w) < HALF + q.r * .8; }) && !bent(line)) { F = f; break; } } if (!F) return null;
+    let F = null; for (const [k, own] of [[1], [.78], [1.25], [.6], [1.5], [1.8], [.9], [1.12], [1.38], [.69], [1, 1], [.78, 1], [1.25, 1], [1.5, 1]]) { const line = round(g, G, own ? C : inland(g, G, C, Math.max(620, near * k)), near * k); /* (4.7.3) round a middle inland of the town's; round the town's own only where nothing else will do */ if (line.length < 300) continue; const f = shape(line); if (!keep.some((q) => { const p = f.near(q.x, q.z); return p && Math.abs(p.w) < HALF + q.r * .8; }) && !bent(line)) { F = f; break; } } if (!F) return null;
     level(F, g, G); ramps(F, g, G); solid(F); clearAway(F, g, G, o); const P = []; // where it lies on the ground, the ground is made for it (roadgrade.js)
     for (let i = 0; i < F.n; i++) if (!F.air[i] && F.air[(i + F.n - 1) % F.n]) { const L = []; for (let j = i; j < i + F.n && !F.air[j % F.n]; j++) L.push([F.line[j % F.n][0], F.line[j % F.n][1], F.Y[j % F.n] - .3]); if (L.length > 2) P.push({ line: L, half: HALF + .6, reach: 34 }); } if (F.air.every((v) => !v)) P.push({ line: F.line.concat([F.line[0]]).map((p, i) => [p[0], p[1], F.Y[i % F.n] - .3]), half: HALF + .6, reach: 34 }); F.platforms = P;
     g.freeway = F; const K = need('OzoneFreewayKit', './freewaykit.js'); F.sights = K ? K.sights(F, g) : []; F.traffic = (q) => traffic(F, q); return F;

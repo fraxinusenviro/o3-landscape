@@ -323,6 +323,7 @@
   uniform sampler2D leaves;
   uniform float loaded;
   uniform bool city;
+  uniform sampler2D uYard;uniform vec3 uYardBox;
   uniform sampler2D cityPlan;
   uniform vec3 cityBox;
   ${root.OzoneMidground.GLSL}
@@ -765,6 +766,20 @@
       c*=.89+.18*rib+.1*weights.y;
       light=.64+.42*abs(dot(n,sun))+.29*pow(max(0.,dot(-view,sun)),3.);
     }
+    if(kind==0 && uYardBox.z>0. && d<17.){
+      vec2 uv=(p.xz-uYardBox.xy)*uYardBox.z+.5;
+      vec4 marksY=textureLod(uYard,uv,0.)*(1.-smoothstep(11.,17.,d));
+      if(dot(marksY,vec4(1.))>.002){
+        float litter=noise(p.xz*6.1)*.65+noise(p.xz*23.)*.35;
+        float soil=smoothstep(.06,.85,marksY.g*(.55+litter));
+        vec3 dirt=vec3(.33,.253,.174)*(.65+.7*litter);
+        c=mix(c,dirt,soil*.74);
+        c=mix(c,vec3(.24,.275,.107),marksY.a*smoothstep(.43,.71,litter)*.8);
+        c*=1.-marksY.b*(.34+.39*litter);
+        float contact=1.-.59*marksY.r;
+        c*=sqrt(contact);hollow*=contact;light*=contact;glow*=contact;
+      }
+    }
     if(carSize.w>0.&&(kind==0||kind==9||kind==13||kind==14)){
       vec3 offset=p-carPose.xyz;
       vec2 side=carSize.xy;
@@ -1045,7 +1060,7 @@
     if(g.city){gl.uniform1i(gl.getUniformLocation(prog,'city'),1);gl.uniform3fv(gl.getUniformLocation(prog,'cityBox'),cityBox(g));}
     const NAMES=['eye','carPose','carSize','rot','lens','lensK','kind','clock','uSea','keyLight','skyTop','horizon','sceneLight','daylight','vehicleOrigin','vehicleAxes','night','cityLighting','commerce','tilt','moved','morph','nature','detailed','sunView',
       'uSunDir','uSunCol','uAmbC','uNightA','uFogC','uExpo','uShM','uShP','uTexOn','uBody','uTalk','uHold','uGait','ruin','blast'];
-    NAMES.push('uWx','uFire'); // the weather on the ground, and the fires' light (4.7)
+    NAMES.push('uYardBox','uWx','uFire'); // the weather on the ground, and the fires' light (4.7)
     NAMES.push('uDent','uDentP','uGlassH','uHarm'); // (4.7) a hit car's dents and glass (cardamage.js)
     const uniforms=prog=>{const U={};for(const name of NAMES)U[name]=gl.getUniformLocation(prog,name);return U;};
     let U=uniforms(prog); // the program being drawn with: the picture's, or while the shadows are made the casters'
@@ -1057,6 +1072,7 @@
       attr(3,4,R,0);attr(4,2,R,4);attr(7,2,R,6);for(const i of [3,4,7])gl.vertexAttribDivisor(i,1);
       gl.bindVertexArray(kept);return {vao:m.vao,instances,count:index.length};
     }):null; // the streets' cars (carpack.js), their pictures on unit 9
+    gl.uniform1i(gl.getUniformLocation(prog,'uYard'),11);
     gl.uniform1i(gl.getUniformLocation(prog,'uCarT'),9);
     // The people (citizens.js), their pictures on unit 10. Every one drawn in a frame is in one buffer, a run of it for each model
     // and level: a level's arrays are pointed at its run when it is drawn.
@@ -1901,6 +1917,25 @@
     if(works&&root.OzoneCityFurnish){const FU=root.OzoneCityFurnish,p0=surface.perch,s0=surface.solids,up=(x,z)=>surface.sample(x,z).y; // (4.7) a heap is climbed (cityfurnish.js over): the floor of one on foot rises with it, and its steepest face turns them
       surface.perch=(x,z,y)=>{const a=p0?p0(x,z,y):null,h=FU.over(works,x,z);if(h<=0)return a;const gy=up(x,z)+h;return y<gy-FU.STEP||a&&a.y>=gy?a:{y:gy,vx:0,vz:0};};
       surface.solids=(x,z,r,y)=>s0&&s0(x,z,r,y)||FU.face(works,x,z,y===undefined?0:y-up(x,z));}
+    // Update only when the 4 m grid cell or nearby prop meshes change.
+    const yard=works&&WK.yardMask?{tex:gl.createTexture(),data:new Uint8Array(WK.PATCH**2*4),dirty:true}:null;
+    function bindYard(s){
+      if(!yard||s.agl>35){gl.uniform3f(U.uYardBox,0,0,0);return;}
+      const x=Math.round(s.x/4)*4,z=Math.round(s.z/4)*4;
+      gl.activeTexture(gl.TEXTURE11);gl.bindTexture(gl.TEXTURE_2D,yard.tex);
+      if(yard.dirty||x!==yard.x||z!==yard.z){
+        WK.yardMask(works,x,z,(g.city.settings.wear??35)/100,yard.data,k=>built.get('p'+k)?.count);
+        if(yard.x===undefined){
+          gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,WK.PATCH,WK.PATCH);
+          gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+        }
+        gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,WK.PATCH,WK.PATCH,gl.RGBA,gl.UNSIGNED_BYTE,yard.data);
+        yard.x=x;yard.z=z;yard.dirty=false;
+      }
+      gl.uniform3f(U.uYardBox,x,z,1/WK.SPAN);
+      gl.activeTexture(gl.TEXTURE0);
+    }
     let worksNow=[];
     function worksNear(s){
       worksNow=[];if(!works)return;
@@ -1923,6 +1958,7 @@
             m.vao=gl.createVertexArray();gl.bindVertexArray(m.vao);m.b=buffer(gl.ARRAY_BUFFER,q.verts);m.ib=buffer(gl.ELEMENT_ARRAY_BUFFER,q.indices);m.count=q.indices.length;
             attr(0,3,WK.STRIDE,0);attr(1,3,WK.STRIDE,6);attr(2,3,WK.STRIDE,10);attr(5,3,WK.STRIDE,3);attr(6,1,WK.STRIDE,9);gl.bindVertexArray(null);
           }
+          if(yard&&id[0]==='p')yard.dirty=true;
           built.set(id,m);
         }
         m.frame=frame;if(m.count)worksNow.push(m);
@@ -2276,6 +2312,7 @@
       gl.uniform3fv(U.skyTop,sky?.zen||[.19,.43,.69]);
       gl.uniform3fv(U.horizon,sky?.fog||[.77,.845,.87]);
       gl.uniform1f(U.daylight,sky?.day??1);
+      bindYard(s);
       if(render.ruin!==render.ruinSet){render.ruinSet=render.ruin;gl.uniform1f(U.ruin,render.ruin||0);} /* a game's town let go (games/deadfall/) */
       gl.uniform1f(U.blast,render.blast||0);
       {const W=render.weather;gl.uniform4f(U.uWx,W?W.wet:0,W?W.puddle:0,W?W.snow:0,W?W.raining:0);gl.uniform4fv(U.uFire,W&&W.lights||NOFIRE);} /* the weather on the ground, the fires' light (4.7) */

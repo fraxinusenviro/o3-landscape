@@ -11,7 +11,8 @@
  *                                  vec3 glow, float night, commerce, bool city, vec3 uSunDir.
  *   OzoneBuildings.load(gl, then, seed)  the photographs in a context: { color, normal, on, avg }; seed: whose pictures hang there (cityart.js)
  *   OzoneBuildings.bind(gl, program, M, unit)   on two texture units from `unit`
- *   OzoneBuildings.SKIN            the props' materials (cityprops.js): part = 10 + SKIN.x */
+ *   OzoneBuildings.SKIN            the props' materials (cityprops.js): part = 10 + SKIN.x
+ * Parts 7, 8 and 9 (glass, concrete, planted roofs: 4.7) are drawn by buildforms.js's shaders, which are put in here. */
 (function (root) {
   'use strict';
   // The layers, in the shader's order: [file, metres one picture spans].
@@ -369,6 +370,8 @@
     gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(T, M.color); gl.activeTexture(gl.TEXTURE0 + unit + 1); gl.bindTexture(T, M.normal); gl.activeTexture(gl.TEXTURE0);
     gl.uniform1i(L.c, unit); gl.uniform1i(L.n, unit + 1); gl.uniform3fv(L.a, M.avg); gl.uniform1f(L.on, M.on); if (L.t) gl.uniform1f(L.t, clock || 0);
   }
-  root.OzoneBuildings = { GLSL: GLSL.replace('@FACADE@', 'uniform float bkClock;' + PROPS), LAYERS, SKIN, SIGNS: Object.keys(CELL), signUV, posterUV, load, bind };
+  // Glass, concrete and planted roofs (4.7): buildforms.js's shaders, put in before facade() and called at its head.
+  const BF = typeof module !== 'undefined' && module.exports ? require('./buildforms.js') : root.OzoneBuildForms, dressed = BF ? BF.dress(PROPS) : PROPS;
+  root.OzoneBuildings = { GLSL: GLSL.replace('@FACADE@', 'uniform float bkClock;' + dressed), LAYERS, SKIN, SIGNS: Object.keys(CELL), signUV, posterUV, load, bind };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.OzoneBuildings;
 })(typeof window !== 'undefined' ? window : globalThis);

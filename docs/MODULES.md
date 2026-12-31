@@ -12,6 +12,7 @@ What a place is: a real-terrain square, a generated island, a planet, a city and
 | `beastmodels.js` | THE BODIES OF THE ODD WILDLIFE (3.0) |
 | `bogs.js` | PATTERNED BOGS AND FENS (2.15) |
 | `boulders.js` | big rock (boulders.js) |
+| `buildforms.js` | BUILDING FORMS (4.7): glass and concrete, more roof lines, and roofs that are planted. osm.js buildMesh reads a footprint for its form and builds it; this file is what it builds when a building is one |
 | `buildings.js` | BUILDINGS' MATERIALS: what walls, roofs, street furniture and works are made of, for both views (2.3). osm.js builds the same mesh for the City Explorer (islandflight.js) and the Studio (layers.js); t |
 | `channel.js` | watercourse channels (HRDEMChannel) |
 | `city.js` | City Creator: Atlantic Harbour (1.0) and City Creator 2.0. Local metres, x east and z south. Plain data crosses the existing island worker boundary. No DOM, renderer or camera dependency. |

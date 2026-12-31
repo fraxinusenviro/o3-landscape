@@ -47,7 +47,7 @@
     const lots = new Map(); for (const b of buildings) { const k = b.parcel ?? b.id; lots.set(k, (lots.get(k) || 0) + 1); }
     let n = 0; for (const b of buildings) {
       n++; if (!b.w || b.part || b.minHeight || b.derelict === 2 || b.height > 24 || b.w < 9 || b.depth < 7 || b.district === 'residential' || b.district === 'farm' || lots.get(b.parcel ?? b.id) > 1 || !b.rings[0] || b.rings[0].length !== 5 || hash(n, 101, seed % 67) > .06 * mad) continue;
-      const A = b.angle || 0, u = (hash(n, 102) - .5) * b.w * .6, sd = hash(n, 103) < .5 ? 1 : -1, d = (b.depth / 2 - 1) * sd; list.push({ kind: 'goat', x: b.x + Math.cos(A) * u - Math.sin(A) * d, z: b.z + Math.sin(A) * u + Math.cos(A) * d, yaw: A + Math.PI / 2 * sd, h: hash(n, 104), extra: { ring: b.rings[0].slice(0, -1), height: b.height } });
+      b.roofUse = 1; const A = b.angle || 0, u = (hash(n, 102) - .5) * b.w * .6, sd = hash(n, 103) < .5 ? 1 : -1, d = (b.depth / 2 - 1) * sd; list.push({ kind: 'goat', x: b.x + Math.cos(A) * u - Math.sin(A) * d, z: b.z + Math.sin(A) * u + Math.cos(A) * d, yaw: A + Math.PI / 2 * sd, h: hash(n, 104), extra: { ring: b.rings[0].slice(0, -1), height: b.height } });
     }
   }
 

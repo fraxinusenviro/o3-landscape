@@ -158,6 +158,7 @@
   const METAL = [[.55, .16, .14], [.20, .34, .25], [.56, .58, .60], [.22, .30, .44], [.26, .26, .28]];
   const FLAT = [[.42, .42, .42], [.55, .55, .53], [.80, .81, .80], [.32, .32, .33]];
   // Parts (the shader's materials): 0 wall · 1 flat roof · 2 shingled roof · 3 metal roof · 4 foundation · 5 plain (chimney, plant).
+  // 6 stone trim · 7 glass · 8 concrete · 9 planted (4.7, buildforms.js: their info's third number is which of its kind).
   // Wall material codes: 0 clapboard · 1 cedar shakes · 2 brick · 3 stucco or concrete · 4 metal siding.
   function hull(pts) {
     const P = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]), cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), lo = [], up = [];
@@ -189,7 +190,7 @@
     return Math.abs(signedArea(out)) > 0.12 * Math.abs(signedArea(pts)) ? out : null;
   }
   /* buildMesh(buildings, ground(x,z), opts) → { verts: Float32Array (pos3 norm3 colour3 part1 info3 — the ground-floor level,
-   * a seed, the wall material), indices, count, forms, stride }. Each building stands on the LOWEST ground under its outline
+   * a seed, the wall material), indices, count, forms, roofs (4.7: the newer roof lines and skins, by name), stride }. Each building stands on the LOWEST ground under its outline
    * (sunk a little so a slope never shows a gap); extrude: false lays a flat footprint on the ground instead; opts.simple keeps
    * the old flat-topped boxes. */
   const STRIDE = 13;
@@ -258,6 +259,10 @@
       for (let q = 1; q < rows.length; q++) for (let i = 0; i < ring.length; i++) { const j = (i + 1) % ring.length; face([rows[q - 1][i], rows[q - 1][j], rows[q][i]], dust[(i + q) % 3], 4); face([rows[q - 1][j], rows[q][j], rows[q][i]], dust[(i * 2 + q) % 3], 4); }
       for (let q = 0; q < 7; q++) { const a = r(70 + q) * 6.283, l = 1.4 + r(80 + q) * 2.2, x = cx + (r(90 + q) - .5) * 4, z = cz + (r(100 + q) - .5) * 4, y = floor + .5 + r(110 + q), rise = (r(120 + q) - .2) * 2.2, dx = Math.cos(a) * l, dz = Math.sin(a) * l, w = .09, nx = -Math.sin(a) * w, nz = Math.cos(a) * w, c = [.13, .1, .085]; for (const [e, f] of [[-w, w], [w, w], [w, -w], [-w, -w]].map((p, i, A) => [p, A[(i + 1) % 4]])) face([[x + nx * e[0] / w, y + e[1], z + nz * e[0] / w], [x + dx + nx * e[0] / w, y + rise + e[1], z + dz + nz * e[0] / w], [x + dx + nx * f[0] / w, y + rise + f[1], z + dz + nz * f[0] / w], [x + nx * f[0] / w, y + f[1], z + nz * f[0] / w]], c, 5, [nx * (e[0] + f[0]), e[1] + f[1], nz * (e[0] + f[0])]); }
     }
+    /* GLASS, CONCRETE, MORE ROOF LINES AND PLANTED ROOFS (4.7, buildforms.js): what a building is to be of those is a hash of its
+     * own id, and its mesh is built there with the tools above. Without that file, or with opts.simple, all is as it was. */
+    const BF = opts.simple || !extrude ? null : typeof module === 'object' && module.exports ? require('./buildforms.js') : (typeof self !== 'undefined' ? self : {}).OzoneBuildForms || null, lots = BF && BF.survey(buildings), roofs = {};
+    const T = BF && { push, face, wallQuad, box, flatTop, trims, inset, signedArea, triangulate, idx: (...ix) => { I.push(...ix); }, info: (z) => { const o = info[2]; if (z !== undefined) info = [info[0], info[1], z]; return o; }, kind: (n) => { const o = roofKind; roofKind = n; return o; }, note: (n) => { roofs[n] = (roofs[n] || 0) + 1; } };
     let count = 0;
     for (const b of buildings) {
       const outer = b.rings[0]; if (!outer || outer.length < 4) continue;
@@ -281,6 +286,7 @@
       }
       if (b.district === 'market') form = 'block';
       if (form === 'gambrel' && area < 70) form = 'gable';
+      const fx = BF ? BF.pick(b, { form, area, hgt, minH, ob, rect, pts }, lots) : null;
       const house = form !== 'block', barn = form === 'lowgable' || (form === 'gambrel' && area >= 420);
       const mat = b.district === 'market' ? 5 : house ? (barn ? (form === 'gambrel' ? 0 : 4) : r(4) < 0.22 ? 1 : 0) : [2, 2, 3, 3, 4][Math.floor(r(4) * 5)];
       const wall = colour || (barn ? (form === 'gambrel' ? (r(5) < 0.7 ? [.58, .17, .14] : [.90, .89, .85]) : METAL[Math.floor(r(5) * METAL.length)]) : house ? (mat === 1 ? [.56, .47, .38] : HOUSE_WALLS[Math.floor(r(5) * HOUSE_WALLS.length)]) : BLOCK_WALLS[Math.floor(r(5) * BLOCK_WALLS.length)]);
@@ -296,8 +302,10 @@
       info = [floor, k, wmat + 8 * fam + gone];
       if (b.derelict === 2) { ruin(pts, floor, base, gmean + hgt, wall, r); forms.ruin = (forms.ruin || 0) + 1; count++; continue; }
       const found = [.62, .61, .58];
+      const G = BF ? { b, pts, tri, area, hgt, minH, ob, rect, floor, base, sill, gmean, wall, roofC, roofPart, found, r, k, fam, wmat, gone } : null;
       const pitched = form === 'shed' || form === 'gable' || form === 'hip' || form === 'gambrel' || form === 'lowgable';
-      if (pitched) {
+      if (pitched && fx && fx.roof && BF.house(T, fx, G)) ; // a roof line of buildforms.js
+      else if (pitched) {
         // ---- the pitched forms, on the oriented rectangle
         const { c, u, v } = ob, L = ob.L, W = ob.W, P = (s, t, y) => [c[0] + u[0] * s + v[0] * t, y, c[1] + u[1] * s + v[1] * t];
         const pitch = (form === 'lowgable' ? 14 + r(8) * 8 : form === 'shed' ? 12 + r(8) * 10 : 26 + r(8) * 16) * Math.PI / 180, tn = Math.tan(pitch), ov = form === 'lowgable' ? 0.35 : 0.45;
@@ -335,6 +343,7 @@
         let dd = d; if (form === 'complex') { while (dd >= 1.1 && !(roofIn = inset(pts, dd))) dd *= 0.8; if (!roofIn) form = 'block'; } // the deepest inset the plan's narrowest wing allows
         const rise = roofIn ? dd * Math.tan(pitchC) : 0, parapet = form === 'block' && !minH && !opts.simple ? 0.6 + r(8) * 0.6 : 0;
         const top = form === 'block' ? Math.max(floor + 2.6, gmean + hgt) : floor + Math.max(2.6, Math.min(hgt - rise * 0.55, hgt * 0.8));
+        if (fx && fx.any && form === 'block' && BF.block(T, fx, G, top, parapet, opts.meta)) { forms[form] = (forms[form] || 0) + 1; count++; continue; } // one of buildforms.js
         for (let i = 0; i < pts.length; i++) { const a = pts[i], bb = pts[(i + 1) % pts.length]; if (!minH) wallQuad(a, bb, base, sill, base, sill, found, 4, 1); wallQuad(a, bb, sill, top + parapet, sill, top + parapet, wall, 0, 1); }
         if (fam && form === 'block' && !opts.simple) trims(fam, pts, wall, floor, base, top + parapet, minH);
         if (opts.meta) opts.meta.push({ b, pts, floor, top: top + parapet, seed: k, mat: wmat, family: fam });
@@ -346,7 +355,8 @@
         } else {
           flatTop(tri.pts, top, roofC, 1);
           // Rooftop plant on a large flat roof: boxes kept inside the outline.
-          if (!opts.simple && area > 250 && ob) { const nBox = Math.min(6, 1 + Math.floor(area / 700)), inP = (x, z) => { let c = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const [xi, zi] = pts[i], [xj, zj] = pts[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; };
+          if (BF) BF.rooftop(T, G, top, fx); // those, and a stair head, a tank, stacks (4.7)
+          else if (!opts.simple && area > 250 && ob) { const nBox = Math.min(6, 1 + Math.floor(area / 700)), inP = (x, z) => { let c = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const [xi, zi] = pts[i], [xj, zj] = pts[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; };
             for (let q = 0; q < nBox; q++) { const s = (r(20 + q) - 0.5) * ob.L * 0.7, t = (r(40 + q) - 0.5) * ob.W * 0.7, x = ob.c[0] + ob.u[0] * s + ob.v[0] * t, z = ob.c[1] + ob.u[1] * s + ob.v[1] * t, hw = 0.8 + r(60 + q) * 1.6, hd = 0.7 + r(80 + q) * 1.2;
               if (inP(x, z) && inP(x + ob.u[0] * (hw + 1), z + ob.u[1] * (hw + 1)) && inP(x - ob.u[0] * (hw + 1), z - ob.u[1] * (hw + 1)) && inP(x + ob.v[0] * (hd + 1), z + ob.v[1] * (hd + 1)) && inP(x - ob.v[0] * (hd + 1), z - ob.v[1] * (hd + 1)))
                 box(x, z, ob.u, hw, hd, top, top + 1 + r(90 + q) * 1.4, q % 3 ? [.66, .67, .66] : [.50, .50, .50], 5); } }
@@ -354,7 +364,7 @@
       }
       forms[form] = (forms[form] || 0) + 1; count++;
     }
-    return { verts: new Float32Array(V), indices: new Uint32Array(I), count, forms, stride: STRIDE };
+    return { verts: new Float32Array(V), indices: new Uint32Array(I), count, forms, roofs, stride: STRIDE };
   }
 
   return { TILEJSON, ZOOM, decodeTile, tilesFor, buildingsFromTile, fetchBuildings, clipToSquare, triangulate, nominalHeight, buildMesh, orientedRect, inset, signedArea, tile2lon, tile2lat, lon2tile, lat2tile };

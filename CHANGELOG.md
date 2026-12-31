@@ -4,6 +4,39 @@ Newest first. Each entry is `version: title, subtitle`, as on its commit.
 
 <!-- NEW: the next entry goes here, above the last -->
 
+## 4.7.0: Pigeon City gets weather, water, wild things, a skateboard, a soundtrack and a great deal to look at
+
+- **A soundtrack** (`music.js`). There was none. Music is now written as it is played, with no files: each city has its own key and chords, and what is
+  played goes by what one is doing (on foot by day, at night, at the wheel, on the wing, and a pulse for a while after a blow lands). Music: on/off in
+  the lobby and the pause menu.
+- **A skateboard** (`skate.js`): B or BOARD. Push, roll, carve, drag a foot; ollies, flips, shove-its, grabs, spins, manuals and grinds, chained into
+  combos paid as Mayhem; a bad landing throws you. Kickers, quarter pipes and half pipes are ridden and walked up, and every city has a skate park.
+- **Weather** (`weather.js`, `weatherfx.js`): spells of fair, cloud, showers, thunder, mist, and snow in a cold city. Rain leans with the wind, stops under
+  roofs, rings where it lands; roads darken, shine and puddle, and give less grip. Lightning, thunder by distance, a rainbow after. Y holds a weather.
+- **Fire** (`fire.js`): T or LIGHT sets light to a bin, pallets, a parked car, dry grass or a window. It grows, spreads downwind, throws embers, burns
+  out to a char; rain slows it; people run; a fire engine comes and hoses it down.
+- **Streams and ponds** (`cityhydro.js`): streams start where enough ground drains, follow the fall, join, widen, meander on the flat, pool and riffle,
+  go under streets in culverts and end in a pond or the sea; ponds fill to their rim, shallow and reedy at the edge. Wading is slow. No street or
+  building is moved. A game saved before this keeps its land.
+- **Wild things** (`wildlife.js`): thrushes, tits, sparrows, swallows, swifts, a hawk, starlings, an owl, a woodpecker; ducks, a heron, frogs, turtles,
+  dragonflies and midges at fresh water; a basking snake; squirrels, rats, bats; butterflies, bees, moths at the lamps, fireflies, ants. Each in its
+  place and at its hour, and each minds you.
+- **Lichens and mosses** on bark, rock, roofs, walls and kerbs: moss on the shaded and wetter side, and the air-quality gradient, the leafy and beard
+  lichens gone toward the centre and the works, the orange one coming in on the town's dust.
+- **Glass and concrete** (`buildforms.js`): curtain-wall towers, board-marked and precast concrete, podiums and crowns; saltbox, butterfly, mansard,
+  saw-tooth, barrel-vault, domed and other roofs; parapets, tanks and plant on flat roofs; and green roofs of sedum, meadow or garden.
+- **Big works** (`infra.js`): a container terminal with its cranes and a ship, a harbour behind a breakwater, jetties, a pier, a canal basin with a
+  lock, a mall, a university, a hospital, a school, a golf course, bridge structures by span, retaining walls, and a landfill with capped cells, an
+  active face, leachate ponds, gas wells and a flare, and gulls over it.
+- **Street furniture and stockpiles** (`cityfurnish.js`): the furniture redrawn and added to (meters, fountains, clocks, cafe tables, stalls, skips,
+  scaffolds); heaps of sand, gravel, rock, soil, salt, coal, chip and scrap at their own angles of repose, in yards with bays, a loader and a stacker.
+  A heap is climbed on foot. More in the yards behind houses.
+- **A pocket** (`games/pigeoncity/extras.js`, N): a paper aeroplane, rockets, busking for coins, a wave and a dance that others answer, a camera that
+  makes postcards, the Evening Coo (a paper that reports what one has just done), and nine cats in hats to find.
+- The freeway keeps off a site's banks as well as its fence (a lagoon's bank had lain across the carriageway). A note in the buildings' shader had cut
+  off the sun on their walls: restored.
+- Not yet in: standing properly on each model of car, and dents and broken glass.
+
 ## 4.6.1: the cars have their paint back
 
 - In 4.6.0 the cars lost their own colour and came out a bright blue: a note written in the middle of a line of the shader had cut off the rest of it, where the paint is chosen.

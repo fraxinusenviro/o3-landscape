@@ -111,6 +111,7 @@
         "atmosglsl",
         "atmosphere-studio",
         "audio",
+        "music",
         "bench",
         "blockmodel",
         "cityfx",
@@ -263,7 +264,8 @@
     "planetview": "Planet's renderer: the globe orbited, flown over, driven and walked on, and its panes",
     "drive": "Driving in Studio: a vehicle on the terrain, its physics and its picture",
     "islandtravel": "Travel on an island or in a city: the surface under foot and wheel, walking, driving and flight as numbers",
-    "audio": "Sound: recordings, and what is heard of them from the place, the hour and the motion"
+    "audio": "Sound: recordings, and what is heard of them from the place, the hour and the motion",
+    "music": "The soundtrack: music written a bar at a time from the city's number, by what is being done"
   },
   "reaches": [
     "app -> HRDEMMapLoader (maploader)",
@@ -359,6 +361,7 @@
       "OzoneGameUpdate (games/update)",
       "OzoneHands (hands)",
       "OzoneIsland (island)",
+      "OzoneMusic (music)",
       "OzoneNursery (games/nursery)",
       "OzonePlaces (places)",
       "OzonePlanetDrive (planetdrive)",

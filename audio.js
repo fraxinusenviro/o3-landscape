@@ -204,7 +204,7 @@ if (typeof window !== 'undefined' && OZONE_AUDIO_OFF) {
     SND.ctx = ctx; const len = ctx.sampleRate * 2; noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
     N.master = gain(0, ctx.destination); N.meter = ctx.createAnalyser(); N.meter.fftSize = 2048; N.master.connect(N.meter);
     const limit = ctx.createDynamicsCompressor(); limit.threshold.value = -7; limit.knee.value = 5; limit.ratio.value = 14; limit.attack.value = 0.002; limit.release.value = 0.16; limit.connect(N.master);
-    N.shut = filt('lowpass', 20000, 0.3, limit); N.mix = gain(1.5, N.shut); N.amb = gain(1.7, N.mix); N.city = gain(1.7, N.mix); /* they were half as loud, and lost on a tablet's own speakers */ N.car = gain(1, N.mix); N.fx = gain(1, N.mix);
+    N.shut = filt('lowpass', 20000, 0.3, limit); N.mix = gain(1.5, N.shut); N.amb = gain(1.7, N.mix); N.city = gain(1.7, N.mix); /* they were half as loud, and lost on a tablet's own speakers */ N.car = gain(1, N.mix); N.fx = gain(1, N.mix); N.music = gain(1, N.shut); // (4.7) the soundtrack (music.js) comes in here: beside the mix, under the same lid
     if (ctx.createConvolver) { const room = ctx.createConvolver(); room.buffer = street(); N.wet = gain(0, N.mix); room.connect(N.wet); for (const [k, v] of [['city', 0.5], ['fx', 0.7], ['car', 0.22]]) N[k].connect(gain(v, room)); }
     fetchBank(); ctx.onstatechange = tell;
     SND.started = true; SND.note = ''; syncUI();
@@ -252,6 +252,7 @@ if (typeof window !== 'undefined' && OZONE_AUDIO_OFF) {
    * sky, wind, cover, slip, throttle, brake, inRoad, talking, paused }. Only the one on show is heard. */
   let shut = false; const views = {}, seen = new Map(), HEARD = { goat: 'goat', goose: 'goose', dog: 'dog', moose: 'moose', cat: 'cat' };
   function travel(q) {
+    if (window.OzoneMusic && window.OzoneMusic.feel) window.OzoneMusic.feel(q); // (4.7) what is played goes by what is being done
     if (q.me) { q.traffic = 0; q.near = M.around(q.me, q.cars || [], 75, 40); for (const c of q.near) q.traffic += Math.max(0, 1 - c.d / 60) * (Math.abs(c.vx) + Math.abs(c.vz) > 1 ? 1 : 0.35); q.birds = M.around(q.me, q.flocks || [], 260, 12); q.fauna = M.around(q.me, q.beasts || [], 26, 6); }
     views[q.env] = q;
   }
@@ -407,8 +408,9 @@ if (typeof window !== 'undefined' && OZONE_AUDIO_OFF) {
     portal: () => { shot('fx/portal', 0.7, { rate: 1 }); }, wind: () => shot('wind/gust', 0.8, { rate: 0.9 }), moon: () => [330, 494, 740, 988].forEach((f, k) => note(f, k * 0.16, 0.34)), hooves: () => once('hooves', 2.6) && shot('fx/hooves', 0.7), coo: () => { shot('call/coo', 1, { rate: 0.3 }); thud(0.8); },
     honk: () => shot('call/goose', 0.7), spit: () => shot('fx/spit', 0.6), hiss: () => shot('fx/hiss', 0.6), pet: (kind) => { [523, 659, 880].forEach((f, k) => note(f, k * 0.08, 0.32)); if (HEARD[kind]) shot('call/' + HEARD[kind], 0.5, { delay: 0.3 }); },
   };
-  function effect(name, kind) { if (ctx && enabled() && EFFECT[name]) EFFECT[name](kind); }
-  window.OzoneAudio = { state: SND, travel, impact, effect, start: touched, chime, /** Whether it is meant to be heard; heard: whether it is. */ on: () => SND.on && !SND.muted, heard: () => enabled() && !!ctx && ctx.state === 'running' && !!B, mute: (on) => { SND.muted = !!on; try { localStorage.setItem('ozone.audio.muted', SND.muted ? '1' : ''); } catch (e) { /* not kept */ } if (!SND.muted) { if (!SND.on) { SND.on = true; keep(); syncUI(); } touched(); }
+  const TROUBLE = { blow: 14, boom: 16 }; // (4.7) a blow landed, or something went up: the music (music.js) takes it up for as many seconds
+  function effect(name, kind) { if (TROUBLE[name] && window.OzoneMusic && window.OzoneMusic.tense) window.OzoneMusic.tense(TROUBLE[name]); if (ctx && enabled() && EFFECT[name]) EFFECT[name](kind); }
+  window.OzoneAudio = { state: SND, /** Where music.js plays into, while there is a sound card. */ bus: () => (ctx && N.music) || null, travel, impact, effect, start: touched, chime, /** Whether it is meant to be heard; heard: whether it is. */ on: () => SND.on && !SND.muted, heard: () => enabled() && !!ctx && ctx.state === 'running' && !!B, mute: (on) => { SND.muted = !!on; try { localStorage.setItem('ozone.audio.muted', SND.muted ? '1' : ''); } catch (e) { /* not kept */ } if (!SND.muted) { if (!SND.on) { SND.on = true; keep(); syncUI(); } touched(); }
     else if (ctx) { set(N.master.gain, 0, .008); reset(); owner = ''; }
     if (SND.muted) session(false);
     window.dispatchEvent(new Event('ozone-audio')); return SND.muted; }, level: () => { if (!ctx) return 0; const d = new Float32Array(2048); N.meter.getFloatTimeDomainData(d); let q = 0; for (const v of d) q += v * v; return Math.sqrt(q / d.length); }, footstep: (s, k) => { if (ctx && SND.steps) footstep(s || SND.surface || 'grass', k || 1); }, pause: (on) => { shut = !!on; }, call: (n) => { if (ctx) shot('call/' + n, 0.5); }, playing: () => [...loops].filter(([, it]) => it.node).map(([k, it]) => [k, it.id]) };

@@ -57,6 +57,7 @@ games/
     answer.js                shows what those two decide
     mayhem.js                one's fists and the six powers (test/pigeonmayhem.test.js)
     pets.js                  the animals that come along, and what each is good for (test/pigeonpets.test.js; their bodies: beastmodels.js in the root)
+    extras.js, extras.css    what is in one's pockets (4.7): a paper aeroplane, a rocket, busking, a wave, a dance, a camera, the Evening Coo, nine cats in hats (test/extras.test.js)
     compass.js               the compass along the top: what is on it and how it is drawn (test/pigeoncompass.test.js)
     track.js                 the raceway hidden outside every city: where it goes, its road and what stands there, laps, the pigeons' pace (pure; test/pigeonrace.test.js)
     racing.js                race mode: what the raceway does to the screen and to the rest of the game

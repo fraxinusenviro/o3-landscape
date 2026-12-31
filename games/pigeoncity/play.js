@@ -293,6 +293,7 @@
       const seek = atlas.radar && atlas.radar.list[0]; if (s.mode !== 'fly' || seek) for (const w of old) { if (S.state.finds.has(w.id) || bound(w)) continue; const l = Math.hypot(w.x - s.x, w.z - s.z), it = seek && seek.w === w; if (l < (it ? 450 : s.mode === 'fly' ? 0 : w.set === 'great' ? 150 : 80)) put(w.x, (w.gy ?? (w.gy = y(w.x, w.z))) + (w.set === 'great' ? 8 : 3) + (it ? l * .03 : 0), w.z, 'look', it && l > 40 ? WI.reading(seek).far : '', it); }
       for (const G of guards.values()) for (const z of G.list) if (z.state === 'chase') put(z.x, z.gy + 2.3, z.z, 'foe', ''); answer.marks(put); brawl.marks(put); for (const b of bubbles) if (b.t > 0) put(b.z.x, (b.z.gy || 0) + (b.z.tall || 2.25), b.z.z, 'text', b.text); pets.marks(put);
       if (doors && s.mode === 'walk') for (const q of doors.doors) { const l = Math.hypot(q.x - s.x, q.z - s.z); if (l < (q.hero ? 60 : 26)) put(q.x, (q.gy ?? (q.gy = y(q.x, q.z))) + (q.kind === 'hatch' ? 1.5 : 3), q.z, 'door', l < 11 ? q.name.charAt(0).toUpperCase() + q.name.slice(1) : ''); } }
+      if (extras) extras.marks(put); // (4.7)
       for (let i = n; i < pool.length; i++) if (!pool[i].off) { pool[i].off = true; pool[i].e.hidden = true; }
     }
 
@@ -362,6 +363,7 @@
         if (push) { push.t -= dt; const v = 9 * dt, x = s.x + push.x * v, z = s.z + push.z * v; if (free(x, z)) { s.x = x; s.z = z; } if (push.t <= 0) push = null; }
         const up = s.mode === 'fly' ? Math.max(0, s.agl || 0) : s.aloft ? 8 : 0, m = { x: s.x, z: s.z, up, mode: s.mode, yaw: s.yaw, look: s.yaw + (s.orbit || 0), speed: s.speed, hunted: !!(answer.C && answer.C.state === 'hunt') }; if (racing && !quiet) racing.tick(dt, m); s.tune = racing && racing.on ? 'race' : street ? 'city' : 'explore'; if (!quiet && !(racing && racing.on)) Q.tick(dt, m); else if (!quiet) Q.idle(); bird.tick(dt); flockTick(dt); orderTick(dt); folkTick(dt); bob(dt); { const seated = r.life && r.life.sent ? share(chasers) : null; answer.tick(dt, m); if (seated) seated(); } traffic(dt); mayhem.tick(dt, m); brawl.tick(dt); { const up2 = s.mode === 'walk' && s.fall && s.fall.hop && !s.down; if (up2 && !s.fist) { const k = clamp((s.fall.v + 5) / 10, 0, 1); s.fist = root.PigeonMayhem.hold(leapt, 'land', 'leap', k, true); } else if (!up2 && s.fist === leapt) s.fist = null; else if (up2 && s.fist === leapt) root.PigeonMayhem.hold(leapt, 'land', 'leap', clamp((s.fall.v + 5) / 10, 0, 1), true); } pets.tick(dt, m); held(); for (const b of bubbles) b.t -= dt; while (bubbles.length && bubbles[0].t <= 0) bubbles.shift();
         slow += dt; if (slow > .22) { slow = 0; itemsTick(); wildTick(m); refresh(); { const q = s.mode === 'drive' ? V.near(s.x, s.z) : null; street = !!q && q.d < 40; } doing = quiet || racing && racing.on ? null : answer.act() || Q.act(m) || doors && doors.near() || onTrail(m); const t = doing ? doing.label : ''; UI.act.hidden = !doing; if (doing && UI.act.dataset.t !== t) { UI.act.dataset.t = t; UI.act.textContent = t; } walk(up); if ((visits = (visits + 1) % (s.mode === 'drive' ? 1 : 9)) === 0) route(s.mode === 'drive' ? .22 : 2); if (clock - saved > 20) save(); const w = d.clientWidth, h = d.clientHeight; UI.w = w; UI.h = h; }
+        if (extras) extras.tick(dt, m); // (4.7)
         needle(); radarTick(dt); wayTick(); compassTick(dt); marks();
       },
       chart: (c, st) => { const n = now(); if (n - (hooks.drawn || 0) < .09) return; hooks.drawn = n; atlas.small(c, { x: st.x, z: st.z, yaw: st.yaw + (st.orbit || 0), mode: st.mode }); },
@@ -398,6 +400,7 @@
       UI.print = el('button', 'pc-print'); UI.print.type = 'button'; UI.print.hidden = true; UI.held = ''; d.append(UI.print);
       UI.hunt = el('div', 'pc-hunt'); UI.hunt.hidden = true; UI.hunt.setAttribute('role', 'status'); UI.hunt.append(el('b'), el('span'), el('i')); hud.siren(UI.hunt); UI.hunt.children[0].setAttribute('role', 'img'); d.append(UI.hunt);
       UI.strip = el('div', 'pc-strip'); UI.strip.hidden = true; UI.stripC = el('canvas'); UI.stripC.setAttribute('aria-hidden', 'true'); UI.stripT = el('p'); UI.strip.append(UI.stripC, UI.stripT); d.append(UI.strip); if (racing) racing.attach(d); mayhem.attach(d); brawl.attach(d);
+      if (extras) { extras.attach(d); d.addEventListener('close', () => extras.reset()); } // (4.7)
       if (!game) { if (story) setTimeout(() => d.isConnected && opening(T.OPENING), 900); else { quiet = false; setTimeout(() => (free4 ? banner('Free play', 'Nobody has been here yet', 'No story, no jobs. Punch, open a portal, ask a goose to come along.') : banner('Random city', 'Nobody has been here yet', 'Blue diamonds are people with odd jobs.')), 1400); } } else { quiet = false; banner('Welcome back', Q.state.ending ? T.ENDINGS[Q.state.ending].name : 'Pigeon City', ''); }
       const bye = () => save(); doc.addEventListener('visibilitychange', () => { if (doc.hidden && d.isConnected) bye(); }); root.addEventListener('pagehide', bye); d.addEventListener('close', () => { save(); answer.reset(); mayhem.reset(); brawl.reset(); pets.reset(); atlas.shut(); clearTimeout(soon); root.removeEventListener('pagehide', bye); quiet = true; });
     }
@@ -432,6 +435,9 @@
     });
     atlas.doors = doors;
     hooks.adopt = () => pets.can(); // an animal may be asked along (citybeasts.js meet)
+    /* (4.7) what is in one's pockets (extras.js): an aeroplane, a rocket, a tune, a wave, a dance, a camera, the paper and nine cats */
+    const extras = root.PigeonExtras ? root.PigeonExtras.create({ movers, rnd, el, S, keep, seed: place.seed, y, free, note, banner, pay, bubble, land, panel, close, districts: D, district: (x, z) => W.districtAt(D, x, z), kerb: (x, z) => W.kerb(L.G, x, z), near: (x, z) => V.near(x, z), get s() { return s; }, get render() { return render; }, get surface() { return surface; }, get doing() { return doing; }, get inside() { return !!(doors && doors.place); }, get busy() { return !!(over || quiet || atlas.isOpen || hud && hud.open || racing && racing.on || titled || talking() || brawl && brawl.on || s && s.down || Q.puzzle); } }) : null;
+    if (extras) { const k0 = hooks.key, t0 = hooks.tips; hooks.key = (e) => extras.key(e) || k0(e); hooks.tips = (m) => t0(m) + extras.tip(m); }
     if (game) Q.state.vars.mayhem = Math.min(20, Q.state.vars.mayhem); // nobody begins in the middle of a chase
     answer = root.PigeonAnswer.create({ cars: chasers,
       Q, S, L, ways, movers, guards, rnd, y, free, land, flocks, birds: GREY, robe, bump, note, sheet, pay, keep, story, sky: o.sky,
@@ -446,7 +452,7 @@
       racing = root.PigeonRacing.create({ T: K2, state: game && game.track || {}, ride: ride.id, movers, el, y, pay, get s() { return s; }, note, banner, chime: (k) => A()?.chime?.(k), save: saveSoon, found() { chart(); saveSoon(); }, mode(on) { atlas.rival = on ? () => racing.R.rival() : null; if (d) d.classList.toggle('racing', on); racing.show(on); } }); if (racing.state.found) chart();
     }
     mk.goose = { m: { mesh: SH.goose(), x: 0, y: -99, z: 0, yaw: 0, scale: 1, hidden: true } }; movers.push(mk.goose.m);
-    return { hooks, attach, get compass() { return needles.on; }, set compass(v) { compass(v); }, get doors() { return doors; }, save, petted, get mayhem() { return mayhem; }, get pets() { return pets; }, get brawl() { return brawl; }, struck, get racing() { return racing; }, snapshot, book, map, Q, atlas, place, guards, bird, answer, V, get ways() { return ways; }, crumbs, close, project, get over() { return over; }, get goal() { return goal; }, get s() { return s; }, get doing() { return doing; }, act, land, movers, folk };
+    return { hooks, attach, get compass() { return needles.on; }, set compass(v) { compass(v); }, get doors() { return doors; }, save, petted, get extras() { return extras; }, get mayhem() { return mayhem; }, get pets() { return pets; }, get brawl() { return brawl; }, struck, get racing() { return racing; }, snapshot, book, map, Q, atlas, place, guards, bird, answer, V, get ways() { return ways; }, crumbs, close, project, get over() { return over; }, get goal() { return goal; }, get s() { return s; }, get doing() { return doing; }, act, land, movers, folk };
   }
   return { ready, freeway, wilds, create, guard, posts, RANKS };
 });

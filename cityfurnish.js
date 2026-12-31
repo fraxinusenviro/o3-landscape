@@ -89,7 +89,7 @@
     const vert = (M, p, n, c, skin, info) => { const q = M.point(p), o = M.point([0, 0, 0]), e = M.point(n); M.V.push(q[0], q[1], q[2], e[0] - o[0], n[1], e[2] - o[2], c[0], c[1], c[2], 10 + skin, info[0], info[1], info[2]); };
     /** A round bar from a to b, r0 thick at a and r1 at b, smooth round; ends: 1 closes a, 2 closes b. */
     const roll = (M, a, b, r0, r1, n, col, skin = K.paint, info = [0, .4, 1], ends = 3) => {
-      const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...d) || 1, t = d.map((q) => q / l); let u = Math.abs(t[1]) > .9 ? [1, 0, 0] : [-t[2], 0, t[0]]; const ul = Math.hypot(...u); u = u.map((q) => q / ul); const v = [t[1] * u[2] - t[2] * u[1], t[2] * u[0] - t[0] * u[2], t[0] * u[1] - t[1] * u[0]], o = M.V.length / STRIDE;
+      const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...d) || 1, t = d.map((q) => q / l); let u = Math.abs(t[1]) > .9 ? [t[1], -t[0], 0] : [-t[2], 0, t[0]]; const ul = Math.hypot(...u); u = u.map((q) => q / ul); const v = [t[1] * u[2] - t[2] * u[1], t[2] * u[0] - t[0] * u[2], t[0] * u[1] - t[1] * u[0]], o = M.V.length / STRIDE;
       const at = (p, r, i) => { const A = i / n * TAU, c = Math.cos(A), s = Math.sin(A); return [[p[0] + (u[0] * c + v[0] * s) * r, p[1] + (u[1] * c + v[1] * s) * r, p[2] + (u[2] * c + v[2] * s) * r], [u[0] * c + v[0] * s, u[1] * c + v[1] * s, u[2] * c + v[2] * s]]; };
       for (let i = 0; i <= n; i++) { const [p, m] = at(a, r0, i), [q] = at(b, r1, i); vert(M, p, m, col, skin, info); vert(M, q, m, col, skin, info); }
       for (let i = 0; i < n; i++) { const k = o + i * 2; M.I.push(k, k + 1, k + 2, k + 2, k + 1, k + 3); }
@@ -209,6 +209,222 @@
     const bicycle = (M, x, y, z, lean, c) => { const R = .33, Q = (dz, dy) => [x + lean * dy, y + dy, z + dz], r = Q(-.5, R), f = Q(.52, R), bb = Q(-.06, .28), st = Q(-.2, .86), hd = Q(.36, .84);
       for (const q of [r, f]) hoop(M, q, R - .07, R, 9, RUBBER); for (const [a, b] of [[bb, st], [st, hd], [bb, hd], [r, bb], [r, st], [hd, f]]) M.bar(a, b, .03, c, K.paint, [0, .6, 1]);
       M.bar([hd[0] - .24, hd[1] + .12, hd[2]], [hd[0] + .24, hd[1] + .12, hd[2]], .025, IRON, K.paint); M.bar(hd, [hd[0], hd[1] + .12, hd[2]], .025, IRON, K.paint); M.box(st[0] - .06, st[0] + .06, st[1], st[1] + .04, st[2] - .14, st[2] + .1, BLACK, K.paint); };
+    // Yard props use the same local axes and seed intervals as citywear.
+    // Bake texture coordinates before CityWorks separates the loose bodies.
+    const enamel = K.enamel, canvas = K.canvas, rubber = K.rubber;
+    function finishYard(M, start, g, h) {
+      const o = M.point([0, g, 0]), a = M.point([1, g, 0]), cs = a[0] - o[0], sn = a[2] - o[2];
+      for (let i = start; i < M.V.length; i += STRIDE) {
+        const v = M.V, k = v[i + 9] - 10;
+        if (k !== enamel && k !== canvas && k !== rubber) continue;
+        const dx = v[i] - o[0], dz = v[i + 2] - o[2], x = cs * dx + sn * dz, z = cs * dz - sn * dx;
+        v[i + 10] = x + (k === canvas ? 0 : .71 * z);
+        v[i + 11] = v[i + 1] - o[1] + (k === canvas ? -1 : .46) * z;
+        v[i + 12] = h;
+      }
+    }
+    // Rectangular pressing with clipped corners and a bevel at the top.
+    function shell(M, g, w, d, height, bevel, col, z = 0) {
+      const ring = (y, inset) => {
+        const a = w / 2 - inset, b = d / 2 - inset, r = bevel;
+        return [[-a+r,b],[a-r,b],[a,b-r],[a,-b+r],[a-r,-b],[-a+r,-b],[-a,-b+r],[-a,b-r]].map(([x,t]) => [x,y,t+z]);
+      };
+      const A = ring(g,0), B = ring(g+height-bevel*.5,0), C = ring(g+height,bevel*.5);
+      for (let i=0; i<8; i++) {
+        const j=(i+1)%8;
+        M.face([A[i],A[j],B[j],B[i]],col,enamel);
+        M.face([B[i],B[j],C[j],C[i]],tone(col,1.04),enamel);
+      }
+      M.face(C,col,enamel); M.face(A,tone(col,.55),enamel,undefined,[0,-1,0]);
+    }
+    function deckChair(M,g,c,long) {
+      const front = long ? .82 : .22, seat = g+(long ? .31:.43), back = -.21, top = long ? -.69 : -.34;
+      const rail = (x,y,z) => [x,seat+y,z];
+      for (const s of [-1,1]) {
+        const x = s*.242;
+        tube(M,[rail(x,.46,top),rail(x,0,back),rail(x,0,front)],.016,6,GALV);
+        const foot = long ? .68 : .22;
+        for (const sign of [-1,1]) {
+          const z = sign<0 ? -.22 : foot;
+          const end = long ? z : -z;
+          const y = long && sign>0 ? .075 : .016;
+          M.bar([x,g+y,z],rail(x,0,end),.026,GALV);
+          if (!long && sign>0) roll(M,[x,g+.223,0],[x+s*.024,g+.223,0],.021,.021,6,IRON);
+          if (long && sign>0) wheel(M,[x,g+y,z],[1,0],y,.04,8,GALV);
+          else M.box(x-.021,x+.021,g,g+.038,z-.026,z+.026,RUBBER,rubber,undefined,true);
+        }
+        M.bar(rail(x,0,.14),rail(x,.18,.15),.024,GALV);
+        obox(M,rail(x,.18,long ? -.112 : -.034),0,.057,.038,long ? .582 : .44,c,enamel);
+        roll(M,rail(x-s*.018,0,back),rail(x+s*.025,0,back),.032,.032,7,IRON);
+      }
+      for(const [y,z] of [[.46,top],[0,front],[0,back]]) M.bar(rail(-.24,y,z),rail(.24,y,z),.025,GALV);
+      // Striped webbing follows a shallow sag between the frame rails.
+      for(let i=0;i<9;i++){
+        const a=(i-4.5)*.052,b=a+.052;
+        const point=(x,y,z)=>rail(x,y-.022*(1-x*x/.055),z);
+        const col=i%3===1 ? [.9,.855,.71] : i%3===2 ? tone(c,.78) : c;
+        for(const [y,z] of [[.46,top],[0,front]]) {
+          const q=[point(a,0,back),point(b,0,back),point(b,y,z),point(a,y,z)];
+          M.face(q,col,canvas,undefined,[0,1,1]); M.face(q,tone(col,.75),canvas,undefined,[0,-1,-1]);
+        }
+      }
+    }
+    function mower(M,g,h) {
+      const red=pick([[.74,.105,.06],[.13,.38,.24],[.93,.49,.06]],hash(h,7));
+      shell(M,g+.074,.53,.69,.112,.055,red);
+      M.turned(0,0,[[.248,g+.18],[.221,g+.218],[.14,g+.224]],12,red,enamel);
+      for(const s of [-1,1]) {
+        for(const z of [-.245,.25]) {
+          const r=z<0 ? .112:.087;
+          wheel(M,[s*.282,g+r,z],[1,0],r,.055,10,[.72,.71,.62]);
+          roll(M,[s*.31,g+r,z],[s*.319,g+r,z],r*.26,r*.23,6,IRON);
+        }
+        tube(M,[[s*.21,g+.15,-.27],[s*.22,g+.49,-.57],[s*.206,g+.95,-.92]],.014,5,GALV);
+        M.bar([s*.21,g+.15,-.16],[s*.22,g+.31,-.41],.022,IRON);
+      }
+      roll(M,[-.23,g+.95,-.92],[.23,g+.95,-.92],.023,.023,7,RUBBER,rubber);
+      tube(M,[[-.18,g+.95,-.91],[-.18,g+.985,-.87],[.18,g+.985,-.87],[.18,g+.95,-.91]],.007,4,red,enamel);
+      tube(M,[[.17,g+.31,0],[.22,g+.45,-.54],[.2,g+.92,-.91]],.005,4,BLACK,rubber);
+      shell(M,g+.22,.29,.32,.15,.032,[.085,.09,.102]);
+      M.turned(0,0,[[.132,g+.365],[.121,g+.405],[.1,g+.42]],12,BLACK,rubber);
+      M.turned(0,0,[[.058,g+.419],[.058,g+.426]],10,red,enamel);
+      for(let j=0;j<8;j++){
+        const a=j*TAU/8;
+        obox(M,[.081*Math.cos(a),g+.421,.081*Math.sin(a)],a,.032,.005,.014,GALV,K.steel,undefined,0,false);
+      }
+      for(let j=0;j<4;j++) M.box(-.103,.103,g+.246+j*.028,g+.257+j*.028,.16,.17,IRON,K.steel);
+      M.turned(-.11,-.12,[[.036,g+.36],[.036,g+.394]],8,red,enamel);
+      M.box(-.082,.082,g+.112,g+.147,.345,.35,[.96,.7,.18],enamel);
+      for(const x of [-.059,.059]) M.box(x-.009,x+.009,g+.119,g+.14,.35,.354,BLACK,rubber);
+    }
+    function appliance(M,h) {
+      const start=M.V.length, t=Math.floor(h*4), prone=t===2, fridge=t===1||prone, g=M.drop(0,0);
+      const c=pick([[.83,.823,.76],[.73,.78,.76],[.84,.78,.62]],hash(h,6)), trim=[.31,.33,.35], screen=[.064,.09,.105];
+      // Local coordinates keep the smoked pane and its seal centred when tossed.
+      const pane=(cy,z,w,height,round)=>{
+        const uv=round ? Array.from({length:20},(_,i)=>[Math.cos(i*TAU/20),Math.sin(i*TAU/20)]) : [[-1,-1],[1,-1],[1,1],[-1,1]];
+        M.face(uv.map(([u,v])=>[u*w,g+cy+v*height,z]),screen,K.smoked,[0,0,round?1:0],[0,0,1],uv);
+      };
+      const box=(x,y,z,w,a,b,col,k=enamel)=>M.box(x-w/2,x+w/2,g+y-a/2,g+y+a/2,z-b/2,z+b/2,col,k,undefined,true);
+      const knob=(x,y,z,r)=>roll(M,[x,g+y,z],[x,g+y,z+.026],r,r*.89,9,trim,K.steel);
+      const pull=(y,z,w)=>{
+        for(const s of [-1,1]) box(w*s,y,z,.021,.024,.065,trim,K.steel);
+        roll(M,[-w-.018,g+y,z+.03],[w+.018,g+y,z+.03],.016,.016,7,GALV,K.steel);
+      };
+      box(0,.042,-.014,fridge ? .635 : .55,.084,.55,IRON,rubber);
+      if(fridge){
+        shell(M,g+.063,.68,.56,1.617,.022,c,-.04);
+        box(0,.87,.249,.654,1.586,.025,BLACK,rubber);
+        for(const [y,ht,lo,hi] of [[.596,1.045,.58,1.035],[1.407,.538,1.21,1.555]]){
+          shell(M,g+y-ht/2,.675,.068,ht,.014,c,.294);
+          for(const yy of [lo,hi]) box(.262,yy,.353,.036,.035,.058,trim,K.steel);
+          roll(M,[.262,g+lo-.025,.38],[.262,g+hi+.025,.38],.019,.019,7,GALV,K.steel);
+        }
+        box(-.214,1.59,.331,.126,.033,.009,trim,K.steel);
+        for(let j=0;j<4;j++) box(0,.016+j*.013,.27,.58,.005,.014,trim,K.steel);
+        // Rotate the assembled refrigerator around its local X axis.
+        if(prone){
+          const o=M.point([0,g,0]), a=M.point([1,g,0]), cs=a[0]-o[0], sn=a[2]-o[2], v=M.V;
+          for(let i=start;i<v.length;i+=STRIDE) for(const j of [0,3]){
+            const p=i+j, x=v[p]-(j?0:o[0]), y=v[p+1]-(j?0:o[1]), z=v[p+2]-(j?0:o[2]);
+            const dz=(j?0:.84)-y-(cs*z-sn*x);
+            v[p]-=sn*dz; v[p+1]=(j?0:o[1]+.32)+cs*z-sn*x; v[p+2]+=cs*dz;
+          }
+        }
+      } else if(t===0){
+        shell(M,g+.07,.6,.59,.8,.017,c);
+        box(0,.865,0,.612,.03,.604,tone(c,1.05));
+        box(0,.78,.3,.586,.127,.016,tone(c,.88));
+        box(-.174,.783,.313,.204,.095,.02,c);
+        box(-.174,.805,.325,.15,.022,.006,IRON,rubber);
+        knob(0,.78,.312,.047);
+        box(0,.805,.34,.006,.025,.004,WHITE);
+        box(.172,.797,.313,.162,.053,.014,screen,K.glass);
+        for(let i=0;i<4;i++) box(.108+i*.043,.745,.315,.027,.012,.017,trim,K.steel);
+        // Concentric stepped bezel, dark seal, smoked glass and latch.
+        for(const [z,r,col,k] of [[.294,.235,trim,rubber],[.307,.223,GALV,K.steel],[.33,.193,BLACK,rubber],[.342,.168,BLACK,rubber]])
+          roll(M,[0,g+.415,z],[0,g+.415,z+.025],r,r-.005,18,col,k,undefined,2);
+        pane(.415,.368,.16,.16,true);
+        box(.197,.415,.362,.034,.119,.04,c);
+        box(.194,.142,.299,.121,.086,.009,tone(c,.77));
+        for(let j=0;j<3;j++) box(0,.112+j*.018,.302,.32,.006,.016,IRON,rubber);
+      } else {
+        shell(M,g+.068,.6,.59,.821,.021,c);
+        box(0,.963,-.263,.6,.19,.072,c);
+        box(0,.973,-.222,.167,.066,.014,screen,K.glass);
+        for(const x of [-.23,-.14,.14,.23]) knob(x,.96,-.23,.031);
+        for(const x of [-.14,.14]) for(const z of [-.12,.14]){
+          const r=x*z>0 ? .108 : .086;
+          M.turned(x,z,[[r,g+.888],[r*.88,g+.904],[r*.63,g+.906]],10,[GALV,IRON],K.steel);
+          M.turned(x,z,[[r*.57,g+.905],[r*.57,g+.915]],9,BLACK,K.paint);
+        }
+        box(0,.465,.302,.568,.58,.025,BLACK,rubber);
+        box(0,.46,.32,.49,.412,.016,trim,K.steel);
+        pane(.46,.329,.235,.196,false);
+        box(0,.117,.306,.566,.092,.027,c);
+        pull(.736,.344,.24);
+      }
+      finishYard(M,start,g,h);
+    }
+    function grill(M,g,c) {
+      const lid=hash(c[1],8)<.5 ? [.09,.13,.155] : [.46,.073,.044];
+      M.turned(0,0,[[.08,g+.565],[.205,g+.627],[.28,g+.73],[.295,g+.81],[.297,g+.83],[.267,g+.925],[.18,g+.992],[.065,g+1.018]],14,
+        [BLACK,BLACK,IRON,GALV,lid,lid,lid],enamel);
+      tube(M,[[-.08,g+1,0],[-.08,g+1.077,0],[.08,g+1.077,0],[.08,g+1,0]],.014,6,BLACK,rubber);
+      M.turned(.15,0,[[.045,g+.98],[.045,g+1.011]],8,GALV,K.steel);
+      for(const x of [-.225,.225]){
+        wheel(M,[x,g+.082,-.185],[1,0],.082,.042,9,GALV);
+        M.bar([x,g+.082,-.185],[x*.62,g+.65,-.113],.029,GALV);
+        M.bar([x,g+.082,-.185],[0,g+.082,.255],.016,GALV);
+      }
+      M.bar([-.23,g+.082,-.185],[.23,g+.082,-.185],.021,GALV);
+      M.bar([0,g,.27],[0,g+.65,.17],.031,GALV);
+      M.turned(0,0,[[.117,g+.463],[.125,g+.48],[.046,g+.487],[.046,g+.57]],9,GALV,K.steel);
+    }
+    function patio(M,g,c) {
+      M.turned(0,0,[[.26,g],[.23,g+.064],[.055,g+.092],[.045,g+.16]],10,IRON,K.steel);
+      roll(M,[0,g,0],[0,g+2.23,0],.021,.018,7,GALV,K.steel);
+      M.turned(0,0,[[.5,g+.69],[.52,g+.72],[.505,g+.745]],16,WHITE,enamel);
+      for(let j=0;j<4;j++){
+        const a=j*TAU/4, p=(r,y)=>[r*Math.cos(a),g+y,r*Math.sin(a)];
+        M.bar(p(.41,0),p(.28,.705),.034,GALV);
+        M.bar(p(.38,.18),p(.01,.4),.022,GALV);
+      }
+      // Twelve stitched gores, alternating valance and visible spoke ends.
+      const at=(i,r,y)=>[r*Math.cos(i*TAU/12),g+y,r*Math.sin(i*TAU/12)];
+      for(let i=0;i<12;i++){
+        const col=i%2 ? [.93,.876,.71] : c, a=at(i,1.17,1.86), b=at(i+1,1.17,1.86);
+        M.face([a,b,at(i,.0,2.22)],col,canvas,undefined,[0,1,0]);
+        M.face([a,b,at(i+1,1.17,1.74),at(i,1.17,1.74)],tone(col,.9),canvas,undefined,[Math.cos((i+.5)*TAU/12),0,Math.sin((i+.5)*TAU/12)]);
+        M.bar(at(i,0,2.19),a,.014,GALV);
+        if(i%2===0) M.bar(at(i,0,1.69),at(i,.6,2.01),.014,GALV);
+      }
+      M.turned(0,0,[[.052,g+2.208],[.038,g+2.26]],7,WHITE,enamel);
+    }
+    function pool(M,g,c) {
+      const blue=[.105,.58,.69];
+      for(let i=0;i<3;i++){
+        const y=g+i*.086;
+        M.turned(0,0,[[.799,y],[.864,y+.024],[.862,y+.066],[.802,y+.086],[.758,y+.078],[.752,Math.max(g,y-.011)]],16,i===1 ? WHITE : blue,enamel,undefined,false);
+      }
+      M.turned(0,0,[[.759,g+.155],[.758,g+.159]],20,[.26,.61,.71],K.water,[0,.8,1]);
+      roll(M,[0,g+.119,.86],[0,g+.119,.886],.028,.024,7,c,enamel);
+    }
+    function garden(M,g,c) {
+      const blade=[[-.103,.28],[.103,.28],[.095,.092],[0,0],[-.095,.092]].map(([x,y])=>[x,g+y,-y*.15]);
+      M.face(blade,GALV,K.steel,undefined,[0,0,1]);
+      tube(M,[[0,g+.15,-.02],[0,g+.35,-.05]],.028,6,IRON);
+      roll(M,[0,g+.31,-.045],[0,g+1.17,-.19],.019,.018,6,WOOD,K.wood);
+      tube(M,[[0,g+1.14,-.19],[-.07,g+1.26,-.21],[.07,g+1.26,-.21],[0,g+1.14,-.19]],.016,5,c,enamel);
+      roll(M,[.4,g+.1,.1],[.42,g+1.4,-.2],.016,.016,6,WOOD,K.wood);
+      M.bar([.22,g+.1,.1],[.58,g+.1,.1],.027,IRON);
+      for(let i=0;i<10;i++) M.bar([.23+i*.038,g+.1,.1],[.23+i*.038,g,.14],.011,IRON);
+      M.turned(-.42,.1,[[.113,g],[.15,g+.268],[.157,g+.28],[.14,g+.284],[.11,g+.025]],10,[c,c,c,tone(c,.56)],enamel,false);
+      M.turned(-.42,.1,[[.11,g+.02],[.11,g+.025]],10,tone(c,.43),enamel);
+      tube(M,[[-.57,g+.238,.1],[-.54,g+.407,.1],[-.42,g+.464,.1],[-.3,g+.407,.1],[-.27,g+.238,.1]],.006,4,GALV);
+      const coil=Array.from({length:27},(_,i)=>[.21*Math.cos(i*TAU/12),g+.015+i*.0025,.41+.164*Math.sin(i*TAU/12)]);
+      tube(M,coil,.013,4,[.115,.33,.2],rubber);
+    }
     /** A chair at (x, z) on ground g, looking the way (fx, fz). */
     const chair = (M, x, z, g, fx, fz, c, skin = K.paint) => { const yaw = Math.atan2(-fx, fz), s = .18; obox(M, [x, g + .45, z], yaw, .4, .03, .4, c, skin, [0, .4, 1]); obox(M, [x - fx * .2, g + .68, z - fz * .2], yaw, .38, .34, .025, c, skin, [0, .4, 1], -.12);
       for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const px = x + (-fz) * a * s * -1 + fx * b * s, pz = z + fx * a * s * -1 * -1 + fz * b * s; M.bar([px + fx * b * .03, g, pz + fz * b * .03], [px, b < 0 ? g + .84 : g + .45, pz], .022, c === WHITE ? WHITE : tone(c, .8), skin); } };
@@ -256,15 +472,33 @@
         for (const [z, y] of row) { roll(M, [-L, y + .03, z], [L, y + .03, z], r, r, 8, c, sk, [0, .4, 1], 0); for (const s of [-1, 1]) { M.face(Array.from({ length: 8 }, (_, i) => [s * L, y + .03 + Math.sin(i / 8 * TAU) * r, z + Math.cos(i / 8 * TAU) * r]), tone(c, .8), sk, [0, .3, 1], [s, 0, 0]); M.face(Array.from({ length: 8 }, (_, i) => [s * (L + .003), y + .03 + Math.sin(i / 8 * TAU) * r * .82, z + Math.cos(i / 8 * TAU) * r * .82]), [.03, .03, .03], K.paint, [0, 0, 1], [s, 0, 0]); } }
         for (const x of [-L * .7, L * .7]) { M.box(x - .06, x + .06, 0, .03, -.72, .72, WOOD, K.wood); for (const s of [-1, 1]) M.face([[x - .05, .03, s * (row[0][0] * -1 * (big ? 1 : 1) + (big ? .28 : .16))], [x + .05, .03, s * (Math.abs(row[0][0]) + (big ? .28 : .16))], [x + .05, .16, s * (Math.abs(row[0][0]) + (big ? .28 : .16))], [x - .05, .16, s * (Math.abs(row[0][0]) + (big ? .28 : .16))]].map((p, k) => (k === 0 ? [x - .05, .03, s * (Math.abs(row[0][0]) + (big ? .28 : .16) + .12)] : k === 1 ? [x + .05, .03, s * (Math.abs(row[0][0]) + (big ? .28 : .16) + .12)] : p)), WOOD, K.wood, [0, 0, 1], [0, .5, s]); } },
 
-      /* ---- the yard, again: a chair, a lounger, a table under its umbrella; the barbecue and the pool as they were */
-      lawn(M, h) { const t = Math.floor(h * 5); if (t > 2 && O.lawn) return O.lawn(M, h); const g = M.drop(0, 0), c = pick([[.9, .9, .88], [.16, .42, .3], [.7, .16, .12], [.2, .3, .6], [.86, .72, .2]], hash(h, 2)), Q = [0, .3, 1];
-        if (t === 0) { chair(M, 0, 0, g, 0, 1, c); for (const x of [-.22, .22]) M.bar([x, g + .66, -.2], [x, g + .6, .2], .03, c, K.paint, Q); }
-        else if (t === 1) { M.box(-.3, .3, g + .28, g + .33, -.2, .9, c, K.paint, Q, true); obox(M, [0, g + .56, -.48], 0, .6, .7, .04, c, K.paint, Q, -.9); for (const x of [-.27, .27]) { M.bar([x, g, -.1], [x, g + .3, -.1], .025, tone(c, .8), K.paint); M.bar([x, g + .08, .62], [x, g + .3, .58], .025, tone(c, .8), K.paint); } roll(M, [-.31, g + .08, .62], [.31, g + .08, .62], .08, .08, 6, tone(c, .6), K.paint, Q); M.bar([0, g, -.62], [0, g + .7, -.66], .02, GALV); }
-        else { const u = pick([[.16, .42, .3], [.7, .16, .12], [.2, .3, .6], [.86, .72, .2], [.85, .85, .8]], hash(h, 3)); M.turned(0, 0, [[.5, g + .7], [.52, g + .735]], 10, [.88, .88, .86], K.paint, Q); for (let i = 0; i < 3; i++) { const a = i / 3 * TAU; M.bar([Math.cos(a) * .4, g, Math.sin(a) * .4], [Math.cos(a) * .1, g + .7, Math.sin(a) * .1], .022, GALV); }
-          roll(M, [0, g, 0], [0, g + 2.22, 0], .02, .02, 5, GALV, K.steel, [0, .6, 1], 2); M.turned(0, 0, [[1.18, g + 1.86], [.6, g + 2.06], [.04, g + 2.2]], 8, [u, tone(u, 1.1)], K.paint, [0, .05, 1], false); M.turned(0, 0, [[1.18, g + 1.86], [1.18, g + 1.76]], 8, tone(u, .8), K.paint, [0, .05, 1], false); M.box(-.55, -.2, g, g + .28, .5, .85, tone(u, .7), K.paint, [0, .1, 1]); } },
-      yardtools(M, h) { const t = Math.floor(h * 3); if (t > 0 && O.yardtools) return O.yardtools(M, h); const g = M.drop(0, 0), c = hash(h, 2) < .5 ? [.2, .36, .22] : hash(h, 2) < .8 ? RUST : [.15, .25, .5], T = [[-.33, g + .62, -.42], [.33, g + .62, -.42], [.3, g + .62, .42], [-.3, g + .62, .42]], B = [[-.2, g + .36, -.28], [.2, g + .36, -.28], [.16, g + .36, .22], [-.16, g + .36, .22]], N = [[0, .3, -1], [1, .3, 0], [0, .3, 1], [-1, .3, 0]];
+      appliance,
+      lawn(M,h) {
+        const start=M.V.length, t=Math.floor(h*5), g=M.drop(0,0);
+        const c=pick([[.14,.46,.46],[.16,.42,.3],[.7,.16,.12],[.2,.3,.6],[.86,.62,.2]],hash(h,2));
+        if(t===4) pool(M,g,c);
+        else if(t===3) grill(M,g,c);
+        else if(t===2) patio(M,g,c);
+        else deckChair(M,g,c,t===1);
+        finishYard(M,start,g,h*.21);
+      },
+      yardtools(M, h) {
+        const t = Math.floor(h * 3);
+        if (t > 0) {
+          const start=M.V.length, ground=M.drop(0,0);
+          if(t===1) mower(M,ground,h); else garden(M,ground,[.15,.33,.54]);
+          finishYard(M,start,ground,h);
+          return;
+        }
+        const start=M.V.length, g = M.drop(0, 0), c = hash(h, 2) < .5 ? [.2, .36, .22] : hash(h, 2) < .8 ? RUST : [.15, .25, .5], T = [[-.33, g + .62, -.42], [.33, g + .62, -.42], [.3, g + .62, .42], [-.3, g + .62, .42]], B = [[-.2, g + .36, -.28], [.2, g + .36, -.28], [.16, g + .36, .22], [-.16, g + .36, .22]], N = [[0, .3, -1], [1, .3, 0], [0, .3, 1], [-1, .3, 0]];
         for (let k = 0; k < 4; k++) { M.face([B[k], B[(k + 1) % 4], T[(k + 1) % 4], T[k]], c, K.paint, [0, .3, 1], N[k]); M.face([B[k], B[(k + 1) % 4], T[(k + 1) % 4], T[k]].map((p) => [p[0] * .94, p[1] + .012, p[2] * .94]), tone(c, .7), K.paint, [0, .3, 1], N[k].map((v, j) => (j === 1 ? .6 : -v))); } M.face(B.map((p) => [p[0], p[1] + .015, p[2]]), tone(c, .6), K.paint, [0, .3, 1], [0, 1, 0]); M.face(B, tone(c, .8), K.paint, [0, .3, 1], [0, -1, 0]);
-        wheel(M, [0, g + .19, .52], [1, 0], .19, .09, 8, c); for (const x of [-.24, .24]) { M.bar([x * .5, g + .19, .52], [x, g + .46, -.2], .03, IRON, K.paint); M.bar([x, g + .46, -.2], [x * 1.25, g + .6, -1.05], .028, WOOD, K.wood); M.bar([x, g, -.3], [x, g + .44, -.26], .025, IRON, K.paint); } if (hash(h, 3) < .5) { const sp = heapSpec(h, { m: hash(h, 4) < .5 ? 'fill' : 'sand', H: .16 }); M.turned(0, -.05, [[.26, g + .6], [.14, g + .68], [.02, g + .72]], 6, sp.T.c, K.gravel, [0, 0, 1]); } },
+        for (let i=0; i<4; i++) M.bar(T[i],T[(i+1)%4],.022,tone(c,1.15),K.paint);
+        for (const x of [-.3,.3]) roll(M,[x,g+.6,-1.05],[x*.95,g+.564,-.89],.028,.023,6,RUBBER,rubber);
+        M.bar([-.24,g+.15,-.29],[.24,g+.15,-.29],.023,GALV);
+        M.bar([-.12,g+.19,.52],[.12,g+.19,.52],.025,GALV);
+        wheel(M, [0, g + .19, .52], [1, 0], .19, .09, 8, c); for (const x of [-.24, .24]) { M.bar([x * .5, g + .19, .52], [x, g + .46, -.2], .03, IRON, K.paint); M.bar([x, g + .46, -.2], [x * 1.25, g + .6, -1.05], .028, WOOD, K.wood); M.bar([x, g, -.3], [x, g + .44, -.26], .025, IRON, K.paint); } if (hash(h, 3) < .5) { const sp = heapSpec(h, { m: hash(h, 4) < .5 ? 'fill' : 'sand', H: .16 }); M.turned(0, -.05, [[.26, g + .6], [.14, g + .68], [.02, g + .72]], 6, sp.T.c, K.gravel, [0, 0, 1]); }
+        finishYard(M,start,g,h);
+      },
     });
 
     /* ---- more of the street: what there was none of */

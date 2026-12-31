@@ -18,7 +18,7 @@
   // The layers, in the shader's order: [file, metres one picture spans].
   const LAYERS = [['siding', 1.44], ['shakes', 2.8], ['brick', 1.15], ['plaster', 2.2], ['concrete', 2.7], ['stone', 2.3], ['metal', 2.7], ['shingle', 4.4], ['clay', 2.5], ['slate', 2.2], ['flatroof', 2.4], ['paving', 3.2]];
   const ART = 13, SIGNS = LAYERS.length, N = LAYERS.length + 3 + ART; // after the photographs: the signs, the graffiti, the advertisements, and the sheets of cityart.js (3 …)
-  const SKIN = { paint: 0, wood: 1, concrete: 2, corrugated: 3, brick: 4, steel: 5, mesh: 6, sign: 7, water: 8, glass: 9, gravel: 10, lamp: 11, wire: 12, asphalt: 13, poster: 14, stone: 15, slate: 16, plaster: 17 };
+  const SKIN = { paint: 0, wood: 1, concrete: 2, corrugated: 3, brick: 4, steel: 5, mesh: 6, sign: 7, water: 8, glass: 9, gravel: 10, lamp: 11, wire: 12, asphalt: 13, poster: 14, stone: 15, slate: 16, plaster: 17, enamel: 18, canvas: 19, rubber: 20, smoked: 21 };
   const fl = (x) => { const s = String(+x.toFixed(5)); return s.indexOf('.') < 0 ? s + '.' : s; };
   const GLSL = `
   uniform highp sampler2DArray uBC,uBN;uniform vec3 uBAvg[${N}];uniform float bkOn;
@@ -72,6 +72,42 @@
   // STREET FURNITURE AND WORKS (cityprops.js): laid on by whichever way each face looks. info: a glow, a gloss, a scale; a sign's
   // picture is at info.xy.
   vec3 propSkin(vec3 c,vec3 p,inout vec3 n,vec3 view,float k,vec3 info){
+    // Washer porthole or oven door. Bend the reflected ray across the
+    // porthole and shade the interior separately from the outer glass.
+    if(k>20.5 && k<21.5){
+      vec2 q=info.xy;
+      float r=info.z>.5?length(q):max(abs(q.x),abs(q.y));
+      vec3 right=normalize(cross(vec3(0.,1.,0.),n)+vec3(1e-6,0.,0.));
+      vec3 lens=normalize(n+info.z*.34*(right*q.x+cross(n,right)*q.y));
+      vec3 ray=reflect(-view,lens);
+      float edge=smoothstep(.78,.99,r);
+      bkGlass=(.14+.62*pow(clamp(1.-abs(dot(view,lens)),0.,1.),4.))*(1.-edge*.8);
+      bkRefl=sky(normalize(vec3(ray.x,max(.03,ray.y),ray.z)))*mix(.26,1.,smoothstep(-.14,.08,ray.y));
+      float seal=info.z*smoothstep(.55,.68,r)*(1.-smoothstep(.72,.8,r));
+      return c*(1.-edge*.64)+vec3(.125,.135,.14)*seal;
+    }
+    // Yard props carry local metre coordinates and a stable wear seed.
+    if(k>17.5 && k<20.5){
+      vec2 uv=info.xy;
+      float fp=max(length(dFdx(uv)),length(dFdy(uv)));
+      float fine=1.-smoothstep(.002,.015,fp),age=info.z;
+      float dirt=noise(uv*5.+age*29.);
+      float grain=fine>0.?fine*(noise(uv*66.)-.5):0.;
+      if(k<18.5){
+        float chip=smoothstep(.73,.91,dirt+grain*.27)*smoothstep(.18,.62,age);
+        c=mix(c*(.94+.08*dirt+.055*grain),vec3(.32,.17,.085),chip*.74);
+        bkRough=.31+.16*dirt+.34*chip;
+      }else if(k<19.5){
+        vec2 weave=sin(uv*840.);
+        float visible=1.-smoothstep(.001,.004,fp);
+        c*=.91+.13*dirt+.16*grain+.064*visible*(weave.x+weave.y);
+        bkRough=.89;
+      }else{
+        c=c*(.92+.19*dirt)+vec3(.027,.024,.02)*smoothstep(.39,.8,dirt+grain*.3);
+        bkRough=.73+.14*dirt;
+      }
+      return c;
+    }
     vec3 wn=n;vec2 t2=abs(n.y)>.9?vec2(1.,0.):normalize(vec2(-n.z,n.x));vec3 T=vec3(t2.x,0.,t2.y),B=abs(n.y)>.9?vec3(0.,0.,-1.):normalize(cross(n,T));if(B.y<0.)B=-B;
     vec2 at=abs(n.y)>.9?p.xz*vec2(1.,-1.):vec2(dot(p.xz,t2),p.y);float grime=noise(at*2.1+7.)*.6+noise(at*9.)*.4,fre=pow(1.-abs(dot(n,view)),4.);
     if(k<.5){c*=.88+.2*grime;bkGlass=info.y*(.07+.5*fre);bkRefl=sky(reflect(-view,n)*vec3(1.,sign(reflect(-view,n).y),1.));if(info.x>0.)glow+=c*info.x*night;}

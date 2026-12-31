@@ -594,6 +594,223 @@
       sandbox(M, h) { const g = M.drop(0, 0), W = .85, wood = tone(WOOD, .75 + .3 * h), S = MAT.sand.c; for (const s of [-1, 1]) { M.box(-W, W, g - .06, g + .2, s > 0 ? W - .05 : -W, s > 0 ? W : -W + .05, wood, K.wood); M.box(s > 0 ? W - .05 : -W, s > 0 ? W : -W + .05, g - .06, g + .2, -W, W, tone(wood, .9), K.wood); } const Cn = [[-W + .05, -W + .05], [W - .05, -W + .05], [W - .05, W - .05], [-W + .05, W - .05]], m = [(hash(h, 2) - .5) * .6, g + .22, (hash(h, 3) - .5) * .6]; for (let k = 0; k < 4; k++) { const a = Cn[k], b = Cn[(k + 1) % 4]; M.face([[a[0], g + .12, a[1]], [b[0], g + .12, b[1]], m], tone(S, .9 + .05 * k), K.gravel, [0, 0, 1], [0, 1, 0]); }
         M.turned(.4, -.3, [[.08, g + .13], [.11, g + .32]], 7, [.75, .15, .12], K.paint, [0, .4, 1], false); M.bar([-.4, g + .15, .3], [-.1, g + .4, .45], .02, [.9, .75, .1], K.paint); M.turned(-.45, -.4, [[.02, g + .14], [.12, g + .2], [.14, g + .3], [.1, g + .4], [.02, g + .44]], 7, pick([[.2, .4, .7], [.8, .2, .2], [.9, .8, .2]], h), K.paint, [0, .5, 1]); },
     });
+    // Local metres. Finish all panels before the engine splits off physics bodies.
+    function salvage(M,kind,h,extra) {
+      const start=M.V.length, g=M.drop(0,0), age=clamp(extra?.age ?? h,0,1);
+      const paint=pick([[.65,.16,.09],[.12,.39,.38],[.74,.56,.23],[.32,.43,.59]],hash(h,32));
+      const cloth=pick([[.36,.45,.28],[.48,.26,.19],[.22,.33,.43]],hash(h,31));
+      const pt=(x,y,z)=>[x,y+g,z], steel=K.steel, timber=K.wood;
+      const box=(x,y,z,w,b,d,c=paint,k=enamel,yaw=0,pitch=0)=>obox(M,pt(x,y,z),yaw,w,b,d,c,k,undefined,pitch);
+      const bar=(a,b,r=.035,c=IRON,k=steel)=>M.bar(pt(...a),pt(...b),r,c,k);
+      const turn=(x,z,rings,c=paint,k=enamel,n=12)=>M.turned(x,z,rings.map(([r,y])=>[r,g+y]),n,c,k);
+      const panel=(points,c,k,out)=>M.face(points.map(p=>pt(...p)),c,k,undefined,out);
+      const sides=[-1,1], glass=[.105,.16,.18], cream=[.84,.8,.69];
+      const ring=(x,y,z,r,w,c,k,n=12)=>tube(M,Array.from({length:n+1},(_,i)=>pt(x+r*Math.cos(i*TAU/n),y,z+r*Math.sin(i*TAU/n))),w,4,c,k);
+      switch(kind){
+        case 'projectAuto': {
+          for(const x of sides) for(const z of sides){
+            box(.58*x,.15,z*1.26,.34,.3,.47,CONC,K.concrete);
+            roll(M,pt(.72*x,.39,z*1.26),pt(.9*x,.39,z*1.26),.154,.14,10,RUST,steel);
+          }
+          shell(M,g+.3,1.67,3.99,.46,.14,paint);
+          for(const s of sides){
+            box(0,.42,s*2,1.68,.125,.11,GALV,steel);
+            box(s*.618,.646,2,.342,.135,.047,cream,K.glass);
+            box(s*.588,.621,-2,.406,.118,.04,[.63,.06,.04]);
+            box(.84*s,.65,.12,.024,.043,.19,GALV,steel);
+            for(const z of [-1.26,1.26])box(.79*s,.45,z,.107,.301,.61,BLACK,rubber);
+            panel([[s*.79,.76,-1.37],[s*.79,.76,.84],[s*.65,1.34,.32],[s*.65,1.34,-1.04]],glass,K.glass,[s,0,0]);
+            for(const [z,a] of [[-1.37,-1.04],[-.32,-.32],[.84,.32]]) bar([s*.79,.76,z],[s*.65,1.34,a],.061,paint,enamel);
+          }
+          for(const [z,a] of [[-1.37,-1.04],[.84,.32]]) panel([[-.79,.76,z],[.79,.76,z],[.65,1.34,a],[-.65,1.34,a]],glass,K.glass,[0,1,z]);
+          shell(M,g+1.33,1.4,1.48,.075,.06,tone(paint,1.14),-.36);
+          box(0,.774,1.42,1.33,.027,.95,IRON,rubber);
+          box(0,.86,1.41,.62,.18,.65,IRON,steel);
+          box(0,1.239,1.11,1.42,.048,1.04,tone(paint,.81),enamel,0,-1.05);
+          for(let i=0;i<4;i++) box(0,.539+i*.045,2.009,.827,.02,.045,IRON,steel);
+          break;
+        }
+        case 'rideOn': case 'snowThrower': {
+          const ride=kind==='rideOn';
+          for(const s of sides){
+            wheel(M,pt(s*.35,.217,ride?-.41:-.16),[1,0],.217,.15,12,cream);
+            if(ride) wheel(M,pt(s*.32,.14,.48),[1,0],.14,.105,10,cream);
+          }
+          shell(M,g+.18,.621,ride?1.29:.68,.192,.06,paint);
+          if(ride){
+            turn(0,.043,[[.456,.066],[.478,.119],[.42,.175]]);
+            shell(M,g+.362,.55,.66,.326,.074,paint,.345);
+            for(let j=0;j<6;j++) box(0,.403+j*.038,.678,.433,.019,.021,BLACK,rubber);
+            box(0,.428,-.398,.823,.086,.413);
+            box(0,.556,-.387,.424,.111,.363,BLACK,rubber);
+            box(0,.71,-.566,.426,.331,.082,BLACK,rubber,0,-.2);
+            bar([0,.423,.073],[0,.772,-.052],.045);
+            ring(0,.781,-.052,.155,.016,BLACK,rubber);
+            bar([-.15,.78,-.05],[.15,.78,-.05]);
+          }else{
+            box(0,.443,-.1,.434,.281,.412,IRON,rubber);
+            box(0,.22,.327,.82,.434,.062);
+            box(0,.426,.479,.82,.051,.352);
+            for(const s of sides){
+              box(s*.4,.214,.487,.024,.427,.359);
+              bar([s*.22,.317,-.22],[s*.262,.916,-.794]);
+            }
+            bar([-.323,.916,-.794],[.323,.916,-.794],.055,BLACK,rubber);
+            bar([-.4,.211,.5],[.4,.211,.5],.061);
+            tube(M,Array.from({length:29},(_,i)=>pt((i-14)*.027,.216+.142*Math.sin(i*.88),.5+.142*Math.cos(i*.88))),.034,4,IRON);
+            turn(0,.239,[[.129,.405],[.092,.514],[.086,.757]],BLACK,rubber);
+            roll(M,pt(0,.739,.239),pt(.224,.823,.239),.089,.103,8,BLACK,rubber);
+          }
+          break;
+        }
+        case 'leanShed': {
+          const drift=.08+.23*age;
+          for(const s of sides){
+            for(const z of [-.88,.88])bar([1.13*s,0,z],[1.13*s+drift,1.84,z],.102,WOOD,timber);
+            for(let i=0;i<9;i++) if(hash(h,i,8)>age*.19)
+              bar([s*1.16,0,i*.208-.84],[s*1.16+drift,1.8,i*.208-.84],.195,tone(WOOD,.7+.38*hash(h,i)),timber);
+            for(const z of [-.91,.91]) bar([drift,2.29,z],[1.26*s+drift,1.798,z],.095,WOOD,timber);
+          }
+          for(const z of [-.91,.91]){
+            for(let i=-5;i<=5;i++) if(z<0||Math.abs(i)>2)
+              bar([i*.208,0,z],[i*.208+drift,2.212-.078*Math.abs(i),z],.201,tone(WOOD,.69+hash(h,i)*.34),timber);
+            bar([-1.16+drift,1.78,z],[1.16+drift,1.78,z],.106,WOOD,timber);
+          }
+          for(let i=0;i<10;i++) for(const s of sides) if(hash(h,i,s)>age*.24)
+            box(drift+s*.65,2.064,i*.217-.96,.21,.057,1.46,RUST,K.corrugated,Math.PI/2,-s*.36);
+          box(-.28,.795,1.27,.8,1.59,.075,cloth,timber,.73);
+          break;
+        }
+        case 'curbSofa': case 'boxSpring': {
+          const bed=kind==='boxSpring';
+          if(bed){
+            box(0,.124,0,1.98,.246,1.29,tone(cream,.62),canvas);
+            box(0,.381,.033,2.016,.269,1.326,cream,canvas,.098);
+            for(let i=-2;i<=2;i++)for(let j=-1;j<=1;j++)
+              turn(i*.34,j*.34,[[.031,.514],[.022,.521]],tone(cream,.61),canvas,6);
+            for(let i=0;i<7;i++)box(i*.247-.741,.116,.65,.134,.175,.019,WOOD,timber);
+          }else{
+            box(0,.192,0,1.96,.317,.82,tone(cloth,.68),canvas);
+            for(const s of sides) box(.885*s,.438,0,.219,.438,.878,cloth,canvas);
+            for(let i=-1;i<=1;i++){
+              box(.513*i,.411-.042*age*(1-Math.abs(i)),.124,.5,.192,.611,tone(cloth,.94+.083*i),canvas,i*.048);
+              box(.511*i,.643,-.271,.505,.614,.247,cloth,canvas,0,-.196+i*.082);
+              for(const x of [-.114,.114])turn(.513*i+x,.105,[[.019,.507-.042*age*(1-Math.abs(i))],[.016,.51-.042*age*(1-Math.abs(i))]],tone(cloth,.47),canvas,6);
+            }
+          }
+          break;
+        }
+        case 'skiff': {
+          for(const s of sides){
+            wheel(M,pt(s*.873,.261,-.431),[1,0],.261,.133,12,GALV);
+            bar([s*.656,.325,-1.71],[0,.31,2.51],.092,GALV);
+            bar([s*.66,.331,-1.73],[s*.66,.331,1.06],.068,GALV);
+          }
+          for(const z of [-1.24,.67]){
+            bar([-.71,.325,z],[.71,.325,z],.077,GALV);
+            for(const s of sides) bar([s*.49,.33,z],[s*.37,.69,z],.093,WOOD,timber);
+          }
+          bar([0,.31,2.05],[0,1.07,1.91],.076,GALV);
+          bar([-.89,.264,-.431],[.89,.264,-.431],.095);
+          const stations=[[-1.74,.71,.98],[.38,.813,1.02],[1.32,.561,1.11],[1.93,.042,1.23]];
+          for(let i=1;i<stations.length;i++){
+            const [z,w,y]=stations[i-1],[Z,W,Y]=stations[i];
+            for(const s of sides){
+              panel([[0,.362,z],[w*s,y,z],[W*s,Y,Z],[0,.362,Z]],cream,enamel,[s,-1,0]);
+              bar([w*s,y,z],[W*s,Y,Z],.058,paint,enamel);
+            }
+            panel([[-w*.43,.687,z],[w*.43,.687,z],[W*.43,.687,Z],[-W*.43,.687,Z]],cloth,timber,[0,1,0]);
+          }
+          panel([[-.71,.98,-1.74],[.71,.98,-1.74],[0,.362,-1.74]],cream,enamel,[0,0,-1]);
+          for(const z of [-1,.14,.89])box(0,.902,z,z>.5 ? .99:1.28,.056,.257,WOOD,timber);
+          break;
+        }
+        case 'rimStack':
+          for(let j=0;j<3;j++){
+            const y=j*.188;
+            turn(-.266,0,[[.31,y],[.34,y+.043],[.34,y+.147],[.301,y+.192],[.169,y+.19],[.16,y+.023]],BLACK,rubber);
+            turn(-.266,0,[[.16,y+.123],[.163,y+.142],[.077,y+.138]],GALV,steel);
+          }
+          wheel(M,pt(.373,.328,.127),[.7,.714],.328,.188,14,IRON);
+          break;
+        case 'scrapWood':
+          for(let j=0;j<3;j++){
+            const y=j*.14;
+            for(const x of [-.49,0,.49])box(x,y+.05,0,.08,.1,.92,WOOD,timber);
+            for(let i=0;i<6;i++)if(hash(h,i,j)>.17*age)
+              box(0,y+.12,.162*i-.406,1.22,.039,.132,tone(WOOD,.65+.48*hash(i,j)),timber);
+          }
+          for(let i=0;i<5;i++)box(0,.453+i*.055,hash(i,h)*.44-.22,1.68-.09*i,.054,.121,WOOD,timber,.55*hash(i,h)-.26);
+          break;
+        case 'fallenTramp': {
+          const edge=(i,r)=>[r*Math.cos(i*TAU/16),.465+.33*Math.cos(i*TAU/16),r*Math.sin(i*TAU/16)];
+          for(let i=0;i<16;i++){
+            bar(edge(i,1.28),edge(i+1,1.28),.071,paint,enamel);
+            if(i!==4&&i!==5)panel([edge(i,1.18),edge(i+1,1.18),[0,.156,0]],BLACK,canvas,[0,1,0]);
+            bar(edge(i,1.18),edge(i,1.28),.028,GALV);
+            const [x,y,z]=edge(i,1.28);
+            if(i%4===0)bar([x,0,z],[x,y,z],.048,GALV);
+            if(i%4===2)bar([x,y,z],[x*.61,y+.45+hash(i,h),z*.61],.037,GALV);
+          }
+          break;
+        }
+        case 'porcelain':
+          turn(-.28,0,[[.173,0],[.123,.157],[.229,.368],[.213,.422],[.164,.421],[.123,.273]],cream);
+          box(-.28,.55,-.23,.451,.431,.193,cream);
+          box(-.28,.786,-.23,.472,.048,.214,WHITE);
+          box(.34,.146,0,.513,.273,.437,cream);
+          turn(.34,0,[[.188,.28],[.18,.295]],tone(cream,.58));
+          turn(.34,0,[[.033,.295],[.033,.303]],IRON,steel);
+          tube(M,[pt(.34,.28,-.179),pt(.34,.45,-.179),pt(.34,.45,-.02)],.021,6,GALV);
+          break;
+        case 'drumPair':
+          turn(-.239,0,[[.29,0],[.29,.87]],paint);
+          for(const y of [.012,.285,.581,.866])turn(-.239,0,[[.302,y],[.302,y+.025]],tone(paint,.76));
+          turn(-.08,0,[[.041,.89],[.041,.919]],IRON,steel);
+          turn(.355,0,[[.128,0],[.128,.053],[.168,.12],[.168,.354],[.102,.439],[.057,.451]],cream);
+          turn(.355,0,[[.026,.449],[.026,.522]],IRON,steel);
+          ring(.355,.539,0,.088,.012,cream,enamel);
+          for(const s of sides)bar([.355+s*.085,.414,0],[.355+s*.085,.54,0],.019,cream,enamel);
+          break;
+        case 'blueTarp': {
+          box(0,.373,0,1.38,.74,.96,WOOD,timber);
+          const fold=(i,j)=>[(i-4)*.229,[.035,.73,.805,.752,.04][j]+.077*hash(h,i,j),[.79,.534,0,-.56,-.78][j]+.045*Math.sin(i*3)];
+          for(let i=0;i<8;i++)for(let j=0;j<4;j++)if(!(j===0&&i===5)){
+            panel([fold(i,j),fold(i+1,j),fold(i+1,j+1),fold(i,j+1)],tone([.055,.297,.67],.66+.45*hash(h,i)),canvas,[0,1,2-j]);
+          }
+          for(const s of sides)box(s*.721,.071,.78,.31,.14,.165,CONC,K.concrete);
+          break;
+        }
+        case 'bentLink':
+          for(const s of sides)bar([1.19*s,0,0],[1.19*s,1.36,s*.13],.065,GALV);
+          for(const s of sides){
+            const a=[1.19*s,1.34,s*.13], b=[.135*s,.43,.32];
+            bar(a,b,.042,GALV);
+            panel([[1.19*s,.02,0],[.135*s,.02,.2],b,a],GALV,K.mesh,[0,0,1]);
+          }
+          break;
+        case 'lobsterGear':
+          for(const x of [-.65,-.2,.25]){
+            const arch=Array.from({length:7},(_,i)=>pt(x,.116+.321*Math.sin(i*Math.PI/6),.332*Math.cos(i*Math.PI/6)));
+            tube(M,arch,.023,5,WOOD,timber);
+            panel(arch.map(([a,b,c])=>[a,b-g,c]),GREEN,K.mesh,[1,0,0]);
+          }
+          for(let i=0;i<=8;i++)box(-.2,.116+.321*Math.sin(i*Math.PI/8),.332*Math.cos(i*Math.PI/8),1,.054,.049,WOOD,timber);
+          for(const z of [-.31,.31])box(-.2,.061,z,1,.122,.071,WOOD,timber);
+          for(let i=0;i<2;i++)ring(.51,.025+.046*i,0,.214,.026,cream,canvas,10);
+          turn(.51,0,[[.061,0],[.103,.111],[.085,.272],[.031,.35]], [.93,.266,.074]);
+          turn(.51,0,[[.101,.147],[.098,.193]],cream);
+          bar([.51,.34,0],[.51,.586,0],.039,WOOD,timber);
+          break;
+      }
+      finishYard(M,start,g,age);
+      // Bake ground splash and fading once, in asset space.
+      for(let i=start;i<M.V.length;i+=STRIDE){
+        const v=M.V, foot=clamp(1-(v[i+1]-M.base()-g)/.32,0,1);
+        for(let j=6;j<=8;j++)v[i+j]=v[i+j]*(1-age*(.28*foot+.09))+.066*age*Math.max(0,v[i+4]);
+      }
+    }
+    for(const kind of Object.keys(SALVAGE)) P[kind]=(M,h,e)=>salvage(M,kind,h,e);
     return P;
   }
 
@@ -609,6 +826,20 @@
   /* What cannot be walked through (w, depth, height); a heap is climbed, and stands as its own outline. */
   const SOLID = { loader: [6.2, 2.7, 3.1], dome: [17, 17, 11], cabin: [6, 2.45, 2.7], silo: [3, 3, 10], fountain: [.5, .5, .95], charger: [.34, .24, 1.6], clock: [.4, .4, 4], toilet: [1.25, 1.25, 2.3], stall: [2.7, 1.7, 2.3], cabledrum: [.9, 1.5, 1.5], skip: [3.5, 1.75, 1.15], bricks: [1.1, 1, 1.05], bulkbag: (q) => [1 + Math.floor(q.h * 2.99) * 1.05, 1, .9],
     hoarding: (q) => [q.extra && q.extra.l || 4.8, .2, 2.4], shed: [2.4, 1.8, 2.3], woodpile: [1.9, .5, 1], raisedbed: [2.4, 1.1, .3], trampoline: [2.9, 2.9, .8], doghouse: [.85, 1.1, .85], birdbath: [.5, .5, .8], mixer: [1.2, .8, 1.3] };
+  // Width, depth, height, display name, optional movable mass (kg).
+  const SALVAGE={
+    projectAuto:[1.84,4.15,1.74,'project car'],rideOn:[.98,1.38,.91,'riding mower',155],
+    leanShed:[3.32,2.68,2.4,'leaning shed'],curbSofa:[2,.92,.96,'sofa',65],
+    boxSpring:[2.17,1.62,.53,'mattress',47],skiff:[1.94,5.08,1.25,'boat trailer'],
+    snowThrower:[.92,1.65,.98,'snowblower',76],rimStack:[1.45,.92,.69,'tyres and rims',53],
+    scrapWood:[1.79,1.04,.74,'pallets',84],fallenTramp:[2.67,2.67,1.12,'collapsed trampoline'],
+    porcelain:[1.24,.77,.82,'bathroom salvage',55],drumPair:[1.17,.65,.92,'drum and cylinder',43],
+    blueTarp:[1.93,1.82,.9,'tarp pile'],bentLink:[2.47,.73,1.4,'broken fence'],lobsterGear:[1.56,.81,.61,'lobster trap',24]
+  };
+  for(const [k,[w,d,y,label,m]] of Object.entries(SALVAGE)){
+    SOLID[k]=[w,d,y]; NAMES[k]=label;
+    if(m) BODIES[k]=()=>one([w/2,y/2,d/2],m);
+  }
   const HEAPS = new Set(['heap', 'dirtpile']);
   const specOf = (q) => q.spec || (q.spec = heapSpec(q.h, q.kind === 'heap' ? q.extra : undefined));
   /** The outline of a row of bays: its back wall and the walls between, as one ring, the bays open to the front. */
@@ -707,5 +938,5 @@
       for (let k = 0; k < many; k++) { const kind = pick(YARD, U(n, k, 43)), u = (U(n, k, 44) - .5) * Math.max(1, b.w - 1), v = b.depth / 2 + ROOM[kind] + .6 + 3.6 * U(n, k, 45), x = b.x + ux * u - uz * v * f, z = b.z + uz * u + ux * v * f; if (roadGap(x, z) < 4.6) continue; set(kind, x, z, A + (f > 0 ? 0 : Math.PI) + (kind === 'shed' || kind === 'woodpile' || kind === 'raisedbed' ? 0 : (U(n, k, 46) - .5) * 1.2), ROOM[kind], U(n, k, 47), undefined, .5); } });
     return out;
   }
-  return { props, BODIES, NAMES, SOLID, HEAPS, MAT, STEP, stand, place, over, face, heapSpec, heapH, heapOutline, hash };
+  return { SALVAGE, props, BODIES, NAMES, SOLID, HEAPS, MAT, STEP, stand, place, over, face, heapSpec, heapH, heapOutline, hash };
 });

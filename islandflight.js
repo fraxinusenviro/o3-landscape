@@ -1587,29 +1587,40 @@
      * and a sprint from 4, each with a longer stride, so that the foot on the ground stays where it was put. They lean into a turn and
      * into a start, bring a knee up when they jump, reach for the ground as they fall and go down on their knees where they land. */
     const stride={},NOHOLD=new Float32Array(12),NOGAIT=new Float32Array(4),ease=(dt,rate)=>1-Math.exp(-rate*dt),unit=x=>Math.min(1,Math.max(0,x));
-    function walkCitizen(s,time){
-      if(stride.t!==time){
-        const dt=stride.t==null?0:(time-stride.t)/1000,ok=dt>0&&dt<.25,dx=s.x-stride.x,dz=s.z-stride.z,moved=ok?Math.hypot(dx,dz):0,was=stride.h;
-        if(!ok||stride.h==null){stride.h=s.yaw;stride.v=stride.p=stride.air=stride.up=stride.land=stride.bank=stride.lean=stride.aloft=0;stride.g=new Float32Array(4);}
-        else if(s.stance||s.fist){const a=s.yaw-stride.h;stride.h+=Math.atan2(Math.sin(a),Math.cos(a))*ease(dt,16);} // one who is armed faces where they aim
-        else if(moved>.0001){const a=Math.atan2(dx,-dz)-stride.h;stride.h+=Math.atan2(Math.sin(a),Math.cos(a))*ease(dt,12);}
-        const v=ok?moved/dt:0,before=stride.v;stride.v+=(v-stride.v)*Math.min(1,dt*10);
-        const go=unit((stride.v-.1)/1.3),run=unit((stride.v-1.6)/2.4),dash=unit((stride.v-4)/6),fall=s.fall,held=!!(s.fist||s.still);
-        if(stride.v<=.25)stride.p=0;else if(!fall)stride.p=(stride.p+moved*6.2831853/((1.46+1.24*run+1.6*dash)*Math.max(.5,go)))%6.2831853;
-        // In the air: at once on a jump, after a moment on a drop (a kerb is not a fall).
-        stride.aloft=fall?stride.aloft+dt:0;const air=fall&&(fall.hop||stride.aloft>.12)?1:0;
-        if(ok){
-          if(!fall&&stride.fell!=null&&stride.air>.3)stride.land=Math.max(stride.land,unit(.3+Math.abs(stride.fell)*.085));
-          stride.air+=(air-stride.air)*ease(dt,air?18:11);stride.up+=(unit(((fall?fall.v:0)+3.5)/7)*2-1-stride.up)*ease(dt,9);stride.land*=Math.exp(-5.5*dt);
-          const turn=Math.atan2(Math.sin(stride.h-was),Math.cos(stride.h-was))/dt,push=(stride.v-before)/dt;
-          stride.bank+=((held?0:Math.max(-.26,Math.min(.26,-turn*stride.v*.022)))-stride.bank)*ease(dt,7);
-          stride.lean+=((held||fall?0:Math.max(-.14,Math.min(.1,-push*.011)))-stride.lean)*ease(dt,6);
-        }
-        stride.fell=fall?fall.v:null;
-        const g=stride.g;g[0]=1+go+run+dash;g[1]=stride.air;g[2]=stride.up;g[3]=stride.land<.004?0:stride.land;
-        stride.x=s.x;stride.z=s.z;stride.t=time;
+    /** One frame of somebody's going, kept in S: where they are now, the way they face if it is theirs to say (else the way they go),
+     *  what they fall with (s.fall) and whether something else has their limbs. → S: h, p (the step), g (uGait), bank, lean. */
+    function pace(S,x,z,yaw,faces,time,fall,held){
+      if(S.t===time)return S;
+      const dt=S.t==null?0:(time-S.t)/1000,ok=dt>0&&dt<.25,dx=x-S.x,dz=z-S.z,moved=ok?Math.hypot(dx,dz):0,was=S.h;
+      if(!ok||S.h==null){S.h=yaw;S.v=S.p=S.air=S.up=S.land=S.bank=S.lean=S.aloft=0;S.g=S.g||new Float32Array(4);}
+      else if(faces){const a=yaw-S.h;S.h+=Math.atan2(Math.sin(a),Math.cos(a))*ease(dt,16);} // one who is armed faces where they aim
+      else if(moved>.0001){const a=Math.atan2(dx,-dz)-S.h;S.h+=Math.atan2(Math.sin(a),Math.cos(a))*ease(dt,12);}
+      const v=ok?moved/dt:0,before=S.v;S.v+=(v-S.v)*Math.min(1,dt*10);
+      const go=unit((S.v-.1)/1.3),run=unit((S.v-1.6)/2.4),dash=unit((S.v-4)/6);
+      if(S.v<=.25)S.p=0;else if(!fall)S.p=(S.p+moved*6.2831853/((1.46+1.24*run+1.6*dash)*Math.max(.5,go)))%6.2831853;
+      // In the air: at once on a jump, after a moment on a drop (a kerb is not a fall).
+      S.aloft=fall?S.aloft+dt:0;const air=fall&&(fall.hop||S.aloft>.12)?1:0;
+      if(ok){
+        if(!fall&&S.fell!=null&&S.air>.3)S.land=Math.max(S.land,unit(.3+Math.abs(S.fell)*.085));
+        S.air+=(air-S.air)*ease(dt,air?18:11);S.up+=(unit(((fall?fall.v:0)+3.5)/7)*2-1-S.up)*ease(dt,9);S.land*=Math.exp(-5.5*dt);
+        const turn=Math.atan2(Math.sin(S.h-was),Math.cos(S.h-was))/dt,push=(S.v-before)/dt;
+        S.bank+=((held?0:Math.max(-.26,Math.min(.26,-turn*S.v*.022)))-S.bank)*ease(dt,7);
+        S.lean+=((held||fall?0:Math.max(-.14,Math.min(.1,-push*.011)))-S.lean)*ease(dt,6);
       }
+      S.fell=fall?fall.v:null;
+      const g=S.g;g[0]=1+go+run+dash;g[1]=S.air;g[2]=S.up;g[3]=S.land<.004?0:S.land;
+      S.x=x;S.z=z;S.t=time;return S;
+    }
+    function walkCitizen(s,time){
+      pace(stride,s.x,s.z,s.yaw,!!(s.stance||s.fist),time,s.fall,!!(s.fist||s.still));
       s.figureYaw=stride.h;drawCitizen(s.citizen,RIG.islandAxes(stride.h,stride.lean,stride.bank),[s.x,s.y-NAV.EYE,s.z],stride.v>.25?stride.p:-1,s.fist?0:s.stance||0,s.fist,stride.g);
+    }
+    /** One of those a game poses (render.fighters), going as the one who is played does (4.5): a run when they come at a run, leant into it. */
+    const paces=new WeakMap();
+    function drawFighter(f,time){
+      let S=paces.get(f);if(!S)paces.set(f,S={});
+      const step=f.phase>=0;pace(S,f.x,f.z,f.yaw,true,time,null,!step||!!f.hold&&f.hold[19]>.5);
+      drawCitizen(f.k,RIG.islandAxes(f.yaw,step?S.lean:0,step?S.bank:0),[f.x,f.y,f.z],step&&S.v>.25?S.p:f.phase??-1,0,f.hold||null,step?S.g:null);
     }
     // A game's own figure (play.figure: a figure.js entry, with `over`, the clips it lays on the gait, and `slots`, the joints
     // whose places it wants): posed before the game's frame, so what it puts in a hand is drawn where the hand is this frame.
@@ -1986,7 +1997,7 @@
         drawThings(time);
         if(showVehicle&&vehicle&&RIG)drawVehicle(s,vehicle,time);
         if(showWalker)drawWalker(s,time);
-        if(render.fighters&&RIG&&CZ)for(const f of render.fighters)if(!f.hidden)drawCitizen(f.k,RIG.islandAxes(f.yaw,0,0),[f.x,f.y,f.z],f.phase??-1,0,f.hold||null); // people a game poses, one by one (as s.fist does the player)
+        if(render.fighters&&RIG&&CZ)for(const f of render.fighters)if(!f.hidden)drawFighter(f,time); // people a game poses, one by one (as s.fist does the player)
         if(street)drawStreet(s,time,ex,ez);
         gl.uniform1i(U.kind,10);
         for(const rock of rocks)if(rock.count){

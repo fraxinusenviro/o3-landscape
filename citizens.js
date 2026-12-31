@@ -90,7 +90,7 @@
       const g = cv.getContext('2d', { willReadFrequently: true }), kept = (f) => { const was = gl.getParameter(gl.TEXTURE_BINDING_2D_ARRAY); f(); gl.bindTexture(T, was); }, tex = gl.createTexture(); g.imageSmoothingQuality = 'high';
       kept(() => { gl.bindTexture(T, tex); gl.texStorage3D(T, Math.floor(Math.log2(S)) + 1, gl.RGBA8, S, S, n + 1); gl.texParameteri(T, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(T, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); gl.texParameteri(T, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(T, gl.TEXTURE_MAG_FILTER, gl.LINEAR); });
       for (let l = 0; l < n; l++) {
-        const im = sheets[Math.floor(l / H.sheet)], k = l % H.sheet, c = im.width / H.across; g.drawImage(im, (k % H.across) * c, Math.floor(k / H.across) * c, c, c, 0, 0, S, S); const a = g.getImageData(0, 0, S, S).data;
+        const im = sheets[Math.floor(l / H.sheet)], k = l % H.sheet, c = im.width / H.across; g.drawImage(im, (k % H.across) * c, Math.floor(k / H.across) * c, c, c, 0, 0, S, S); const a = g.getImageData(0, 0, S, S).data; sharpen(a, S, S, .55); // (4.5) made smaller than the file's, and crisper for it
         kept(() => { gl.bindTexture(T, tex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texSubImage3D(T, 0, 0, 0, l, S, S, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(a.buffer)); });
         if (l % 5 === 4) { await new Promise((r) => setTimeout(r, 0)); if (gl.isContextLost() || !gl.isTexture(tex)) return; }
       }

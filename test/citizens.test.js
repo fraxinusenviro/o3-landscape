@@ -71,6 +71,7 @@ test('whoever a game walks: a pace, the air and a landing for the shader, and a 
   for (const w of ['uniform vec4 uGait', 'uGait.x<.5?1.', 'uGait.y>.001', 'uGait.w>.001']) assert.ok(G.includes(w), w);
   for (const [a, b] of [['(', ')'], ['{', '}']]) assert.equal(G.split(a).length, G.split(b).length);
   assert.ok(f.includes("'uGait'") && f.includes('gl.uniform4fv(U.uGait,NOGAIT)'), 'set for the one who is played, and taken back for the rest');
+  assert.ok(f.includes('drawFighter(f,time)') && /function pace\(S,x,z,yaw,faces,time,fall,held\)/.test(f), 'those a game poses go at a pace of their own');
   const flat = new Uint8ClampedArray(4 * 25).fill(90), edge = new Uint8ClampedArray(4 * 25).fill(90); for (let i = 0; i < 25; i++) if (i % 5 > 2) edge[i * 4] = 180;
   Zc.sharpen(flat, 5, 5, .85); assert.ok(flat.every((v) => v === 90), 'what is even stays as it was');
   Zc.sharpen(edge, 5, 5, .85); assert.ok(edge[(2 * 5 + 2) * 4] < 90 && edge[(2 * 5 + 3) * 4] > 180, 'an edge is steeper'); assert.equal(edge[(2 * 5 + 2) * 4 + 3], 90, 'alpha is left');

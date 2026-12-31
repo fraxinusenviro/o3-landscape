@@ -4,6 +4,14 @@ Newest first. Each entry is `version: title, subtitle`, as on its commit.
 
 <!-- NEW: the next entry goes here, above the last -->
 
+## 4.5.0: Pigeon City, the rest of the city moves like that too
+
+- **Those who come at you run.** Whoever a fight or a dare brings toward the one who is played goes at their own pace now, as the player does: a walk, a run or a sprint by the ground
+  they cover, their feet kept where they are put, leant into a start and into a turn. Before, they came at a run with a walker's legs.
+- **Everybody's picture is crisper.** The pictures of all seventy on the street are sharpened as they are read, on phones as well.
+- From 4.4.0 the street already had the new walk, the shift from foot to foot, the weave of what is worn and the sky on a shoulder.
+- `pace()` and `drawFighter()` in `islandflight.js`.
+
 ## 4.4.0: Pigeon City, whoever one plays moves like somebody
 
 - **Three paces.** On foot the one who is played walks, runs from 1.6 m/s and sprints from 4, each with a longer stride and less of it on the ground, so that the foot that is down

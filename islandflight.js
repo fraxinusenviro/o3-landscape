@@ -1392,7 +1392,7 @@
       if(!wild||surface.inside)return;
       if(s.agl>160){if(wild.groups.length)for(const q of wild.groups.slice())wild.drop(q);return;}
       const wd=((s.sky?.windDir??240))*Math.PI/180;
-      wild.update(dt,[s.x,s.y,s.z],{hour:Number.isFinite(s.hour)?s.hour:12,noise:Math.max(startle,s.mode==='walk'?3.4:s.mode==='drive'?6+Math.abs(s.speed)*.55:30),rain:render.rain||0,wind:render.wind,gust:[-Math.sin(wd),Math.cos(wd)]});
+      wild.update(dt,[s.x,s.y,s.z],{hour:Number.isFinite(s.hour)?s.hour:12,noise:Math.max(startle,s.mode==='walk'?3.4:s.mode==='drive'?6+Math.abs(s.speed)*.55:30),rain:render.weather?.raining||render.rain||0,wind:render.weather?Math.min(1,Math.hypot(render.weather.wind[0],render.weather.wind[1])/12):render.wind,gust:[-Math.sin(wd),Math.cos(wd)]});
     }
     /** What moves in the air near the eye: once a frame, the fires and plumes looked up twice a second. */
     function air(s,dt){

@@ -318,9 +318,93 @@
   }
 
   /* -------------------------------------------------------------------------------------------------- the meshes of it */
+  // A yard's history stays on the land. Only the contact channel depends on
+  // whether the object is still there. Half extents follow the local axes.
+  function yardSite(p,wear){
+    const size=FURN?.SALVAGE?.[p.kind];
+    const age=Math.max(0,Math.min(1,p.extra?.age ?? wear));
+    let a,b;
+    if(size){a=size[0]*.5;b=size[1]*.5;}
+    else if(['lawn','yardtools','appliance','tires','junkpile','lumber'].includes(p.kind)){
+      const body=bodies(p)?.[0];
+      a=body?.he[0]??.72;b=body?.he[2]??.65;
+    }else return null;
+    const oily=['projectAuto','rideOn','snowThrower','drumPair','rimStack'].includes(p.kind);
+    const open=['fallenTramp','bentLink','lawn','yardtools'].includes(p.kind);
+    return {a,b,age,oily,open};
+  }
+
+  // Sprays of blades and seed stalks in broken patches outside the footprint.
+  // Draw in the static chunk, never in the detachable mesh.
+  function fringe(M,p,site){
+    const {a,b,age}=site;
+    if(age<.23)return;
+    const rand=i=>FURN.hash(p.h*773,i,132);
+    const count=Math.ceil(Math.min(13,(a+b)*5)*age);
+    for(let j=0;j<count;j++){
+      const side=rand(j*71)<a/(a+b), sign=rand(j*71+1)<.5?-1:1;
+      const t=rand(j*71+2)*2-1, gap=.025+rand(j*71+3)*.135;
+      const x=side?a*t:sign*(a+gap), z=side?sign*(b+gap):b*t;
+      const y=M.drop(x,z)-.023, H=(.12+.38*age)*(.55+.55*rand(j*71+4));
+      const dry=rand(j*71+5)<.32;
+      for(let i=0;i<8;i++){
+        const r=rand(71*j+9+i), ang=i*2.4+t*6, dx=Math.cos(ang),dz=Math.sin(ang);
+        const h=H*(.45+.55*r),w=.009+.016*r;
+        const X=x+.048*dx,Z=z+.048*dz,tip=[X+dx*.58*h,y+h,Z+dz*.58*h];
+        const col=dry?[.45+.21*r,.38+.19*r,.18]:[.22+.16*r,.31+.19*r,.092+.05*r];
+        const left=[X-w*dz,y,Z+w*dx],right=[X+w*dz,y,Z-w*dx];
+        const bend=t=>[X+.16*h*dx-t*w*dz,y+.62*h,Z+.16*h*dz+t*w*dx];
+        const l=bend(.58),b=bend(-.58);
+        M.face([left,right,b,l],col,K.paint,[0,0,1],[dx,.45,dz]);
+        M.face([l,b,tip],col,K.paint,[0,0,1],[dx,.6,dz]);
+        if(i===0&&age>.57&&r>.52){
+          M.bar([x,y,z],[x+.046,y+H*1.18,z],.008,col,K.paint,[0,0,1]);
+          M.bar([x+.046,y+H*1.18,z],[x+.067,y+H*1.36,z],.013,[.71,.61,.34],K.paint,[0,0,1]);
+        }
+      }
+    }
+  }
+
+  // 8 cm texels, in increasing world X/Z. R contact, G exposed soil,
+  // B oily residue, A accumulated organic matter along the edge.
+  const PATCH=512,SPAN=40;
+  function yardMask(plan,cx,cz,wear,data,ready){
+    data.fill(0);
+    const step=SPAN/PATCH,half=SPAN/2;
+    for(let i=Math.floor((cx-half-4)/CHUNK);i<=Math.floor((cx+half+4)/CHUNK);i++)
+    for(let j=Math.floor((cz-half-4)/CHUNK);j<=Math.floor((cz+half+4)/CHUNK);j++){
+      const key=i+'/'+j;
+      if(!ready(key))continue;
+      for(const p of plan.byChunk.get(key)||[]){
+        const dx=p.x-cx,dz=p.z-cz;
+        if(Math.max(Math.abs(dx),Math.abs(dz))>half+4)continue;
+        const f=yardSite(p,wear);if(!f)continue;
+        const {a,b,age,oily,open}=f, r=Math.hypot(a,b)+.68;
+        const c=Math.cos(p.yaw),s=Math.sin(p.yaw),present=!p.off?.has(0);
+        const ix=(dx+half)/step-.5,iz=(dz+half)/step-.5;
+        for(let v=Math.max(0,Math.floor(iz-r/step));v<=Math.min(PATCH-1,iz+r/step);v++)
+        for(let u=Math.max(0,Math.floor(ix-r/step));u<=Math.min(PATCH-1,ix+r/step);u++){
+          const x=(u-ix)*step,z=(v-iz)*step,X=c*x+s*z,Z=c*z-s*x;
+          const A=Math.abs(X)-a,B=Math.abs(Z)-b;
+          const d=Math.hypot(Math.max(A,0),Math.max(B,0))+Math.min(0,Math.max(A,B));
+          if(d>.61)continue;
+          const k=4*(v*PATCH+u),edge=Math.max(0,1-Math.abs(d-.09)/.31);
+          if(present){
+            const shade=open?Math.max(.12,1-Math.hypot(A+.054,B+.054)*4):1;
+            data[k]=Math.max(data[k],255*shade*Math.min(1,Math.max(0,(.27-d)/.46)));
+          }
+          data[k+1]=Math.max(data[k+1],255*age*Math.min(1,(.58-Math.min(.58,d))/.68));
+          if(oily)data[k+2]=Math.max(data[k+2],255*age*Math.max(0,1-Math.hypot(X-.09,Z-b*.33)/(.43+.33*a)));
+          data[k+3]=Math.max(data[k+3],255*edge*age);
+        }
+      }
+    }
+  }
   function chunk(g, i, j, at) { const P = plan(g), L = P && P.byChunk.get(i + '/' + j); if (!L) return null; const M = maker().on(at.foot || at.y);
     for (const p of L) {
-      if (at.in && !at.in(p.x, p.z) || at.apart && TALL_KINDS.has(p.kind)) continue; const y = (at.foot || at.y)(p.x, p.z) - .01; M.at(p.x, y, p.z, p.yaw); if (!p.off) { PROPS[p.kind](M, p.h, p.extra); continue; }
+      if (at.in && !at.in(p.x, p.z) || at.apart && TALL_KINDS.has(p.kind)) continue; const y = (at.foot || at.y)(p.x, p.z) - .01; M.at(p.x, y, p.z, p.yaw); const yard=FURN && yardSite(p,(g.city.settings.wear??35)/100);
+      if(yard) fringe(M,p,yard);
+      if (!p.off) { PROPS[p.kind](M, p.h, p.extra); continue; }
       const c = pieces(p), put = (v, idx, bx, bz) => { const o = M.V.length / STRIDE, C = Math.cos(p.yaw), S = Math.sin(p.yaw); for (let i = 0; i < v.length; i += STRIDE) { const q = M.point([v[i] + bx, v[i + 1], v[i + 2] + bz]); M.V.push(q[0], q[1], q[2], v[i + 3] * C - v[i + 5] * S, v[i + 4], v[i + 3] * S + v[i + 5] * C, ...v.slice(i + 6, i + STRIDE)); } for (const e of idx) M.I.push(o + e); };
       c.list.forEach((q, i) => { if (q && !p.off.has(i)) put(q.verts, q.indices, q.x, q.z); }); put(c.rest.v, c.rest.i, 0, 0); if (p.kind === 'hydrant') M.turned(0, 0, [[.17, 0], [.17, .05], [.08, .055], [.07, .11]], 10, [.3, .16, .1], K.steel); // the flange and the broken pipe
     }
@@ -384,5 +468,5 @@
       drop(T.from, T.row[0]); drop(T.to, T.row[T.row.length - 1]); }
     return M.V.length ? M.mesh() : null;
   }
-  return { plan, chunk, tall, lines, site, grid, maker, shape: (M, kind, h, extra) => PROPS[kind](M, h, extra), near, remove, pieces, bodies, WORN, PROPS: Object.keys(PROPS), STRIDE, CHUNK, LINES };
+  return { yardMask, PATCH, SPAN, plan, chunk, tall, lines, site, grid, maker, shape: (M, kind, h, extra) => PROPS[kind](M, h, extra), near, remove, pieces, bodies, WORN, PROPS: Object.keys(PROPS), STRIDE, CHUNK, LINES };
 });

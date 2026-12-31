@@ -4,6 +4,10 @@ Newest first. Each entry is `version: title, subtitle`, as on its commit.
 
 <!-- NEW: the next entry goes here, above the last -->
 
+## 4.6.1: the cars have their paint back
+
+- In 4.6.0 the cars lost their own colour and came out a bright blue: a note written in the middle of a line of the shader had cut off the rest of it, where the paint is chosen.
+
 ## 4.6.0: Pigeon City, over the cars, into the yards, and a street with people doing things in it
 
 - **A jump is a flail.** In the air the arms go round and the legs tread it, a knee up on the way up and the feet reaching down on the way down.

@@ -87,3 +87,7 @@ test('4.6: a car is stood on, a street has people doing things in it, and a yard
   for (const k of ['lawn', 'yardtools', 'appliance', 'junkpile', 'tires', 'lumber', 'dirtpile', 'fence', 'ramp', 'halfpipe', 'boombox', 'chess']) assert.ok(rd('citywear.js').includes('      ' + k + '(M'), k);
   assert.ok(WR.EVERYDAY.includes('fence') && !WR.EVERYDAY.includes('junkpile')); assert.match(rd('islandtravel.js'), /over!==undefined&&b\.height<=1\.35/); assert.match(rd('islandflight.js'), /!crowd\|\|crowd\.failed/);
 });
+test('4.6.1: no note in the shaders cuts off the rest of its line (the cars keep their paint)', () => {
+  const f = require('fs').readFileSync(require('path').join(__dirname, '../islandflight.js'), 'utf8'), l = f.split('\n').find((q) => q.includes('relief=vec4(part,tint.z,call,'));
+  assert.ok(l.indexOf('colour=PAINT[i]') > 0 && l.indexOf('colour=PAINT[i]') < l.indexOf('//'), 'the paint is chosen before the note begins');
+});

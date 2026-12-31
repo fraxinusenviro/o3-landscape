@@ -272,7 +272,7 @@
         // A light on the roof: flashing, one side and then the other, on a police car, an ambulance or a fire engine on call, slowly on a
         // tow or road truck at work; a taxi's sign is lit after dark.
         float call=part!=25.||species.y<0.?0.:(body==11.||body==13.||body==17.)&&mod(v,8.)<3.?(pos.z<0.?2.:3.):(body==14.||body==15.||body==16.)&&mod(v,8.)<4.?4.:1.;
-        relief=vec4(part,tint.z,call,clamp(pos.y,0.,3.9)+4.*floor(mod(v,8.)));weights=vec4(part>21.5&&part!=24.?mat.z:0.,mat.w,tint.xy); // w: how high on the car, and which of eight ages it is (4.6: its patina)colour=PAINT[i]*(.9+.2*fract(v*.37+dot(tree.xz,vec2(.013,.021))*step(species.y,0.)));
+        relief=vec4(part,tint.z,call,clamp(pos.y,0.,3.9)+4.*floor(mod(v,8.)));weights=vec4(part>21.5&&part!=24.?mat.z:0.,mat.w,tint.xy);colour=PAINT[i]*(.9+.2*fract(v*.37+dot(tree.xz,vec2(.013,.021))*step(species.y,0.))); // w: how high on the car, and which of eight ages it is (4.6: its patina)
       } // a photographed car: (u, v), the picture's layer, its paint
       if(part<29.5&&species.y>99.5&&species.y<100.5){weights.x=0.;relief.z=0.;} // parked (cityactivity.js PARKED): nobody is in it, and its lamps are out
       if(part>29.5){relief=vec4(part,tint.z,species.y<-1.9?uTalk[3].w:0.,-1.-step(40.,tree.w)*step(tree.w,200.));weights=vec4(0.,mat.w,tint.xy);} // a citizen (citizens.js): the same, in the people's pictures

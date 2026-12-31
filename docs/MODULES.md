@@ -19,6 +19,7 @@ What a place is: a real-terrain square, a generated island, a planet, a city and
 | `cityart.js` | ART AND ADVERTISING (3.2) |
 | `cityhydro.js` | WHERE WATER RUNS AND STANDS IN A CITY (cityhydro.js, 4.7) |
 | `citywear.js` | A CITY'S WEAR (2.4): what use and neglect leave on its streets, and who has to live out on them. Litter in the gutters, bags beside the bins, things dumped in the lanes; graffiti; empty buildings with |
+| `cityfurnish.js` | WHAT STANDS ABOUT, AND WHAT IS HEAPED UP (4.7) |
 | `cityworks.js` | STREET FURNITURE AND WORKS (2.3) |
 | `erosion.js` | OZONE erosion: landscape evolution on a square grid of heights in metres (1.93). One call, erode(H, n, cell, opts), wears down the land of a heightmap in place, in three passes: STREAM POWER rivers cu |
 | `freeway.js` | THE FREEWAY (3.1): a ring road round the middle of a city, four lanes and two shoulders each way, a concrete barrier down its median and steel guardrails along its edges; over the streets on viaducts, |

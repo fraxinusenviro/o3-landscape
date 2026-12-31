@@ -303,7 +303,7 @@
   // Without the kit: no shadow, no photographs with relief, and the light as it was.
   const natureGLSL=NK?NK.SHADOW+NK.ENC+NK.STONES+NK.GROUND+NK.LIT+NK.HAZE:`
   float hazeAt(float d,float edge){return 0.;}
-  vec2 shadowAt(vec3 a,vec3 b){return vec2(1.,0.);}vec3 enc(vec3 c){return c;}const vec3 uFogC=vec3(0.);
+  const vec3 uSunCol=vec3(0.),uAmbC=vec3(0.);vec2 shadowAt(vec3 a,vec3 b){return vec2(1.,0.);}vec3 enc(vec3 c){return c;}const vec3 uFogC=vec3(0.);
   vec3 gV=vec3(0.),gL=vec3(0.,1.,0.);float gHole=1.;vec3 groundMat(vec3 P,vec2 dx,vec2 dy,float m,float w[10],vec3 base,float hue,float fp,inout vec3 n,out float ao){ao=1.;return base;}
   uniform highp sampler2DArray uGT,uGN;uniform vec4 uGM[10];const float uTexOn=0.;vec4 gLay(highp sampler2DArray t,vec2 u,vec2 a,vec2 b,float l,float m){return vec4(.5);}
   vec3 stoneWalk(highp sampler2DArray t,float l,vec2 u,vec2 a,vec2 b,float s,vec3 V,vec3 L,float d,float k){return vec3(u,1.);}
@@ -370,6 +370,9 @@
     vec3 alt=textureGrad(photos,vec3(turn*uv+vec2(.38,.74),layer),turn*dx,turn*dy).rgb;
     return mix(c,alt,mask);
   }
+  // The facade samples the sky along the tilted pane normal. Save that
+  // direction's solar disc until the reveal and shadow map have been evaluated.
+  float paneSun=0.;
   vec3 sky(vec3 ray){
     vec3 sun=keyLight;
     float y=max(.0,ray.y),glint=max(0.,dot(ray,sun));
@@ -379,9 +382,14 @@
       float cloud=noise(q)*.57+noise(q*3.8)*.28+noise(q*10.)*.15;
       base=mix(base,vec3(.985,.968,.945)*sceneLight,smoothstep(.49,.74,cloud)*smoothstep(.025,.28,y)*.75);
     }
+    if(kind==1){
+      paneSun=pow(clamp(glint,0.,1.),650.)*smoothstep(.0,.035,y);
+      return base;
+    }
     return base+mix(vec3(.38,.48,.65),vec3(1.,.87,.65),daylight)*(.24*pow(glint,15.)+.88*pow(glint,1400.));
   }
-  ${BK?BK.GLSL:'const float bkOn=0.;vec3 skin(vec3 c,float l,vec2 at,vec3 T,vec3 B,inout vec3 n,float hue){return c;}float bkAO=1.,bkSun=1.,bkGlass=0.;vec3 bkRefl=vec3(0.);vec3 facade(vec3 c,vec3 p,inout vec3 n,vec3 view,float part,vec3 info){return c;}'}
+  #define BK_LINEAR_FINISH
+  ${BK?BK.GLSL:'const float bkOn=0.;vec3 bkFinish(vec3 c,vec3 b,vec3 n,vec3 v,vec3 l,vec3 s,vec3 a,float sh){return c;}vec3 skin(vec3 c,float l,vec2 at,vec3 T,vec3 B,inout vec3 n,float hue){return c;}float bkAO=1.,bkSun=1.,bkGlass=0.;vec3 bkRefl=vec3(0.);vec3 facade(vec3 c,vec3 p,inout vec3 n,vec3 view,float part,vec3 info){return c;}'}
   ${WL?WL.GLSL:'vec3 epiphyte(vec3 c,vec3 p,vec3 n,float part,vec3 info,float d){return c;}vec3 kerbMoss(vec3 c,vec3 p,float edge,float d){return c;}'}
   void main(){
     vec3 haze=horizon;
@@ -795,8 +803,16 @@
       float shade=shadowAt(delta,flatN).x*bkSun;
       if(finished)seen=mix(finishLight,enc(uFogC),fogK);
       else if(water)seen=mix(c*sceneLight*mix(.72,1.,shade),haze,fogK);
-      else seen=enc(mix(pow(max(c,0.),vec3(2.2))*lit(n,max(dot(n,sun),0.),shade,hollow),uFogC,fogK));
-      if(bkGlass>0.)seen=mix(seen,mix(min(bkRefl,vec3(1.5))+sceneLight*vec3(1.,.93,.8)*step(.5,shade)*.9*pow(max(dot(reflect(-view,flatN),sun),0.),300.),enc(uFogC),fogK),bkGlass);
+      else {
+        vec3 base=pow(max(c,0.),vec3(2.2));
+        vec3 radiance=base*lit(n,max(dot(n,sun),0.),shade,hollow);
+        if(kind==1)radiance=bkFinish(radiance,base,n,view,sun,uSunCol*2.6,uAmbC,shade);
+        seen=enc(mix(radiance,uFogC,fogK));
+      }
+      if(bkGlass>0.){
+        vec3 reflection=min(bkRefl,vec3(1.5))+uSunCol*shade*paneSun*2.;
+        seen=mix(seen,mix(reflection,enc(uFogC),fogK),bkGlass);
+      }
     }else seen=mix(c*light*sceneLight+finishLight,haze,fogK);
     if(blast>0.)seen+=c*vec3(1.,.66,.34)*blast*(.25+.75*max(dot(flatN,view),0.))/(1.+.05*d*d);
     for(int i=0;i<3;i++)if(uFire[i].w>0.){ // a fire near by lights what faces it (4.7), and flickers

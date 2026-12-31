@@ -102,6 +102,28 @@ void main(){float c=cos(iRot.x),s=sin(iRot.x);vec3 lp=vec3(aPos.x*c-aPos.z*s,aPo
   float ph=uTime*uWind.z*.35+iRot.x*3.+dot(iPos.xyz,vec3(.07));vec3 sp=lp;sp.xz+=vec2(sin(ph),cos(ph*.83))*uWind.x*lp.y*aPos.y*4.;if(aPart>1.5)sp+=ln*sin(uTime*uWind.z+dot(lp,vec3(2.3)))*uWind.y*.12;
   vec3 base=iPos.xyz+uOff;float k=1.-smoothstep(uFade.x,uFade.y,length(base));
   vP=lp;vLN=ln;vN=uB*ln;vRel=base+uB*sp*k;vUV=aUV;vPart=aPart;vAO=aAO;float hq=floor(iRot.y*.5);vHue=hq;vTint=vec2(iRot.y-2.*hq,fract(iRot.z)*uDry*(iRot.z>=1.?-1.:1.));vId=iId;vSc=iPos.w;vSh=cloudShade(uCam+base,uSunDir);gl_Position=uVP*vec4(vRel,1.);}`;
+  // EPIPHYTES (4.7): what grows on a trunk, a limb, a dead stem and a boulder. Moss as a sock at the foot of the trunk, higher on the side
+  // away from the sun (north is -z as a tree stands) and along the top of a leaning limb; grey-green rosettes and pale crusts where the air
+  // is clean, the orange lichen of dusty towns where it is not, and beard lichen under the limbs only in the cleanest. uEpi, uEpi2: where
+  // the air is worst (x, z, 1 / how far it reaches, how bad): wildlife.js air(), set by a level world's air(); unset, the air is clean.
+  // lp: the place on the plant (m), ln: the way the bark faces, uv: around it, at: where it stands, rock: 1 on stone, dd: how far off.
+  const EPIPHYTE = `
+uniform vec4 uEpi,uEpi2;uniform vec3 uCam;
+vec2 epiRose(vec2 q){vec2 i=floor(q),f=fract(q);float a=h(i),b=h(i+17.3);vec2 e=f-(vec2(.3)+.4*vec2(a,b));float t=atan(e.y,e.x),r=.1+.19*h(i+5.1);return vec2(1.-length(e)/(r*(1.+.2*sin(t*5.+a*40.)+.1*sin(t*11.+b*30.))),b);}
+vec3 epiBark(vec3 c,vec3 lp,vec3 ln,vec2 uv,vec2 at,float rock,float dd){
+  float near=1.-smoothstep(38.,85.,dd);if(near<=0.)return c;
+  float air=clamp(max(uEpi.w*(1.-clamp(length(at-uEpi.xy)*uEpi.z,0.,1.)),uEpi2.w*(1.-clamp(length(at-uEpi2.xy)*uEpi2.z,0.,1.))),0.,1.);
+  float north=clamp(.5-.5*ln.z/max(length(ln.xz),.25),0.,1.),top=max(ln.y,0.),foot=1.-smoothstep(.05,1.6,lp.y),fine=n3(lp*9.),wide=n3(lp*vec3(1.9,.8,1.9)+3.);
+  float moss=clamp((.04+.38*north*(.3+.7*foot)+.42*foot*foot+.4*top*top)*(1.-.4*air)-.12+.15*rock*north,0.,.95),mm=smoothstep(1.-moss,1.04-moss*.75,wide*.7+fine*.3);
+  c=mix(c,mix(vec3(.12,.19,.05),vec3(.32,.39,.12),fine)*(.75+.5*n3(lp*31.)),mm*near*.92);
+  float fol=clamp(.55*(1.-air)*(1.-air)*(.7+.3*north)+.2*rock,0.,.9),cru=clamp(.32*(1.-.55*air)+.3*rock,0.,.85),xan=clamp((.08+.45*air)*(1.-.55*north),0.,.7),sharp=near*(1.-mm)*(1.-smoothstep(25.,60.,dd));if(sharp<=0.)return c;
+  vec2 q=vec2(uv.x*5.,lp.y*4.),a=epiRose(q),b=epiRose(q*1.9+11.),e=epiRose(q*2.7+23.);
+  c=mix(c,vec3(.5,.57,.48)*(.8+.3*fine)*(1.-.3*smoothstep(.55,.9,a.x)),smoothstep(0.,.14,a.x)*step(1.-fol,a.y)*.8*sharp);
+  c=mix(c,vec3(.76,.76,.7)*(.85+.25*fine),smoothstep(0.,.2,b.x)*step(1.-cru,b.y)*.6*sharp);
+  c=mix(c,mix(vec3(.82,.6,.12),vec3(.86,.42,.07),smoothstep(.3,.9,e.x)),smoothstep(0.,.18,e.x)*step(1.-xan,e.y)*.8*sharp);
+  c=mix(c,vec3(.58,.66,.5),clamp(-ln.y-.25,0.,1.)*(1.-rock)*(1.-air)*(1.-air)*(1.-air)*smoothstep(.45,.8,n3(vec3(lp.x*14.,lp.y*1.5,lp.z*14.)))*smoothstep(2.,5.,lp.y)*.55*sharp);
+  return c;
+}`;
   const PLANT_FS = `#version 300 es
 precision highp float;precision highp sampler2DArray;
 ${AIRP}
@@ -112,6 +134,7 @@ float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=h(i.xy+i.z*7.1),b=h(i.xy+vec2(1,0)+i.z*7.1),c=h(i.xy+vec2(0,1)+i.z*7.1),d=h(i.xy+vec2(1,1)+i.z*7.1);return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);}
 vec3 alien(vec3 b,float h){if(h<.5)return b;vec3 c=h<1.5?vec3(.62,.11,.13):h<2.5?vec3(.47,.24,.66):h<3.5?vec3(.1,.44,.52):vec3(.8,.58,.14);return mix(b,c*(dot(b,vec3(.3,.59,.11))/dot(c,vec3(.3,.59,.11))),.86);} // the colours of strange country (the hue of planet.js)
 vec3 recolor(vec3 b){if(uRecolor.a<=0.)return b;float s=uRecolor.a,tn=1.;if(s>1.5){tn=floor(s)*.01;s=fract(s);}float lt=dot(uRecolor.rgb,vec3(.3,.59,.11))+1e-3;return mix(b,uRecolor.rgb*(dot(b,vec3(.3,.59,.11))/lt),s)*tn;}
+${EPIPHYTE}
 void main(){vec3 n=normalize(vN),ln=normalize(vLN),V=normalize(-vRel);bool leaf=vPart>1.5;vec3 base;
   if(vPart<.5){if(uBarkT.a>=0.){ // the bark photographed (textures/bark_*.jpg), with its plates and furrows catching the light close to
       vec2 uv=vec2(vUV.x*2.,vUV.y/30.*vSc*.7);vec4 t=texture(uBarkTex,vec3(uv,uBarkT.a));float dd=length(vRel);
@@ -126,6 +149,7 @@ void main(){vec3 n=normalize(vN),ln=normalize(vLN),V=normalize(-vRel);bool leaf=
     float age=clamp(fract(vPart)/.45,0.,1.);base=recolor(mix(base,base*vec3(1.02,.9,.52),age*.55)*(1.-.18*age));}
   else if(vPart<4.5)base=uAvg*mix(.75,1.15,n3(vP*9.))*(.55+.6*clamp(vAO,0.,1.));
   else base=mix(uLeafA,uLeafB,clamp(vUV.x,0.,1.))*clamp(vUV.y,.5,1.3);
+  if(vPart<1.5&&uBake<.5)base=epiBark(base,vP,ln,vUV,vRel.xz+uCam.xz,step(4.5,uBarkT.a)*step(uBarkT.a,5.5),length(vRel)); // what grows on it (4.7)
   if(vPart>1.5){float r=fract(sin(vId*91.7+3.1)*43758.5);base*=mix(.86,1.14,r);base=mix(base,base*vec3(1.08,1.05,.78),step(.68,fract(r*7.3))*.5);base=alien(base,vHue);} // no two crowns quite the same green
   base=(vTint.y<0.?mix(base,base*vec3(1.75,.6,.38)+vec3(.02,0.,0.),-vTint.y):mix(base,base*vec3(1.4,1.12,.55),vTint.y))*vTint.x; // dry: straw; under 0 (cold country's dwarf shrubs): russet
   bool back=leaf&&dot(n,V)<0.&&vPart>2.5;if(back)n=-n; // a card seen from behind faces the eye with its other side
@@ -641,6 +665,8 @@ uniform vec4 uFog;vec3 airMix(vec3 c,float d){return mix(c,uFog.rgb,hazeAt(d,uFo
     /** The block of forest a place is in is made again (a tree there has gone). */
     /** The ground within [x0, z0, x1, z1] is other than it was: what grows there is asked again. */
     K.renew = (q) => { const gone = (map, side, end) => { for (const [k, b] of map) { const [i, j] = k.split(',').map(Number); if (i * side < q[2] + 6 && (i + 1) * side > q[0] - 6 && j * side < q[3] + 6 && (j + 1) * side > q[1] - 6) { end && end(b); map.delete(k); } } }; gone(blocks, BLOCK, (b) => b.buf && gl.deleteBuffer(b.buf)); gone(small, SMALL); for (const [k, t] of tiles) { if (t.vao) { gl.deleteVertexArray(t.vao); gl.deleteBuffer(t.buf); } tiles.delete(k); } K.nearOk = false; };
+    /** Where the air is worst (wildlife.js air(): its two uniforms): the lichens on the bark thin out toward it (4.7). */
+    K.air = (a, b) => { const u = P.plant.u; gl.useProgram(P.plant.p); if (u.uEpi) gl.uniform4fv(u.uEpi, a); if (u.uEpi2) gl.uniform4fv(u.uEpi2, b); };
     K.changed = (x, z) => { const k = Math.floor(x / BLOCK) + ',' + Math.floor(z / BLOCK), b = blocks.get(k); if (b) { if (b.buf) gl.deleteBuffer(b.buf); blocks.delete(k); K.nearOk = false; } };
     /** For the checks in a browser: make everything that is waiting at the next frame, however long it takes. */
     K.finish = () => { K.rush = 1e9; };
@@ -648,5 +674,5 @@ uniform vec4 uFog;vec3 airMix(vec3 c,float d){return mix(c,uFog.rgb,hazeAt(d,uFo
     return K;
   }
 
-  return { IMP_C, IMP_K, NOISE, CLOUD, AIRP, SHADOW, GROUND, STONES, SCANS, applyScan, SKYSHARE, LIT, HAZE, ENC, PLANT_VS, PLANT_FS, SHP_FS, IMP_VS, IMP_FS, GRASS_VS, GRASS_FS, flat, light, program, MATS, GROUND_NAMES, prepMaterial, sharp, ground, barks, barkUse, syncAtlas, plantDesc, grow, plantMesh, plantProto, COVER_MAT, coverProtos, bakeImpostors, impostorQuad, SUB_GRASS, GRASS_RINGS, grassTable, grassTemplates, shadowMap, flatWorld };
+  return { IMP_C, IMP_K, NOISE, CLOUD, AIRP, SHADOW, GROUND, STONES, SCANS, applyScan, SKYSHARE, LIT, HAZE, ENC, PLANT_VS, PLANT_FS, SHP_FS, IMP_VS, IMP_FS, GRASS_VS, GRASS_FS, EPIPHYTE, flat, light, program, MATS, GROUND_NAMES, prepMaterial, sharp, ground, barks, barkUse, syncAtlas, plantDesc, grow, plantMesh, plantProto, COVER_MAT, coverProtos, bakeImpostors, impostorQuad, SUB_GRASS, GRASS_RINGS, grassTable, grassTemplates, shadowMap, flatWorld };
 });

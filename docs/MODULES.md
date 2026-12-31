@@ -148,6 +148,7 @@ How a world is drawn, heard and moved through: the three renderers and what they
 | `veg/preview.js` | specimen preview (VegPreview) |
 | `wacky.js` | the wacky library |
 | `water.js` | standing water |
+| `wildlife.js` | WILD THINGS, AND WHAT GROWS ON BARK AND STONE (4.7) |
 
 ## Experiences
 

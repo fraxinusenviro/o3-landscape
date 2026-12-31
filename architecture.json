@@ -144,7 +144,8 @@
         "terrainlod",
         "veg/preview",
         "wacky",
-        "water"
+        "water",
+        "wildlife"
       ]
     },
     "experiences": {

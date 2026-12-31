@@ -24,14 +24,47 @@
   uniform highp sampler2DArray uBC,uBN;uniform vec3 uBAvg[${N}];uniform float bkOn;
   const float BK_SIZE[${N}]=float[${N}](${LAYERS.map((l) => fl(1 / l[1])).join(',')},${Array(3 + ART).fill('1.').join(',')});
   float bkAO=1.,bkSun=1.,bkGlass=0.;vec3 bkRefl=vec3(0.); // hollows, sun kept off, how much of a mirror this is, and what it mirrors
+  // Per-fragment finish. Negative roughness leaves signs, vegetation and water alone.
+  float bkRough=-1.,bkMetal=0.;
+  // Broad sky/ground radiance for rough surfaces, GGX for direct sun. Work in
+  // linear light before the host applies fog, exposure and the glazing pass.
+  vec3 bkFinish(vec3 diffuse,vec3 base,vec3 n,vec3 V,vec3 L,vec3 sunlight,vec3 ambient,float shadow){
+    if(bkRough<0.||bkGlass>.0)return diffuse;
+    float nv=clamp(dot(n,V),.001,1.),nl=max(dot(n,L),0.);
+    vec3 h=V+L;h*=inversesqrt(max(dot(h,h),1e-6));
+    float nh=clamp(dot(n,h),0.,1.),vh=clamp(dot(V,h),0.,1.);
+    float r=bkRough,a2=r*r*r*r,k=(r+1.)*(r+1.)*.125;
+    float d=nh*nh*(a2-1.)+1.;
+    float spec=a2*nl/(4.*d*d*mix(nv,1.,k)*mix(nl,1.,k));
+    vec3 f0=mix(vec3(.04),clamp(base,.12,.8),bkMetal);
+    vec3 F=mix(f0,vec3(1.),pow(1.-vh,5.));
+    vec3 envF=mix(f0,max(f0,vec3(1.-r)),pow(1.-nv,5.));
+    float y=reflect(-V,n).y;
+    vec3 env=mix(vec3(.24,.21,.19),vec3(1.15,1.28,1.48),smoothstep(-r,r,y))*ambient;
+    return diffuse*(1.-bkMetal)*(1.-envF)+env*envF*bkAO+sunlight*shadow*F*(spec/(1.+spec*.42));
+  }
   // A photographed surface over a colour: at (along, up) in metres, T and B the two ways along the surface, n its normal (turned
   // by the relief), hue how far the photograph's own colours show. Its brightness is about its mean, so the colour asked for stays.
   vec3 skin(vec3 c,float l,vec2 at,vec3 T,vec3 B,inout vec3 n,float hue){
     float s=BK_SIZE[int(l)];vec2 u=vec2(at.x,-at.y)*s;vec4 t=texture(uBC,vec3(u,l));vec3 av=uBAvg[int(l)];
     float fp=max(length(dFdx(at)),length(dFdy(at))),near=1.-smoothstep(.02,.16,fp);
     vec3 r=t.rgb/av,q=mix(vec3(dot(t.rgb,vec3(.3,.59,.11))/dot(av,vec3(.3,.59,.11))),r,hue);
-    if(l>1.5&&l<2.5){float mortar=smoothstep(.42,.2,t.a);q=mix(q,(vec3(.62,.59,.53)/max(c,.05))*mix(.85,1.1,t.r),mortar*.85);}
-    if(near>0.){vec3 m=texture(uBN,vec3(u,l)).xyz;vec2 g=(m.xy*2.-1.)*1.25*near;n=normalize(n+T*g.x+B*g.y);bkAO*=mix(1.,.62+.38*smoothstep(0.,.5,t.a),near);}
+    if(l>1.5&&l<2.5){float mortar=1.-smoothstep(.2,.42,t.a);q=mix(q,(vec3(.62,.59,.53)/max(c,.05))*mix(.85,1.1,t.r),mortar*.85);}
+    // The blue channel stores height. Use it for cavity occlusion and
+    // exposed peaks, never as the Z component of a unit normal.
+    bool sheet=l==6.,board=l==0.,castWall=l==4.;
+    bkRough=sheet?.49:board?.58:castWall?.84:.76;
+    bkMetal=sheet?.38:0.;
+    bkRough=clamp(bkRough+near*(.5-t.a)*.18+.12*(1.-near),.3,.95);
+    if(near>0.){vec3 m=texture(uBN,vec3(u,l)).xyz;vec2 g=(m.xy*2.-1.)*(castWall?1.85:sheet?.94:1.25)*near;n=normalize(n+T*g.x+B*g.y);bkAO*=mix(1.,.62+.38*smoothstep(0.,.5,t.a),near);}
+    // Break up repeated paint and aggregate without shifting laps or form joints.
+    if(near>0.&&(board||castWall)){
+      vec2 scale=board?vec2(1.7,48.):vec2(36.);
+      float detail=(noise(at*scale)-.5)*(1.-smoothstep(.006,.025,fp));
+      float wear=noise(at*(board?vec2(.45,4.):vec2(1.3,.7)))-.5;
+      q*=1.+near*(.10*wear+.12*detail);
+      bkRough+=near*(.08*wear+.06*detail);
+    }
     return c*q;
   }
   ${'@FACADE@'}`;
@@ -44,9 +77,24 @@
     if(k<.5){c*=.88+.2*grime;bkGlass=info.y*(.07+.5*fre);bkRefl=sky(reflect(-view,n)*vec3(1.,sign(reflect(-view,n).y),1.));if(info.x>0.)glow+=c*info.x*night;}
     else if(k<1.5){if(bkOn>.5)c=skin(c,0.,at.yx*vec2(1.,1.),B,T,n,.4);c*=.86+.22*grime;}
     else if(k<2.5){if(bkOn>.5)c=skin(c,4.,at,T,B,n,.4);c*=(.86+.2*grime)*(1.-.2*smoothstep(.55,.8,noise(vec2(at.x*1.3,at.y*.12))));}
-    else if(k<3.5){if(bkOn>.5)c=skin(c,6.,at,T,B,n,.3);c*=.86+.22*grime;c=mix(c,vec3(.36,.2,.12),smoothstep(.62,.86,noise(vec2(at.x*1.1,at.y*.3)))*.5*info.z);bkGlass=.06+.25*fre;bkRefl=sky(vec3(n.x,.3,n.z));}
+    else if(k<3.5){if(bkOn>.5)c=skin(c,6.,at,T,B,n,.3);c*=.86+.22*grime;if(bkOn<.5){bkRough=.49;bkMetal=.38;}
+      float oxide=smoothstep(.62,.86,noise(vec2(at.x*1.1,at.y*.3)))*clamp(info.z,0.,1.);
+      c=mix(c,vec3(.36,.2,.12),.5*oxide);bkMetal*=1.-oxide;bkRough=mix(bkRough,.87,oxide);
+#ifndef BK_LINEAR_FINISH
+      bkGlass=(.06+.25*fre)*(1.-oxide);bkRefl=sky(vec3(n.x,.3,n.z));
+#endif
+    }
     else if(k<4.5){if(bkOn>.5)c=skin(c,2.,at,T,B,n,.6);c*=(.84+.24*grime)*(1.-.3*smoothstep(.5,.8,noise(vec2(at.x*1.6,at.y*.05))));}
-    else if(k<5.5){c*=.8+.3*grime;bkGlass=.1+.4*fre;bkRefl=sky(vec3(n.x,.35,n.z));}
+    else if(k<5.5){c*=.91+.10*grime;
+      // Fine brushed variation fades before individual scratches alias.
+      float closeUp=1.-smoothstep(.005,.04,max(fwidth(at.x),fwidth(at.y)));
+      float brush=(noise(at*vec2(2.,78.))-.5)*closeUp;
+      c*=1.+.09*brush;
+      bkRough=.42+.18*grime+.10*brush;bkMetal=.72;
+#ifndef BK_LINEAR_FINISH
+      bkGlass=.1+.4*fre;bkRefl=sky(vec3(n.x,.35,n.z));
+#endif
+    }
     else if(k<6.5){ // chain link: open diamonds near, a thin screen far off
       vec2 q=vec2(at.x+at.y,at.x-at.y)/.075;vec2 w=fwidth(q),e=abs(fract(q)-.5);float line=max(smoothstep(.5-.09-w.x,.5-.04,e.x),smoothstep(.5-.09-w.y,.5-.04,e.y));
       if(line<.45||max(w.x,w.y)>.55)discard;c*=.9;} // past where its wires can be told apart, only its posts and rails
@@ -54,7 +102,7 @@
     else if(k<8.5){ // a lagoon: dark, still, a little wind on it
       vec2 q=p.xz*.9;vec3 wv=normalize(vec3((noise(q+info.xx)-.5)*.07,1.,(noise(q*1.3-info.xx+9.)-.5)*.07));vec3 r=reflect(-view,wv);n=wv;c*=.85+.3*noise(p.xz*.12);bkGlass=.08+.8*pow(1.-max(dot(wv,view),0.),4.);bkRefl=sky(vec3(r.x,abs(r.y),r.z));}
     else if(k<9.5){c*=.6;bkGlass=.3+.6*fre;bkRefl=sky(reflect(-view,n)*vec3(1.,sign(reflect(-view,n).y),1.));glow+=vec3(1.,.8,.5)*info.x*night;}
-    else if(k<10.5){if(bkOn>.5)c=skin(c,10.,p.xz*1.7,vec3(1.,0.,0.),vec3(0.,0.,-1.),n,.4);c*=.8+.3*grime;}
+    else if(k<10.5){if(bkOn>.5)c=skin(c,10.,p.xz*1.7,vec3(1.,0.,0.),vec3(0.,0.,-1.),n,.4);c*=.91+.10*grime;}
     else if(k<11.5){glow+=c*info.x*(.3+night)*(info.y>0.?step(.5,fract(info.z*.7+bkClock*info.y)):1.);}
     else if(k>16.5){if(bkOn>.5)c=skin(c,3.,at,T,B,n,.3);c*=(.84+.2*grime)*(1.-.25*smoothstep(.5,.8,noise(vec2(at.x*1.5,at.y*.12))));}
     else if(k>15.5){if(bkOn>.5)c=skin(c,9.,at*1.2,T,B,n,.25);c*=.84+.26*grime;c=mix(c,c*vec3(.72,.78,.66),smoothstep(.5,.8,noise(vec2(at.x*1.7,at.y*.2)+3.)));}
@@ -154,7 +202,7 @@
       if(fam>3.5&&fam<4.5)sash=1.-smoothstep(.006,.014,.5-a.x); // mullions at the bay lines
       float wavy=(hash(cell+seed*7.)-.5)*.05; // each pane hangs a hair out of true, so no two windows mirror quite the same sky
       vec3 mirror=reflect(-view,normalize(wn+wavy*vec3(tan2.x,.6,tan2.y)));
-      vec3 seenIn=mirror.y>-.02?sky(vec3(mirror.x,max(mirror.y,.02),mirror.z)):sky(vec3(mirror.x,.03,mirror.z))*.42;
+      vec3 seenIn=sky(normalize(vec3(mirror.x,max(mirror.y,.03),mirror.z)))*mix(.36,1.,smoothstep(-.09,.06,mirror.y));
       float clear=.34+.5*pow(1.-abs(dot(wn,view)),3.);
       vec3 inside=vec3(.085,.095,.105)+.3*step(.6,hash(cell+seed*2.))*vec3(1.,.95,.84)*smoothstep(-.02,.0,g.y-inset.y*(hash(cell*3.+seed)*1.4-.8)); // blinds drawn in some
       // Near enough to see in: a room behind each window, its blind or its curtains; by day only what the window lets in.
@@ -163,7 +211,7 @@
         float blind=step(.6,hash(cell+seed*2.))*smoothstep(-.02,.0,g.y-inset.y*(hash(cell*3.+seed)*1.4-.8)),cw=inset.x*(.2+.35*hash(me+8.)),drape=step(.45,hash(me+7.))*(1.-blind)*step(inset.x-cw,abs(g.x))*(house||fam>4.5&&fam<5.5?1.:0.);
         vec3 cloth=mix(vec3(.62,.58,.5),vec3(hash(me+1.),hash(me+2.),hash(me+3.))*.6+.1,.6)*(.72+.28*sin(g.x*bay*46.));
         vec3 see=room.rgb*(.4+.42*smoothstep(.15,.8,room.a));see=mix(see,vec3(.5,.48,.42)*(.8+.2*step(.5,fract(g.y*storey/.05))),blind);see=mix(see,cloth*.6,drape);
-        inside=mix(inside,see,peep);clear=mix(clear,.13+.62*pow(1.-abs(dot(wn,view)),2.6),peep);lampOn=mix(.25,mix(mix(room.a*1.25,.4,blind),.22,drape)*dot(room.rgb,vec3(.45)),peep);}
+        inside=mix(inside,see,peep);clear=mix(clear,.085+.85*pow(clamp(1.-abs(dot(wn,view)),0.,1.),4.),peep);lampOn=mix(.25,mix(mix(room.a*1.25,.4,blind),.22,drape)*dot(room.rgb,vec3(.45)),peep);}
       vec3 reflection=inside;
       vec3 trimC=fam>.5?stone:vec3(.78,.77,.71);
       if(fam>5.5&&fam<6.5)trimC=vec3(.93,.93,.9);
@@ -204,7 +252,8 @@
       }
       float rev=opening*(1.-glass);
       if(rev>.5)n=abs(g.x)>inset.x?normalize(vec3(-sign(g.x)*tan2.x,.05,-sign(g.x)*tan2.y)+wn*.15):g.y>0.?normalize(vec3(0.,-1.,0.)+wn*.15):normalize(vec3(0.,1.,0.)+wn*.15); // head, jambs and sill face their own ways
-      if(glass+frame+sash*opening>.5)n=wn;
+      if(glass+frame+sash*opening>.5){n=wn;bkAO=1.;bkMetal=0.;bkRough=.48;}
+      if(rev>.5){bkMetal=0.;bkRough=.78;}
       c=mix(c,trimC*.9,rev);bkAO*=1.-.45*rev;
       float pane=glass*(1.-sash*.93);
       c=mix(c,trimC,glass*sash);

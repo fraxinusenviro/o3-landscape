@@ -7,7 +7,7 @@
 (function (root, factory) { const api = factory(root); if (typeof module === 'object' && module.exports) module.exports = api; else root.PigeonPlay = api; })(typeof self === 'object' ? self : this, function (root) {
   'use strict';
   const need = (name, file) => root[name] || (typeof require === 'function' ? require(file) : null);
-  const W = need('PigeonWorld', './world.js'), T = need('PigeonStory', './story.js'), QE = need('PigeonQuest', './quest.js'), SH = need('PigeonShapes', './shapes.js'), WK = need('OzoneCityWorks', '../../cityworks.js'), TR = need('PigeonTrack', './track.js'), RW = need('OzoneRoadWorks', '../../roadworks.js'), FW = need('OzoneFreeway', '../../freeway.js'), WI = need('PigeonWilds', './wilds.js'), CP = need('PigeonCompass', './compass.js'), TAU = Math.PI * 2, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), angle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  const W = need('PigeonWorld', './world.js'), T = need('PigeonStory', './story.js'), QE = need('PigeonQuest', './quest.js'), SH = need('PigeonShapes', './shapes.js'), WK = need('OzoneCityWorks', '../../cityworks.js'), TR = need('PigeonTrack', './track.js'), RW = need('OzoneRoadWorks', '../../roadworks.js'), FW = need('OzoneFreeway', '../../freeway.js'), WI = need('PigeonWilds', './wilds.js'), IF = need('OzoneInfra', '../../infra.js'), CP = need('PigeonCompass', './compass.js'), TAU = Math.PI * 2, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), angle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
   const FAR = [0, 130, 190, 320, 520, 950, 1700];
 
   /** All that the game adds to a city, before it is opened. */
@@ -32,6 +32,13 @@
     const { g, L, track } = place; if (!WI || L.wilds) return L.wilds || []; const P = WK.plan(g), ok = (q) => q && Number.isFinite(q.x), nest = L.sites.find((q) => q.id === 'nest') || g.centres[0], taken = [...L.sites, ...Object.values(L.at), ...L.items, ...(P.camps || [])].filter(ok).map((q) => ({ x: q.x, z: q.z, r: q.r || 2 }));
     for (const q of P.sites || []) taken.push({ x: q.x, z: q.z, r: Math.hypot(q.w || 60, q.d || 60) / 2 }); if (track) for (let s = 0; s < track.len; s += 12) { const p = track.at(s); taken.push({ x: p.x, z: p.z, r: 16 }); } if (g.freeway) for (const p of g.freeway.line) taken.push({ x: p[0], z: p[1], r: 34 });
     L.wilds = WI.lay(g, { seed: place.seed, G: L.G, taken, posts: [].concat(...P.poles, P.towers || []), aim: nest }); WI.settle(g, L.wilds, WK); g.city.sights = (g.city.sights || []).concat(L.wilds.map((w) => ({ x: w.x, z: w.z, far: { great: 1100, turf: 900 }[w.set] || 340, wild: w, build: (at) => WI.build(w, at) }))); return L.wilds;
+  }
+
+  /** (4.7) The big works, the waterfront and the landfill (infra.js), last of all: on ground and water nothing else has taken, so that nothing else has moved. → the plan's infra */
+  function infra(place) {
+    const { g, L, track } = place; if (!IF) return null; const P = WK.plan(g); if (!P) return null; if (P.infra) return P.infra; const keep = [...L.sites, ...Object.values(L.at), ...L.items, ...(L.wilds || [])].filter((q) => q && Number.isFinite(q.x)).map((q) => ({ x: q.x, z: q.z, r: q.r || 2 })), lines = [];
+    if (track) { const pts = []; for (let s = 0; s <= track.len; s += 8) { const p = track.at(s); pts.push([p.x, p.z]); } lines.push({ pts, r: 26 }); } if (g.freeway) lines.push({ pts: g.freeway.line, r: 42 });
+    const X = IF.lay(g, { keep, lines, seed: place.seed }); if (!X) return null; g.city.sights = (g.city.sights || []).concat(X.sites.map((s) => ({ x: s.x, z: s.z, far: s.far, infra: s, build: (at) => IF.build(s, at) }))); for (const q of X.places) place.places.push(q); return X;
   }
 
   /* ------------------------------------------------------------------------------------------------ the Order */
@@ -62,7 +69,7 @@
     if (game) V.unpack(game.seen); const kept = [...L.sites, ...Object.values(L.at), ...L.items].filter((q) => Number.isFinite(q.x)).map((q) => ({ x: q.x, z: q.z, r: Math.min(q.r || 2, 14) })), roads = RW.open(g, { seed: place.seed, gen: game ? game.roads && game.roads.gen || 1 : RW.GEN, fair: true, keep: kept });
     // What of the game keeps the streets for itself, and is told when one is laid again: what has been walked, the map, the way.
     if (roads.fair) { V.relay(); L.G = W.ground(g); } // (3.1) the streets as curves: what has been walked of them is what it was
-    const ring = freeway(place), old = wilds(place); for (const w of old) kept.push({ x: w.x, z: w.z, r: w.r }); const CARS = root.OzoneCityActivity; let flow = null, upThere = false; const chasers = [];
+    const ring = freeway(place), old = wilds(place); infra(place); for (const w of old) kept.push({ x: w.x, z: w.z, r: w.r }); const CARS = root.OzoneCityActivity; let flow = null, upThere = false; const chasers = [];
     roads.on({ name: 'walked', swap: (e) => { if (e.kind === 'roads') { V.lost = V.relay().lost; if (V.lost.length && s) note(V.lost.length + ' stretches you had walked could not be found again after the works: ' + [...new Set(V.lost.map((q) => q.name))].slice(0, 3).join(', ') + '.', true); L.G = W.ground(g); } } }); if (game && game.roads) roads.left = roads.restore(game.roads);
     const Q = QE.create({ S: T, W, L, people, missions: place.missions, emit, state: game && game.quest, valves: (s) => SH.drains().map((q) => SH.turn(s, ...q)), story }), ways = W.ways(g);
     const atlas = root.PigeonAtlas.create({ g, W, S: T, V, D, L, Q, places: place.places, ground, signs: SH.SIGNS, doc, found: (w) => S.state.finds.has(w.id) }); if (game && game.way) atlas.way = game.way; atlas.route = () => { if (s) route(); };
@@ -448,5 +455,5 @@
     mk.goose = { m: { mesh: SH.goose(), x: 0, y: -99, z: 0, yaw: 0, scale: 1, hidden: true } }; movers.push(mk.goose.m);
     return { hooks, attach, get compass() { return needles.on; }, set compass(v) { compass(v); }, get doors() { return doors; }, save, petted, get mayhem() { return mayhem; }, get pets() { return pets; }, get brawl() { return brawl; }, struck, get racing() { return racing; }, snapshot, book, map, Q, atlas, place, guards, bird, answer, V, get ways() { return ways; }, crumbs, close, project, get over() { return over; }, get goal() { return goal; }, get s() { return s; }, get doing() { return doing; }, act, land, movers, folk };
   }
-  return { ready, freeway, wilds, create, guard, posts, RANKS };
+  return { ready, freeway, wilds, infra, create, guard, posts, RANKS };
 });

@@ -258,6 +258,8 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
         const dx=x-b.x,dz=z-b.z,along=dx*b.ux+dz*b.uz,side=dz*b.ux-dx*b.uz;
         if(Math.abs(along)<b.margin&&Math.abs(side)<=b.width)return deckHeight(b,along,side);
       }
+      // (4.7) The pads, quays, piers and benches of the big works (infra.js) are floors too.
+      if(plan&&plan.infra)return plan.infra.deck(x,z);
       return -Infinity;
     }
     function edge(index,x,z,out){
@@ -536,7 +538,7 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
     const look=t=>[t.tone*6.2831853,.84+.3*mix(t.i,t.j,38),plantOf(t),mix(t.i,t.j,39)];
     /** What stands in a 96 m block (16 × 16 of the lattice), for naturekit.js: x, y, z, height, turn, tint, kind, a draw. */
     /** On the floor of something a game has laid there (games/pigeoncity/world.js settle: a camp with a floor, so many metres): nothing grows through it. */
-    const floored=(x,z)=>!!plan&&plan.camps.some(q=>q.floor&&Math.abs(q.x-x)<q.floor&&Math.hypot(q.x-x,q.z-z)<q.floor)||!!g.freeway&&!!g.freeway.near(x,z)&&g.freeway.low(x,z,world.height(x,z));
+    const floored=(x,z)=>!!plan&&!!plan.infra&&plan.infra.cleared(x,z)>1||!!plan&&plan.camps.some(q=>q.floor&&Math.abs(q.x-x)<q.floor&&Math.hypot(q.x-x,q.z-z)<q.floor)||!!g.freeway&&!!g.freeway.near(x,z)&&g.freeway.low(x,z,world.height(x,z));
     /** No tree grows out of a boulder: those of a square are asked for before its trees are. */
     function clearTrees(x,z,side){rock?.clear(x,z,side,standing,t=>broken.add(brokenKey(t.i,t.j)));}
     function standBlock(bi,bj){
@@ -628,6 +630,7 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
       let x=(i+.12+.76*mix(i,j,1))*6,z=(j+.12+.76*mix(i,j,2))*6;
       if(g.freeway&&g.freeway.strip(x,z,3.6))return null;
       if(plan&&(works.get(x,z)?.some(b=>nearWall(b.rings[0],x,z,4))||plan.camps.some(q=>Math.hypot(q.x-x,q.z-z)<q.r)))return null;
+      if(plan&&plan.infra&&plan.infra.cleared(x,z))return null;
       let b=I.names[cover(x,z,key(x,z))];
       // Street trees occupy the boulevard beyond the sidewalk. Test
       // each footprint, including warehouses with wide frontages.

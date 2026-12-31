@@ -56,6 +56,7 @@ games/
     strange.js               what happens as resonance goes up, and when (pure)
     answer.js                shows what those two decide
     mayhem.js                one's fists and the six powers (test/pigeonmayhem.test.js)
+    elements.js              the weather over the city and fire in it (4.7; ../../weather.js, ../../fire.js; test/weather.test.js, test/fire.test.js)
     pets.js                  the animals that come along, and what each is good for (test/pigeonpets.test.js; their bodies: beastmodels.js in the root)
     compass.js               the compass along the top: what is on it and how it is drawn (test/pigeoncompass.test.js)
     track.js                 the raceway hidden outside every city: where it goes, its road and what stands there, laps, the pigeons' pace (pure; test/pigeonrace.test.js)

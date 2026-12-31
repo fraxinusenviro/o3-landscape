@@ -56,6 +56,7 @@
         "citypeople",
         "cityphysics",
         "controls",
+        "fire",
         "forestlayer",
         "forestworker",
         "herotrees",
@@ -80,7 +81,8 @@
         "veg/species-world",
         "veg/trees",
         "veg/worker",
-        "vehiclelooks"
+        "vehiclelooks",
+        "weather"
       ]
     },
     "exchange": {
@@ -144,7 +146,8 @@
         "terrainlod",
         "veg/preview",
         "wacky",
-        "water"
+        "water",
+        "weatherfx"
       ]
     },
     "experiences": {
@@ -355,6 +358,7 @@
       "OzoneCityBeasts (citybeasts)",
       "OzoneCityPhysics (cityphysics)",
       "OzoneCityWorks (cityworks)",
+      "OzoneFire (fire)",
       "OzoneFreeway (freeway)",
       "OzoneGameUpdate (games/update)",
       "OzoneHands (hands)",
@@ -363,7 +367,9 @@
       "OzonePlaces (places)",
       "OzonePlanetDrive (planetdrive)",
       "OzoneRoadNet (roadnet)",
-      "OzoneRoadWorks (roadworks)"
+      "OzoneRoadWorks (roadworks)",
+      "OzoneWeather (weather)",
+      "OzoneWeatherFx (weatherfx)"
     ]
   }
 }

@@ -214,7 +214,7 @@
       dt=clamp(dt||0,0,.25);hourNow=hour;shut();refresh(x,z);avoid=obstacles||[];
       const [tf,pf]=rhythm(hour,!!A.rhythm);
       const wantCars=near.length?Math.min(360,Math.round(A.traffic/100*20*tf*nearKm)):0;
-      const wantPeople=near.length?Math.min(560,Math.round(A.pedestrians/100*26*pf*nearKm)):0;
+      const wantPeople=near.length?Math.min(560,Math.round(A.pedestrians/100*26*pf*nearKm*(update.thin??1))):0; // update.thin: the share who are still out in the weather (4.7)
       // Out of range: away; too many: the farthest go; too few: new ones on the near roads.
       const far=o=>{const [px,pz]=point(R[o.i],o.s);return Math.hypot(px-x,pz-z);};
       for(const list of [cars,people])for(let k=list.length-1;k>=0;k--)if(!list[k].talk&&far(list[k])>FAR)list.splice(k,1);

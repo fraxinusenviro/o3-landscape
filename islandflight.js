@@ -1336,6 +1336,7 @@
         poles(x,z){return works?works.polesNear(x,z,110).filter(q=>!q.off).map(q=>[q.x,surface.height(q.x,q.z)+9.28,q.z,q,-Math.sin(q.yaw),Math.cos(q.yaw)]):[];},
         water(x,z){
           const l=works&&near(works.sites,x,z,330).find(q=>q.kind==='lagoons');if(l)return [l.x,l.z];
+          const tip=works&&works.infra&&works.infra.gulls;if(tip&&Math.hypot(tip[0]-x,tip[1]-z)<330)return tip;
           for(let r=60;r<=300;r+=60)for(let i=0;i<10;i++){const a=i*.628+r,X=x+Math.cos(a)*r,Z=z+Math.sin(a)*r;if(Math.abs(X)<g.span/2&&Math.abs(Z)<g.span/2&&surface.height(X,Z)<0)return [X,Z];}
           return null;
         },

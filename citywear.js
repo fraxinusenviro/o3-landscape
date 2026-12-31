@@ -174,7 +174,7 @@
     // Billboards on flat roofs that a main street looks at.
     const amount = (S.furniture ?? 60) / 60; n = 0; for (const b of buildings) {
       n++; if (!b.w || b.derelict || b.part || b.minHeight || (parcels.get(b.parcel ?? b.id) || []).length > 1 || !['centre', 'market', 'industrial'].includes(b.district) || b.height < 7 || b.height > 32 || !(b.district === 'market' || b.w * b.depth >= 440 && b.height > 12.5) || b.w < 11 || b.depth < 6 || b.rings[0].length !== 5 || hash(n, 31) > .13 * amount * (b.district === 'market' ? .6 : 1)) continue;
-      const A = b.angle || 0, ux = Math.cos(A), uz = Math.sin(A), f = roadGap(b.x - uz * (b.depth / 2 + 5), b.z + ux * (b.depth / 2 + 5)) <= roadGap(b.x + uz * (b.depth / 2 + 5), b.z - ux * (b.depth / 2 + 5)) ? 1 : -1, d = b.depth / 2 - 1.5; raw('roofboard', b.x - uz * d * f, b.z + ux * d * f, A + (f > 0 ? 0 : Math.PI), hash(n, 32), { ring: b.rings[0].slice(0, -1), height: b.height });
+      b.roofUse = 1; const A = b.angle || 0, ux = Math.cos(A), uz = Math.sin(A), f = roadGap(b.x - uz * (b.depth / 2 + 5), b.z + ux * (b.depth / 2 + 5)) <= roadGap(b.x + uz * (b.depth / 2 + 5), b.z - ux * (b.depth / 2 + 5)) ? 1 : -1, d = b.depth / 2 - 1.5; raw('roofboard', b.x - uz * d * f, b.z + ux * d * f, A + (f > 0 ? 0 : Math.PI), hash(n, 32), { ring: b.rings[0].slice(0, -1), height: b.height });
     }
     const person = (x, z, h, pose, role, u) => out.residents.push({ x, z, h, pose, role, u, variant: Math.floor(hash(u, 61) * 64) });
 

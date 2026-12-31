@@ -125,6 +125,6 @@ test('where a stream goes under a street there is a headwall at each end of the 
 
 test('the game lays the water last, keeps it out of old saved games, and the page has the script', () => {
   const play = read('games/pigeoncity/play.js'), page = read('games/pigeoncity/index.html'), sw = read('sw.js');
-  assert.ok(/wilds\(place\); waters\(place, !game \|\| !!game\.water\)/.test(play)); assert.ok(/water: !!g\.hydro/.test(play)); assert.ok(page.indexOf('cityhydro.js') > 0 && page.indexOf('cityhydro.js') < page.indexOf('islandtravel.js')); assert.ok(sw.includes("'./cityhydro.js'"));
+  assert.ok(/infra\(place\); waters\(place, !game \|\| !!game\.water\)/.test(play)); assert.ok(/water: !!g\.hydro/.test(play)); assert.ok(page.indexOf('cityhydro.js') > 0 && page.indexOf('cityhydro.js') < page.indexOf('islandtravel.js')); assert.ok(sw.includes("'./cityhydro.js'"));
   assert.ok(/g\.hydro/.test(read('games/pigeoncity/atlas.js')), 'the map shows it'); assert.ok(/flowK/.test(read('islandflight.js')), 'and it is drawn running');
 });

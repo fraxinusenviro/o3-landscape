@@ -181,13 +181,42 @@
     /* YARDS (4.6). Behind a house, and round a shed or a works, what its people have put there and not taken in: chairs and a barbecue where it is
      * looked after, a dead washing machine, tyres and a heap where it is not; and along the back of it a fence, of wire or of boards, whole or going,
      * or a wall that is coming down. The less the upkeep (wear), the more of it is junk. */
+    const groups = [
+      ['projectAuto','rimStack','drumPair','scrapWood'],
+      ['skiff','lobsterGear','blueTarp','drumPair'],
+      ['leanShed','scrapWood','blueTarp','bentLink'],
+      ['curbSofa','boxSpring','porcelain','appliance'],
+      ['fallenTramp','curbSofa','bentLink','lawn'],
+      ['rideOn','snowThrower','yardtools','drumPair'],
+      ['snowThrower','rideOn','scrapWood','rimStack'],
+      ['blueTarp','drumPair','porcelain','appliance']
+    ];
     const TIDY = ['lawn', 'lawn', 'lawn', 'yardtools', 'lawn', 'lumber', 'lawn'], LEFT = ['junkpile', 'tires', 'appliance', 'yardtools', 'lumber', 'dirtpile', 'appliance', 'tires', 'junkpile'], ROOM = { lawn: .9, yardtools: .85, tires: .8, appliance: .6, junkpile: 1.45, lumber: 1.5, dirtpile: 1.6 };
     n = 0; for (const b of buildings) {
       n++; if (!b.w || b.part || b.minHeight || (b.height || 0) > 12 || b.w < 5 || b.depth < 5 || !['residential', 'industrial', 'port', 'market'].includes(b.district)) continue;
       const home = b.district === 'residential'; if (hash(n, seed % 71, 81) > (home ? .62 : .3 + .4 * w) * Math.min(1.4, amount)) continue;
       const A = b.angle || 0, ux = Math.cos(A), uz = Math.sin(A), f = roadGap(b.x - uz * (b.depth / 2 + 5), b.z + ux * (b.depth / 2 + 5)) <= roadGap(b.x + uz * (b.depth / 2 + 5), b.z - ux * (b.depth / 2 + 5)) ? -1 : 1; // f: the side away from the street
       const at = (u, v) => [b.x + ux * u - uz * (b.depth / 2 + v) * f, b.z + uz * u + ux * (b.depth / 2 + v) * f], rough = !w ? 0 : b.derelict ? 1 : Math.min(1, hash(n, 82) * (.3 + .9 * w) + (home ? 0 : .35)), many = 1 + Math.floor(hash(n, 83) * 2.6 + rough * 2.4);
-      for (let k = 0; k < many; k++) { const [x, z] = at((hash(n, k, 84) - .5) * Math.max(1, b.w - 1.6), 1.5 + 4.2 * hash(n, k, 85)), kind = pick(hash(n, k, 86) < rough ? LEFT : TIDY, hash(n, k, 87)); if (roadGap(x, z) < 4.6) continue; put(kind, x, z, A + (hash(n, k, 88) - .5) * (kind === 'lumber' ? .3 : 6), ROOM[kind], hash(n, k, 89)); }
+      const group = b.district === 'port' ? groups[1] : pick(groups,hash(n,seed,572));
+      for(let k=0;k<many;k++){
+        const u=(hash(n,k,84)-.5)*Math.max(1,b.w-1.6), v=1.5+4.2*hash(n,k,85);
+        const [x,z]=at(u,v), h=hash(n,k,89), neglected=hash(n,k,86)<rough;
+        if(neglected && X.salvage && (k===0 || hash(n,k,573)<.77)){
+          const kind=group[k%group.length], size=X.salvage[kind];
+          if(size){
+            const r=Math.hypot(size[0],size[1])*.5+.08;
+            const [px,pz]=at(u,Math.min(6.98-r,Math.max(v,r+.2)));
+            const clear=roadGap(px,pz)>4+r && !nearB(px,pz,r) && !near(px,pz,r);
+            const level=clear && [[r,0],[-r,0],[0,r],[0,-r]].every(([a,b])=>
+              dry(px+a,pz+b) && Math.abs(ground(px+a,pz+b)-ground(px,pz))<.19);
+            const yaw=A+(f<0?Math.PI:0)+(hash(n,k,88)-.5)*.56;
+            if(level && put(kind,px,pz,yaw,r,h,{age:Math.min(1,rough*(.72+.48*hash(n,k,574)))})) continue;
+          } else if(roadGap(x,z)>4.6 && put(kind,x,z,A,ROOM[kind],h)) continue;
+        }
+        const kind=pick(neglected ? LEFT : TIDY,hash(n,k,87));
+        if(roadGap(x,z)>=4.6)put(kind,x,z,A+(hash(n,k,88)-.5)*(kind==='lumber'?.3:6),ROOM[kind],h);
+      }
+
       if (hash(n, 90) < (home ? .55 : .4)) { const t = !w ? (home ? 1 : 0) : b.derelict || rough > .7 ? (hash(n, 91) < .55 ? 2 : 3) : home ? pick([1, 1, 0, 1, 2], hash(n, 91)) : pick([0, 0, 3, 2], hash(n, 91)), m = Math.max(1, Math.floor((b.w + 3) / 2.4)), d = 7.2 + 1.5 * hash(n, 92);
         for (let i = 0; i < m; i++) { if (t >= 2 && hash(n, i, 93) < .14) continue; const [x, z] = at((i - (m - 1) / 2) * 2.4, d); if (roadGap(x, z) < 2.6 || !dry(x, z) || nearB(x, z, .4) || near(x, z, .3)) continue; take(x, z, .25); list.push({ kind: 'fence', x, z, yaw: A + (f > 0 ? 0 : Math.PI), h: hash(n, i, 94), extra: [t, 2.4] }); } }
     }

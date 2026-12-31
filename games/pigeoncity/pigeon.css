@@ -350,3 +350,17 @@ body{overflow:hidden;-webkit-tap-highlight-color:transparent}
 :is(.talking,.racing,.pc-paused) :is(.pc-fire,.pc-wx){visibility:hidden}
 @media(pointer:fine){.is-trip .pc-fire{right:calc(var(--r) + 176px);bottom:28px}}
 @media(max-height:510px){.is-trip .pc-fire{bottom:16px;width:56px;height:56px}.is-trip .pc-wx{top:50px}}
+/* ------------------------------------------------------------------------------------------- 4.7: a skateboard (skate.js) */
+.is-trip .pc-sk{position:absolute;z-index:3;display:grid;place-items:center;padding:0;width:64px;height:64px;border:2px solid var(--edge);border-radius:50%;background:#0a1c22d9;color:var(--edge);font:italic 700 13px/1 Oswald,sans-serif;text-transform:uppercase;cursor:pointer;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.is-trip .pc-sk[hidden]{display:none}.pc-sk:active{background:var(--go);color:var(--ink)}.is-trip .pc-sk-board[aria-pressed=true]{background:var(--edge);color:var(--ink)}
+.is-trip .pc-sk-board{right:calc(max(18px,env(safe-area-inset-right)) + 20px);bottom:calc(max(30px,env(safe-area-inset-bottom)) + 186px);width:58px;height:58px}
+.is-trip :is(.pc-sk-flip,.pc-sk-shove,.pc-sk-grab){display:none}.is-trip.skating :is(.pc-sk-flip,.pc-sk-shove,.pc-sk-grab){display:grid}.is-trip.skating .pc-fist{display:none}
+.is-trip .pc-sk-grab{right:calc(max(18px,env(safe-area-inset-right)) + 112px);bottom:max(30px,env(safe-area-inset-bottom))}
+.is-trip .pc-sk-flip{right:calc(max(18px,env(safe-area-inset-right)) + 186px);bottom:calc(max(30px,env(safe-area-inset-bottom)) + 18px)}
+.is-trip .pc-sk-shove{right:calc(max(18px,env(safe-area-inset-right)) + 196px);bottom:calc(max(30px,env(safe-area-inset-bottom)) + 92px)}
+.pc-skate{position:absolute;z-index:3;left:50%;bottom:132px;transform:translateX(-50%);display:grid;justify-items:center;gap:2px;max-width:min(560px,80vw);pointer-events:none;text-align:center;color:var(--edge);text-shadow:0 1px 3px #000c,0 0 12px #0008}
+.pc-skate b{font:italic 700 25px/1.1 Oswald,sans-serif;text-transform:uppercase}.pc-skate span{font:700 16px/1.1 Lato,sans-serif;color:var(--go)}.pc-skate i{width:120px;height:3px;border-radius:2px;background:var(--go);transform:scaleX(0);transition:transform .12s linear}
+.pc-skate[data-k=bail] b{color:#ff8f7d}.pc-skate[data-k=paid] b{color:var(--go)}
+:is(.talking,.racing,.pc-paused,.indoors) :is(.pc-sk,.pc-skate){visibility:hidden}.fighting :is(.pc-sk,.pc-skate){visibility:hidden!important}
+@media(pointer:fine){.is-trip .pc-sk{width:54px;height:54px;font-size:12px}.is-trip .pc-sk-board{right:var(--r);bottom:112px;width:54px;height:54px}.is-trip .pc-sk-grab{right:calc(var(--r) + 84px);bottom:30px}.is-trip .pc-sk-flip{right:calc(var(--r) + 146px);bottom:30px}.is-trip .pc-sk-shove{right:calc(var(--r) + 208px);bottom:30px}}
+@media(max-height:510px){.pc-skate{bottom:96px}.pc-skate b{font-size:20px}.is-trip .pc-sk{width:56px;height:56px}.is-trip .pc-sk-board{bottom:calc(max(30px,env(safe-area-inset-bottom)) + 104px)}.is-trip .pc-sk-flip{right:calc(max(18px,env(safe-area-inset-right)) + 262px);bottom:18px}.is-trip .pc-sk-shove{right:calc(max(18px,env(safe-area-inset-right)) + 262px);bottom:84px}.is-trip .pc-sk-grab{bottom:18px}}

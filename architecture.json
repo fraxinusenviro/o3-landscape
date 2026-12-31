@@ -39,6 +39,7 @@
         "road",
         "rockgen",
         "sculpt",
+        "skate",
         "terraingen",
         "terrainlabworker",
         "underworld",
@@ -378,6 +379,7 @@
       "OzonePlanetDrive (planetdrive)",
       "OzoneRoadNet (roadnet)",
       "OzoneRoadWorks (roadworks)",
+      "OzoneSkate (skate)",
       "OzoneWeather (weather)",
       "OzoneWeatherFx (weatherfx)"
     ]

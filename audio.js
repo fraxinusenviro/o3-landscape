@@ -414,7 +414,21 @@ if (typeof window !== 'undefined' && OZONE_AUDIO_OFF) {
   };
   const TROUBLE = { blow: 14, boom: 16 }; // (4.7) a blow landed, or something went up: the music (music.js) takes it up for as many seconds
   function effect(name, kind) { if (TROUBLE[name] && window.OzoneMusic && window.OzoneMusic.tense) window.OzoneMusic.tense(TROUBLE[name]); if (ctx && enabled() && EFFECT[name]) EFFECT[name](kind); }
-  window.OzoneAudio = { state: SND, /** Where music.js plays into, while there is a sound card. */ bus: () => (ctx && N.music) || null, travel, impact, effect, start: touched, chime, /** Whether it is meant to be heard; heard: whether it is. */ on: () => SND.on && !SND.muted, heard: () => enabled() && !!ctx && ctx.state === 'running' && !!B, mute: (on) => { SND.muted = !!on; try { localStorage.setItem('ozone.audio.muted', SND.muted ? '1' : ''); } catch (e) { /* not kept */ } if (!SND.muted) { if (!SND.on) { SND.on = true; keep(); syncUI(); } touched(); }
+  /* (4.7) A skateboard (skate.js), made of the noise and the tones here and of no recording. The wheels: a rumble by how fast, lower and
+   * coarser off the pavement; along a rail, the hiss of steel. roll(0) stops it, and it stops by itself when it is no longer asked for. */
+  let wheels = null;
+  function roll(v, kind) {
+    if (!ctx || !noiseBuf || !enabled() || shut || !(v > .25)) { if (wheels) wheels.g.gain.setTargetAtTime(0, ctx.currentTime, .05); return; }
+    if (!wheels) { const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = gain(0, N.fx); src.buffer = noiseBuf; src.loop = true; f.type = 'bandpass'; src.connect(f); f.connect(g); src.start(); wheels = { f, g, tick: 0 }; }
+    const k = cl(v / 9, 0, 1), grind = kind === 'grind', rough = kind === 'rough', t = ctx.currentTime; wheels.f.Q.value = grind ? 4 : rough ? .5 : .9;
+    wheels.f.frequency.setTargetAtTime(grind ? 3400 + 900 * k : (rough ? 240 : 420) + 900 * k, t, .05); wheels.g.gain.setTargetAtTime((grind ? .1 : rough ? .2 : .13) * (.25 + .75 * k), t, .05);
+    clearTimeout(wheels.tick); wheels.tick = setTimeout(() => roll(0), 900);
+  }
+  Object.assign(EFFECT, { // the tail on the ground, the wheels down again, the flick of a foot, steel on steel, and the pavement
+    skatepop: (k = 1) => { tone(1300, 240, ctx.currentTime + .004, .07, .2 * k, N.fx, 'square'); thud(.16 * k); }, skateland: (k = 1) => { tone(620, 150, ctx.currentTime + .004, .09, .18 * k, N.fx, 'square'); thud(.3 * k); },
+    skateflick: (k = 1) => tone(2100, 900, ctx.currentTime + .004, .05, .09 * k, N.fx, 'triangle'), skategrind: () => tone(2600, 1900, ctx.currentTime + .004, .12, .1, N.fx, 'sawtooth'), skatebail: (k = 1) => { thud(.5 * k); tone(300, 90, ctx.currentTime + .004, .25, .16 * k, N.fx, 'sawtooth'); },
+  });
+  window.OzoneAudio = { state: SND, /** Where music.js plays into, while there is a sound card. */ bus: () => (ctx && N.music) || null, travel, impact, effect, roll, start: touched, chime, /** Whether it is meant to be heard; heard: whether it is. */ on: () => SND.on && !SND.muted, heard: () => enabled() && !!ctx && ctx.state === 'running' && !!B, mute: (on) => { SND.muted = !!on; try { localStorage.setItem('ozone.audio.muted', SND.muted ? '1' : ''); } catch (e) { /* not kept */ } if (!SND.muted) { if (!SND.on) { SND.on = true; keep(); syncUI(); } touched(); }
     else if (ctx) { set(N.master.gain, 0, .008); reset(); owner = ''; }
     if (SND.muted) session(false);
     window.dispatchEvent(new Event('ozone-audio')); return SND.muted; }, level: () => { if (!ctx) return 0; const d = new Float32Array(2048); N.meter.getFloatTimeDomainData(d); let q = 0; for (const v of d) q += v * v; return Math.sqrt(q / d.length); }, footstep: (s, k) => { if (ctx && SND.steps) footstep(s || SND.surface || 'grass', k || 1); }, pause: (on) => { shut = !!on; }, call: (n) => { if (ctx) shot('call/' + n, 0.5); }, playing: () => [...loops].filter(([, it]) => it.node).map(([k, it]) => [k, it.id]) };

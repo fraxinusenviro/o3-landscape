@@ -280,8 +280,24 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
       if(rounded&&index===roads&&best>-3&&(items=turns.get(x,z)))for(const q of items){if(x<q.x0||x>q.x1||z<q.z0||z>q.z1)continue;const d=q.c.bay?DT.bay(q.c,x,z):best>-1?DT.corner(q.c,x,z):Infinity;if(d<best){best=d;if(out){out.paved=1;out.kerbed=true;}}}
       return best;
     }
-    function blocked(x,z,radius){
-      return !!homes.get(x,z)?.some(b=>!b.off&&nearWall(b.rings[0],x,z,radius));
+    function blocked(x,z,radius,over){ // over (4.7): for one on foot, how far they are above the ground: what is ridden (ride) is no wall to them, nor what is lower than they have jumped
+      return !!homes.get(x,z)?.some(b=>!b.off&&!(over!==undefined&&(b.ride||b.height<=1.35&&over>b.height-.1))&&nearWall(b.rings[0],x,z,radius));
+    }
+    /* (4.7) WHAT IS RIDDEN UP AND OVER (skate.js; cityworks.js gives its block a `ride`): a kicker, a quarter pipe, a half pipe, a skate park.
+     * ramp(x, z) → the top of one here (or −Infinity): the floor of whoever is on foot, as a car's roof is. rampHit: its side, to one who
+     * comes at it from outside and lower than a step below its top there; from on it, nothing of it is in the way. */
+    const rideBase=b=>b.base??(b.base=sample(b.ride.ox,b.ride.oz).y);
+    function ramp(x,z){
+      let top=-Infinity;for(const b of homes.get(x,z)||[])if(b.ride&&!b.off){const h=b.ride.top(x,z);if(h>=0&&rideBase(b)+h>top)top=rideBase(b)+h;}
+      return top;
+    }
+    function rampHit(x,z,radius,feet,fromX,fromZ){
+      let hit=null;
+      for(const b of homes.get(x,z)||[]){
+        if(!b.ride||b.off||b.ride.top(fromX,fromZ)>=0)continue;const c=wallContact(b.rings[0],x,z,radius);if(!c||hit&&c.depth<=hit.depth)continue;
+        const d=radius-c.depth+.08,h=b.ride.top(x-c.nx*d,z-c.nz*d);if(h>=0&&rideBase(b)+h>feet+.55)hit=c;
+      }
+      return hit;
     }
     /** The deepest wall a circle is in: {nx, nz, depth, building} or null. What a vehicle can knock over (cityworks.js: loose)
      *  is no wall to it: islandflight.js collide() deals with that. */
@@ -293,7 +309,7 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
     /** The deepest thing a walker's circle touches, what is loose (furniture) too: {nx, nz, depth, small} or null; small: a post, a stem, what one steps round. */
     function touch(x,z,radius,from,over){ // from: the feet of one who jumps, who is over a boulder lower than that; over: how far they are above the ground (4.6), and so over a rail, a bench, a fence or a barrier lower than that
       let hit=null;const take=(c,small)=>{if(c&&(!hit||c.depth>hit.depth)){hit=c;c.small=small;}};
-      for(const b of homes.get(x,z)||[])if(!b.off&&!(over!==undefined&&b.height<=1.35&&over>b.height-.1))take(wallContact(b.rings[0],x,z,radius),Math.max(b.w||9,b.depth||9)<1.6);
+      for(const b of homes.get(x,z)||[])if(!b.off&&!b.ride&&!(over!==undefined&&b.height<=1.35&&over>b.height-.1))take(wallContact(b.rings[0],x,z,radius),Math.max(b.w||9,b.depth||9)<1.6);
       const t=trunkHit(x,z,radius-.05);if(t){const d=Math.hypot(x-t.x,z-t.z)||1;take({nx:(x-t.x)/d,nz:(z-t.z)/d,depth:radius-.05-d},true);}
       if(rock&&!(from!==undefined&&rock.boulderTop(x,z,radius-.12)<from+.05))take(rock.boulderHit(x,z,radius-.12),true);
       return hit;
@@ -814,7 +830,7 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
     const S={get freeway(){return place?null:g.freeway||null;},get inside(){return place;},
       /** Into a place under a roof, or under the ground: from here on that is all there is to stand on and to walk into. null: out again. */
       enter(P){if(kept){Object.assign(S,kept);kept=null;}place=P||null;if(place){kept={};for(const k in INDOORS){kept[k]=S[k];S[k]=INDOORS[k];}}return place;},
-      relay,marksOn,streetChunk,streets:streetRoads.length,sample,blocked,wallHit,touch,tree,plants,plantOf,look,sapling,standBlock,coverBlock,turf,trunk,trunkHit,breakTree,broken,imprint,drawnY,grassBlock,fernSites,floorBlock,rockBlock,rock,clearTrees,land,flightFloor,bridges,deckHeight,height:(x,z)=>world.height(x,z),marks:world.marks,limit:g.span/2-2,hydro:g.hydro||null};
+      relay,marksOn,streetChunk,streets:streetRoads.length,sample,blocked,wallHit,touch,ramp,rampHit,blocksNear:(x,z)=>homes.get(x,z)||[],tree,plants,plantOf,look,sapling,standBlock,coverBlock,turf,trunk,trunkHit,breakTree,broken,imprint,drawnY,grassBlock,fernSites,floorBlock,rockBlock,rock,clearTrees,land,flightFloor,bridges,deckHeight,height:(x,z)=>world.height(x,z),marks:world.marks,limit:g.span/2-2,hydro:g.hydro||null};
     return S;
   }
   /* The way by road from where one is to a place (roadnet.js): from the middle of a road, to the middle of one. A village or a district is a
@@ -1047,7 +1063,7 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
       if(a.free||s.fall&&!(s.fall.hop&&s.fall.h-a.y<3)||s.aloft&&a.y<stands()-.6)return ''; // up on the freeway there is only what stands on it (knock, around)
       if((a.wadeDepth??a.depth)>(drive?(s.vehicle.wade??.35):.55))return 'Deep water';
       if(moving&&drive&&surface.wallHit)return ''; // walls and stems are knocks (knock) while driving
-      if(surface.blocked(x,z,drive?s.vehicle.half[0]+.17:.42))return 'Building';
+      if(surface.blocked(x,z,drive?s.vehicle.half[0]+.17:.42,drive?undefined:s.fall?.hop?stands()-a.y:0))return 'Building';
       if(surface.trunk(x,z,drive?s.vehicle.half[0]+.04:.37))return 'Tree';
       if(!s.fall&&surface.rock?.boulderHit(x,z,drive?s.vehicle.half[0]:.3))return 'Boulder';
       return '';
@@ -1127,7 +1143,7 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
       const F=surface.freeway,g_=look(nx,nz),up=F&&!!g_.free,hop=s.fall?.hop;if(s.fall&&!(hop&&stands()-g_.y<3))return [nx,nz]; // a jump clears a rail if it is high enough, not a wall
       const ax=nx-s.x,az=nz-s.z,l=Math.hypot(ax,az)||1;
       for(let k=0;k<2;k++){
-        const c=F&&F.rail(nx,nz,.34,stands(),!!hop)||!up&&surface.touch(nx,nz,.42,hop?stands():undefined,hop?stands()-g_.y:undefined)||surface.solids?.(nx,nz,.42,stands());if(!c)break; // solids: what stands in the way and moves (islandflight.js: the traffic)
+        const c=F&&F.rail(nx,nz,.34,stands(),!!hop)||!up&&surface.touch(nx,nz,.42,hop?stands():undefined,hop?stands()-g_.y:undefined)||surface.solids?.(nx,nz,.42,stands())||surface.rampHit?.(nx,nz,.42,stands(),s.x,s.z);if(!c)break; // solids: what stands in the way and moves (islandflight.js: the traffic)
         nx+=c.nx*Math.min(c.depth+.004,.2);nz+=c.nz*Math.min(c.depth+.004,.2);
         // Met square on, a post is stepped round, to the side it is already the less on.
         if(c.small&&!k&&(ax*c.nx+az*c.nz)/l<-.8){const e=(ax*c.nz-az*c.nx)>=0?1:-1;nx-=e*c.nz*l*-.7;nz-=e*c.nx*l*.7;}
@@ -1242,7 +1258,9 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
       s.pitch=clamp(s.pitch+axis('pitch')*dt,-1.53,1.42);
       let max=drive||s.still?0:s.pace?s.pace(!!input.fast,!!(forward||side),forward):(input.fast?NAV.RUN:NAV.WALK); // s.pace: a game's own word on how fast one goes on foot (m/s)
       if(max&&!s.fall&&surface.hydro){const w=at().wadeDepth||0;if(w>.08)max*=1-.55*Math.min(1,(w-.08)/.38);} // (4.7) wading is slow: to half one's pace where the water is to the knee
+      const rode=!drive&&!!s.ride&&!s.still&&(s.ride(input,dt,look),true); // (4.7) on a board (skate.js): it says how fast one goes and which way, and when one leaves the ground
       if(!drive&&input.jump&&!s.fall&&!s.still&&(at().wadeDepth??at().depth??0)<=.55){const h=s.y-EYE;s.fall={h,v:NAV.JUMP,from:h,hop:true};s.events.push({type:'jump',x:s.x,z:s.z});}
+      if(rode){}else
       if(s.fall?.hop){ // one goes on as one was going; and may turn, and lean on it a little
         s.yaw+=dt*turn*1.65;if(forward)s.speed+=clamp(forward*max-s.speed,-max*2*dt,max*2*dt);
       }
@@ -1253,7 +1271,7 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
         const goal=input.brake?0:forward*max;
         s.speed+=clamp(goal-s.speed,-max*8*dt,max*8*dt);if(s.still)s.speed=0; // s.still: a game, or a fall, has their feet
       }
-      const strafe=drive?s.slip:side*max,cs=Math.cos(s.yaw),sn=Math.sin(s.yaw);
+      const strafe=drive?s.slip:rode?0:side*max,cs=Math.cos(s.yaw),sn=Math.sin(s.yaw);
       const dx=(s.speed*sn+strafe*cs)*dt,dz=(-s.speed*cs+strafe*sn)*dt;
       const distance=Math.hypot(dx,dz),steps=Math.max(1,Math.ceil(distance/.36));
       if(distance>0){
@@ -1281,6 +1299,11 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
         const on=surface.perch(s.x,s.z,s.fall?s.fall.h:s.y-EYE);
         if(on&&on.y>floor){floor=on.y;if(!s.fall){const cx=s.x+on.vx*dt,cz=s.z+on.vz*dt;if(!surface.blocked(cx,cz,.3)){s.x=cx;s.z=cz;}}s.perched=true;}
         else if(s.perched){s.perched=false;if(!s.fall&&s.y-EYE-floor>.4){const h=s.y-EYE;s.fall={h,v:0,from:h,hop:true};}}
+      }
+      if(!drive&&surface.ramp){ // (4.7) what is ridden is stood on too: up a ramp, along its deck, and down off the back of it
+        const r=surface.ramp(s.x,s.z);
+        if(r>floor){floor=r;s.ramped=true;}
+        else if(s.ramped){s.ramped=false;if(!s.fall&&s.y-EYE-floor>.4){const h=s.y-EYE;s.fall={h,v:0,from:h,hop:true};}}
       }
       if(surface.freeway){ // off the edge of the freeway: down, as anything falls
         if(!s.fall&&s.aloft&&s.y-eye_-floor>.6)s.fall={h:s.y-eye_,v:0,from:s.y-eye_};

@@ -145,6 +145,8 @@
 
   Object.assign(PROPS, WEAR.props({ K, IRON, GALV, WOOD, CONC }), BEASTS.props(K.paint), ART.props, PL ? PL.PROPS : {});
   if (FURN) Object.assign(PROPS, FURN.props({ K, IRON, GALV, WOOD, CONC, BINS, old: { ...PROPS } })); // (4.7) these redraw some of the above
+  // (4.7) What is ridden (skate.js): the skate park's shape, and the tops of the ramps; a page that has not read it has its ramps as they were.
+  const SK = typeof module === 'object' && module.exports ? require('./skate.js') : (typeof self === 'object' && self.OzoneSkate) || null; if (SK) Object.assign(PROPS, SK.props({ K, IRON, GALV, WOOD, CONC }));
   /** What is seen from far off, and so is drawn by larger squares, where the caller asks for it apart (at.apart, tall()). */
   const TALL_KINDS = new Set(['pylon', 'giantpole', 'rooftop', 'roofboard', 'billboard', 'mural']);
   const WORN = new Set(Object.keys(WEAR.props({ K, IRON, GALV, WOOD, CONC })));
@@ -269,6 +271,7 @@
     const places = PL && g.places && S.works !== false && S.works !== 0 && buildings.length > 40 ? PL.place({ g, S, seed, zone, roadGap, nearB, near, take, dry, ground, props, roads, buildings, sites, towers, add, mid, reach, ind }) : null;
     // (4.7) The yards of stockpiles, the builders' piles and the rest of cityfurnish.js: after all of that, with its own draws.
     if (FURN) wear.yards = FURN.place({ g, S, seed, zone, roadGap, nearB, near, take, dry, ground, props, roads, buildings, clsOf, sites, fx: wear.fx }).yards;
+    if (SK && S.works !== false && S.works !== 0 && amount > 0) SK.place({ seed, zone, roadGap, nearB, near, take, dry, ground, props, sites, mid, reach, buildings }); // (4.7) a skate park, after all else: nothing is moved by it
     const flue = (s, x, z, y, kind, size) => { const c = Math.cos(s.yaw), n_ = Math.sin(s.yaw); wear.fx.push({ kind, size, x: s.x + x * s.k * c - z * s.k * n_, z: s.z + x * s.k * n_ + z * s.k * c, at: s.y + y }); };
     for (const s of sites) if (s.kind === 'plant') { flue(s, -20, -37, 78 * s.k, 'plume', 1); flue(s, 2, -37, 78 * s.k, 'plume', 1); flue(s, 44, -18, 3 + 46 * s.k, 'cloud', 1.6); }
     const byChunk = new Map(), byTall = new Map(), poleAt = new Map(), put2 = (m, k, v) => { if (!m.has(k)) m.set(k, []); m.get(k).push(v); };
@@ -280,10 +283,12 @@
     const TALL = { plant: 80, substation: 12, lagoons: 4, ...PL && PL.TALL }, blocks = sites.map((s) => ({ rings: [s.ring], works: s.kind, x: s.x, z: s.z, w: s.w, depth: s.d, height: TALL[s.kind] * s.k })); for (const t of towers) for (const q of t.row) { const r = corner(q.x, q.z, q.yaw, 6.6, 6.6); r.push(r[0].slice()); blocks.push({ rings: [r], works: 'tower', x: q.x, z: q.z, w: 7, depth: 7, height: 32 }); }
     // The heavy things on the street, and the poles.
     const SOLID = { bench: [1.9, .6, .9], recycle: [1, .6, 1.1], hydrant: [.4, .4, .8], mail: [.5, .5, 1.3], picnic: [1.9, 1.7, .8], barrel: [.6, .6, .9], tent: [2.1, 2, 1.1], container: [6.2, 2.5, 2.7], dumpster: [2.3, 1.8, 1.5], planter: [1.6, .8, 1], cabinet: [1.1, .6, 1.4], shelter: [4, .3, 2.5], rail: [4, .3, .72], headwall: [3, .3, .42], barrier: [2.5, .6, .82], arrowboard: [2.3, 1, 2.4], pipestack: [3.2, 1.2, .75], spoil: [2.6, 1.8, .8], lawn: [.7, .7, .8], yardtools: [.7, 1.2, .7], appliance: [.66, .66, .9], tires: [.7, .7, .6], junkpile: [1.9, 1.9, .7], lumber: [2.5, 1.1, .4], dirtpile: [1.8, 1.8, .7], fence: (e) => [e && e[1] || 2.4, .16, [1.8, 1.5, 1.2, 1.1][e ? e[0] : 1]], ramp: [2.4, 2, 1.1], halfpipe: [3.8, 5.6, 1.3], chess: [.42, .42, .4], ...ART.SOLID, ...PL && PL.SOLID };
+    if (SK) for (const k in SK.RIDES) delete SOLID[k]; // (4.7) what is ridden has its own footprint and a top (ride): below
     /** The solid part of a thing of the street, or null. */
     function stand(q) { const own = FURN && FURN.stand(q, corner); if (own) { if (BODY[q.kind]) { q.block = own; own.loose = true; } return own; } // (4.7) a heap by its outline, and climbed
       if (!SOLID[q.kind]) return null; const [w0, d, h] = typeof SOLID[q.kind] === 'function' ? SOLID[q.kind](q.extra) : SOLID[q.kind], w = q.extra && q.extra.l || w0, o = q.kind === 'shelter' ? -.7 : PL && PL.BACK[q.kind] ? -PL.BACK[q.kind] : 0, x = q.x - o * Math.sin(q.yaw), z = q.z + o * Math.cos(q.yaw), r = corner(x, z, q.yaw, w, d); r.push(r[0].slice()); const b = { rings: [r], works: q.kind, x, z, w, depth: d, height: h }; if (BODY[q.kind]) { q.block = b; b.loose = true; } else if (q.road) q.block = b; return b; }
     for (const q of props) { const b = stand(q); if (b) blocks.push(b); } // loose: a vehicle knocks it instead (islandflight.js collide)
+    if (SK) for (const q of props) { const r = SK.ride(q); if (r) blocks.push({ rings: [r.ring], works: q.kind, x: r.x, z: r.z, w: r.w, depth: r.depth, height: r.height, ride: r }); } // a wall to a car; to one on foot, a slope (islandtravel.js ramp)
     for (const row of poles) for (const q of row) { const r = corner(q.x, q.z, q.yaw, .3, .3); r.push(r[0].slice()); blocks.push(q.block = { rings: [r], works: 'pole', x: q.x, z: q.z, w: .3, depth: .3, height: 10, loose: true }); }
     for (const q of props) if (q.kind === 'billboard') for (const e of [-2.2, 2.2]) { const x = q.x + e * Math.cos(q.yaw), z = q.z + e * Math.sin(q.yaw), r = corner(x, z, q.yaw, .3, .3); r.push(r[0].slice()); blocks.push({ rings: [r], works: 'post', x, z, w: .3, depth: .3, height: 6.4 }); }
     return (C.works = { props, poles, sites, towers, blocks, byChunk, byTall, byLine, polesNear, reindex, stand, ...wear, doors: places ? places.doors : [] });

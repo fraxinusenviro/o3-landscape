@@ -1629,7 +1629,7 @@
     }
     function walkCitizen(s,time){
       pace(stride,s.x,s.z,s.yaw,!!(s.stance||s.fist),time,s.fall,!!(s.fist||s.still));
-      s.figureYaw=stride.h;drawCitizen(s.citizen,RIG.islandAxes(stride.h,stride.lean,stride.bank),[s.x,s.y-NAV.EYE,s.z],stride.v>.25?stride.p:-1,s.fist?0:s.stance||0,s.fist,stride.g);
+      s.figureYaw=stride.h;drawCitizen(s.citizen,s.figureAxes||RIG.islandAxes(stride.h,stride.lean,stride.bank),[s.x,s.y-NAV.EYE,s.z],stride.v>.25?stride.p:-1,s.fist?0:s.stance||0,s.fist,stride.g); // s.figureAxes (4.7): a game's own word on which way they are turned and tipped (skate.js)
     }
     /** One of those a game poses (render.fighters), going as the one who is played does (4.5): a run when they come at a run, leant into it. */
     const paces=new WeakMap();
@@ -2914,7 +2914,7 @@
           sound.travel({env:'island',mode:s.mode,speed:glide?0:v,alt:s.agl,hour:sky?.hour,sky:sky?.id,cover:sky?.params?.cover,wind:Math.min(1,.15+(sky?.params?.cloudSpeed??6)/26),
             biome:OzoneIsland.names[a.biome]||'shore',vehicle:s.vehicleId,top:26*(s.vehicle?.top||1),
             hard:!!s.aloft||a.kerb>0||(a.road<0&&a.paved),gravel:!s.aloft&&a.road<0&&!a.paved,water:a.wadeDepth>.03,
-            slip:s.slip,throttle:s.mode==='drive'&&F&&!s.touring?Math.max(0,F.throttle||0,F.reverse?.4:0):undefined,brake:s.mode==='drive'&&F?F.brake:0,air:s.mode!=='fly'&&!!s.fall,
+            slip:s.slip,throttle:s.mode==='drive'&&F&&!s.touring?Math.max(0,F.throttle||0,F.reverse?.4:0):undefined,brake:s.mode==='drive'&&F?F.brake:0,air:s.mode!=='fly'&&!!(s.fall||s.board),
             talking:!!chat,run:v>NAV.WALK+.5,...(on?ears(s,time,a):{})});
         }
         if(hud){

@@ -485,6 +485,7 @@
   }
   function windowFor(g,p){
     const [ox,oz]=origin(g,p),{key,ground,level,swell}=sampler(g),noise=PW.makeNoise(p.seed+654);
+    const HYC=typeof OzoneCityHydro!=='undefined'?OzoneCityHydro:null;
     const WK=typeof OzoneCityWorks!=='undefined'?OzoneCityWorks:null;if(WK&&g.city)WK.plan(g); // which buildings stand empty (citywear.js), before they are copied
     const local=([x,z])=>[x-ox,z-oz],inside=([x,z],r)=>Math.max(Math.abs(x),Math.abs(z))<r;
     const buildings=g.buildings.filter(b=>inside(local([b.x,b.z]),p.size/2-12)).map(b=>({...b,x:b.x-ox,z:b.z-oz,rings:b.rings.map(r=>r.map(local))}));
@@ -521,8 +522,9 @@
     function natural(x,z,res){
       const X=x+ox,Z=z+oz;if(g.exact)return g.exact.height(X,Z); // ground handed over as it is (explore.js): its own heights, none of this roughness
       const h=ground(X,Z);
-      const rough=g.city?g.city.v===2?1-City.urbanAt(g,X,Z):clamp((Math.max(Math.abs(X)-680,Math.abs(Z)-590))/100,0,1):1;
+      let rough=g.city?g.city.v===2?1-City.urbanAt(g,X,Z):clamp((Math.max(Math.abs(X)-680,Math.abs(Z)-590))/100,0,1):1;
       if(!rough)return h;
+      if(g.hydro&&HYC)rough*=HYC.calm(g.hydro,X,Z); // (4.7) a pond's shore lies where the grid has it (cityhydro.js)
       let y=h+rough*Math.min(1,Math.abs(h)*.3)*(noise(X/48,Z/48)*.65+noise(X/11,Z/11)*.16);
       // Water-worn shelves cross the strike of the headland. Fade the
       // microrelief through the waterline and out across exposure contours.

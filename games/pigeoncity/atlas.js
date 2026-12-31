@@ -27,10 +27,14 @@
     function refog() { fx.globalCompositeOperation = 'source-over'; fx.clearRect(0, 0, F, F); fx.fillStyle = 'rgba(12,27,33,.62)'; fx.fillRect(0, 0, F, F); for (const p of V.pieces) if (V.seen[p.id]) clear(p.pts); } refog();
     function walked(p) { trace(lit, p.pts); clear(p.pts); if (big) big.dirty = true; }
 
+    /** (4.7) The city's fresh water, once: where it stands (cell by cell) and where it runs in the open. */
+    let wet = null; function waters() { if (wet) return wet; const still = P2(), run = P2(), { n, cell, H, lake } = g, h2 = g.span / 2; for (let j = 0, q = 0; j < n; j++) for (let i = 0; i < n; i++, q++) if (lake[q] > H[q] + .02 && !g.sea[q]) { let e = i; while (e + 1 < n && lake[q + e - i + 1] > H[q + e - i + 1] + .02 && !g.sea[q + e - i + 1]) e++; still.rect((i - .5) * cell - h2, (j - .5) * cell - h2, (e - i + 1) * cell + .4, cell + .4); q += e - i; i = e; }
+      for (const R of g.hydro.reaches) { let on = false; for (let i = 0; i < R.x.length; i++) { if (R.open[i] > .5) { if (on) run.lineTo(R.x[i], R.z[i]); else run.moveTo(R.x[i], R.z[i]); on = true; } else on = false; } } return (wet = { still, run }); }
     /** Ground, roofs, dark, streets: at k pixels a metre, (cx, cz) in the middle of w × h. */
     function land(c, w, h, cx, cz, k, o = {}) {
       c.setTransform(o.dpr || 1, 0, 0, o.dpr || 1, 0, 0); c.fillStyle = '#16313a'; c.fillRect(0, 0, w, h); c.imageSmoothingEnabled = true; const at = () => { const q = o.dpr || 1; c.setTransform(k * q, 0, 0, k * q, (w / 2 - cx * k) * q, (h / 2 - cz * k) * q); }; at(); const h2 = g.span / 2;
       c.drawImage(ground, -h2, -h2, g.span, g.span); for (const p of places) if (p.kind === 'park') { c.fillStyle = '#5d8f63'; const G = g.city.G, u = g.city.gc; for (const v of p.cells) c.fillRect((v % G) * u - h2, Math.floor(v / G) * u - h2, u + .6, u + .6); }
+      if (g.hydro) { const Q = waters(); c.fillStyle = '#2f7186'; c.fill(Q.still); c.strokeStyle = '#3f8aa3'; c.lineCap = c.lineJoin = 'round'; c.lineWidth = Math.max(3.4, 1.5 / k); c.stroke(Q.run); } // (4.7) ponds, lakes and the streams where they run in the open (cityhydro.js)
       if (k > .1) { c.fillStyle = '#c3b79c'; c.globalAlpha = clamp(k * 3, .45, 1); c.fill(roofs, 'evenodd'); c.globalAlpha = 1; } c.drawImage(fog, -h2, -h2, g.span, g.span); c.lineCap = c.lineJoin = 'round';
       if (o.edges) { c.strokeStyle = 'rgba(242,239,230,.34)'; c.lineWidth = Math.max(5, 2 / k); c.setLineDash([Math.max(16, 9 / k), Math.max(20, 9 / k)]); c.stroke(edge); c.setLineDash([]); }
       c.strokeStyle = '#4f6b70'; c.lineWidth = Math.max(5, .8 / k); c.stroke(minor); c.lineWidth = Math.max(9, 1.3 / k); c.stroke(all); c.strokeStyle = '#f6e7bd'; c.lineWidth = Math.max(8, 1.9 / k); c.stroke(lit);

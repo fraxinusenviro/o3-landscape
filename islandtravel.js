@@ -180,11 +180,18 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
     }
     build();
     const pt=k=>[k%g.n*g.cell-g.span/2,Math.floor(k/g.n)*g.cell-g.span/2];
-    for(const k of g.streams){
+    for(const k of g.hydro?[]:g.streams){
       const [x,z]=pt(k),[u,v]=pt(g.next[k]),half=.55+1.1*Math.sqrt(g.flow[k]/1e6),dx=u-x,dz=v-z,pad=half+8;
       // Its bed and banks are a recipe of the Water Lab's (islandrock.js).
       streams.add({x,z,dx,dz,len2:dx*dx+dz*dz||1,half,paved:false,city:false,section:RK&&dx*dx+dz*dz>1?RK.section(half*2,g.H[k]<.6):null},Math.min(x,u)-pad,Math.min(z,v)-pad,Math.max(x,u)+pad,Math.max(z,v)+pad);
     }
+    // (4.7) A city's streams (cityhydro.js): reaches with a level of their own, pools and riffles, from the ground as it is drawn here. A stretch in a pipe is not there at all.
+    const HY=typeof OzoneCityHydro!=='undefined'?OzoneCityHydro:typeof module==='object'&&typeof require==='function'?require('./cityhydro'):null;
+    if(g.hydro&&HY){HY.profile(g.hydro,world.height);
+      for(const R of g.hydro.reaches)for(let i=1;i<R.x.length;i++){if(!(R.open[i-1]>0||R.open[i]>0))continue;
+        const x=R.x[i-1],z=R.z[i-1],u=R.x[i],v=R.z[i],dx=u-x,dz=v-z,half=(R.half[i-1]+R.half[i])/2,pad=half+8,l=Math.hypot(dx,dz)||1;
+        streams.add({x,z,dx,dz,len2:dx*dx+dz*dz||1,half,paved:false,city:false,section:RK?RK.section(half*2,R.lev[i]<.6):null,ux:dx/l,uz:dz/l,
+          lev:[R.lev[i-1],R.lev[i]],fill:[R.fill[i-1],R.fill[i]],open:[R.open[i-1],R.open[i]],riffle:[R.riffle[i-1],R.riffle[i]],speed:[R.speed[i-1],R.speed[i]]},Math.min(x,u)-pad,Math.min(z,v)-pad,Math.max(x,u)+pad,Math.max(z,v)+pad);}}
     function pave(){ // the roads as they are now (again once one has been laid again: relay)
     roads.clear();crossings.clear();bridges.length=0;turns.clear();rounded=false;
     if(g.city?.detail&&DT)for(const c of g.city.detail.corners){const b=DT.reach(c);turns.add({c,x0:b[0],z0:b[1],x1:b[2],z1:b[3]},...b);rounded=true;}
@@ -292,6 +299,7 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
     /* THE CUT OF A STREAM (2.5, islandrock.js dig): its bed below the land, its water in it, its banks to the lab's recipe.
      * Beside a road there is none (the stream goes under in a pipe), but under a bridge the bank runs on. */
     const openAt=(x,z,road,deck)=>{
+      if(g.hydro)return deck>-Infinity?1:clamp((road-WALK_BACK-.4)/1.3,0,1); // (4.7) in town too, and under a street and its sidewalks in a culvert
       if(g.city&&I.urbanAt(g,x,z)>.2)return 0;
       if(deck>-Infinity)return 1;
       for(const b of crossings.get(x,z)||[]){const dx=x-b.x,dz=z-b.z;if(Math.abs(dx*b.ux+dz*b.uz)<b.halfSpan+3&&Math.abs(dz*b.ux-dx*b.uz)<b.width+4)return 1;}
@@ -307,24 +315,28 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
       o.biome=cover(x,z,k);
       o.paved=false;o.kerbed=false;
       o.road=edge(roads,x,z,o);
+      if(g.hydro&&HY&&o.road>3.5){const c=HY.calm(g.hydro,x,z);if(c<.35)h+=.11*(1-c/.35)*Math.min(1,(o.road-3.5)/3)*(offset(x/3.7,z/3.7)+.5*offset(x/1.3+9,z/1.3));} // (4.7) a pond's shore is not drawn with a ruler from one point of the grid to the next
       o.river=edge(streams,x,z);
       o.water=Math.max(0,g.lake[k]);
       // Lower the visible stream surface slightly below the adjacent bank.
       o.deck=deckAt(x,z);
-      const stream=o.river<0&&h>0&&(o.road>.1||o.deck>-Infinity);
+      const stream=o.river<0&&h>0&&(o.road>.1||o.deck>-Infinity)&&!g.hydro; // (4.7) a city's stream is drawn where it is cut, and nowhere else
       o.marine=!stream&&!g.lake[k]&&h<.6?swell(x,z):0;
-      o.lake=!!g.lake[k];
+      o.lake=!!g.lake[k]&&!(g.hydro&&g.lake[k]<h-.02); // (4.7) a pond's level is kept a cell beyond its water: dry ground there is no lake
+      o.flow=null;
       const cut=rock&&!o.lake&&h>.05&&o.river<7.5?rock.dig(x,z,h,openAt(x,z,o.road,o.deck)):null;
       o.cut=!!cut;
       if(cut){
         // The water's own surface: in the bed never less than 12 cm deep, on the bank where the ground is below it.
+        if(cut.flow&&!o.lake)o.water=0; // (4.7) by a pond the stream's own level counts, not the pond's a cell away
         const top=cut.r<=0?Math.min(h-.18,Math.max(cut.level,cut.ground+.12)):cut.level;
         h=cut.ground;o.water=Math.max(o.water,top>h?top:0);o.ground=h;o.depth=Math.max(top,o.water)-h;
+        if(cut.flow){o.flow=cut.flow;o.flowT=cut.t;}
         o.renderY=Math.max(h,top,o.water);o.y=Math.max(h,o.water>top?o.water:h,o.deck);
       }else{
         o.ground=h;
         // How far above water, by a stream: reckoned from its bank, so that the edge drawn between two points lies true.
-        o.depth=stream?Math.max(o.water-h,.12):rock&&!o.lake&&o.water<h&&o.river<9?Math.max(o.water-h,-.25-.3*o.river):o.water-h;
+        o.depth=stream?Math.max(o.water-h,.12):rock&&!g.hydro&&!o.lake&&o.water<h&&o.river<9?Math.max(o.water-h,-.25-.3*o.river):o.water-h;
         o.renderY=stream?Math.max(h-.18,o.water):Math.max(h,o.water);
         o.y=Math.max(stream?h-.3:h,o.water,o.deck);
       }
@@ -627,6 +639,7 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
     function standing(i,j){
       let x=(i+.12+.76*mix(i,j,1))*6,z=(j+.12+.76*mix(i,j,2))*6;
       if(g.freeway&&g.freeway.strip(x,z,3.6))return null;
+      if(g.hydro&&(edge(streams,x,z)<1.5||g.lake[key(x,z)]>world.height(x,z)-.15))return null; // (4.7) no tree of a city stands in its stream or its pond
       if(plan&&(works.get(x,z)?.some(b=>nearWall(b.rings[0],x,z,4))||plan.camps.some(q=>Math.hypot(q.x-x,q.z-z)<q.r)))return null;
       let b=I.names[cover(x,z,key(x,z))];
       // Street trees occupy the boulevard beyond the sidewalk. Test
@@ -798,7 +811,7 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
     const S={get freeway(){return place?null:g.freeway||null;},get inside(){return place;},
       /** Into a place under a roof, or under the ground: from here on that is all there is to stand on and to walk into. null: out again. */
       enter(P){if(kept){Object.assign(S,kept);kept=null;}place=P||null;if(place){kept={};for(const k in INDOORS){kept[k]=S[k];S[k]=INDOORS[k];}}return place;},
-      relay,marksOn,streetChunk,streets:streetRoads.length,sample,blocked,wallHit,touch,tree,plants,plantOf,look,sapling,standBlock,coverBlock,turf,trunk,trunkHit,breakTree,broken,imprint,drawnY,grassBlock,fernSites,floorBlock,rockBlock,rock,clearTrees,land,flightFloor,bridges,deckHeight,height:(x,z)=>world.height(x,z),marks:world.marks,limit:g.span/2-2};
+      relay,marksOn,streetChunk,streets:streetRoads.length,sample,blocked,wallHit,touch,tree,plants,plantOf,look,sapling,standBlock,coverBlock,turf,trunk,trunkHit,breakTree,broken,imprint,drawnY,grassBlock,fernSites,floorBlock,rockBlock,rock,clearTrees,land,flightFloor,bridges,deckHeight,height:(x,z)=>world.height(x,z),marks:world.marks,limit:g.span/2-2,hydro:g.hydro||null};
     return S;
   }
   /* The way by road from where one is to a place (roadnet.js): from the middle of a road, to the middle of one. A village or a district is a
@@ -1224,7 +1237,8 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
       const axis=key=>clamp(input[key]||0,-1,1);
       const forward=axis('forward'),side=axis('side'),turn=axis('turn');
       s.pitch=clamp(s.pitch+axis('pitch')*dt,-1.53,1.42);
-      const max=drive||s.still?0:s.pace?s.pace(!!input.fast,!!(forward||side),forward):(input.fast?NAV.RUN:NAV.WALK); // s.pace: a game's own word on how fast one goes on foot (m/s)
+      let max=drive||s.still?0:s.pace?s.pace(!!input.fast,!!(forward||side),forward):(input.fast?NAV.RUN:NAV.WALK); // s.pace: a game's own word on how fast one goes on foot (m/s)
+      if(max&&!s.fall&&surface.hydro){const w=at().wadeDepth||0;if(w>.08)max*=1-.55*Math.min(1,(w-.08)/.38);} // (4.7) wading is slow: to half one's pace where the water is to the knee
       if(!drive&&input.jump&&!s.fall&&!s.still&&(at().wadeDepth??at().depth??0)<=.55){const h=s.y-EYE;s.fall={h,v:NAV.JUMP,from:h,hop:true};s.events.push({type:'jump',x:s.x,z:s.z});}
       if(s.fall?.hop){ // one goes on as one was going; and may turn, and lean on it a little
         s.yaw+=dt*turn*1.65;if(forward)s.speed+=clamp(forward*max-s.speed,-max*2*dt,max*2*dt);
@@ -1351,11 +1365,12 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
       v[k++]=x;v[k++]=a.renderY;v[k++]=z;
       v[k++]=c[0]/255;v[k++]=c[1]/255;v[k++]=c[2]/255;
       v[k++]=a.depth;v[k++]=a.deck>-Infinity?6:a.road;v[k++]=a.paved?1:0;
-      if(!a.cut&&a.river<3&&(a.road>.1||a.deck>-Infinity))v[k-3]=Math.max(a.depth,-a.river*.2);
+      if(!a.cut&&a.river<3&&(a.road>.1||a.deck>-Infinity)&&!surface.hydro)v[k-3]=Math.max(a.depth,-a.river*.2);
       const weights=materials[a.biome];
       for(let c=0;c<4;c++)v[k++]=weights[c];
       v[k++]=a.marine;k+=4;
       if(surface.marks&&a.depth<.05&&a.deck===-Infinity){surface.marks(x,z,step,mk);v[k]=mk[0];v[k+1]=mk[1];v[k+2]=mk[2];}
+      if(a.flow){const f=a.flow,t=a.flowT,sp=f.speed[0]+(f.speed[1]-f.speed[0])*t;v[k]=f.ux*sp;v[k+1]=f.uz*sp;v[k+2]=-1-(f.riffle[0]+(f.riffle[1]-f.riffle[0])*t);} // (4.7) running water: which way and how fast (xy), and how broken, as −1…−2
       k+=3;
     }
     // Normals from the heights either side, a cell beyond the tile's edge too, so two tiles agree along it.

@@ -4,8 +4,8 @@
  *   const K = PigeonSave.create(localStorage)
  *   K.auto(game) · K.put('slot1', game) · K.get(id) · K.list() → newest first [{ id, auto, …head }] · K.latest() · K.drop(id) · K.shelve('story')
  *   PigeonSave.toText(game), fromText(text) → game, or throws what is wrong with it, in words
- * game: { v, version, when, mode: 'story' | 'random' | 'free', params (random, free), cross, wild, who, ride, at: { x, z, y, yaw, mode, boom, vehicle }, quest, seen, score, mayhem, pets, doors, made, isle, head } (doors: which have been
- * gone in at; made: what one looked like and drove; isle: whether its land is an island. Older games have none of the three) */
+ * game: { v, version, when, mode: 'story' | 'random' | 'free', params (random, free), cross, wild, who, ride, at: { x, z, y, yaw, mode, boom, vehicle }, quest, seen, score, mayhem, pets, doors, made, isle, water, head } (doors: which have been
+ * gone in at; made: what one looked like and drove; isle: whether its land is an island; water (4.7): whether it has streams and ponds. Older games have none of them) */
 (function (root, factory) { const api = factory(); if (typeof module === 'object' && module.exports) module.exports = api; else root.PigeonSave = api; })(typeof self === 'object' ? self : this, function () {
   'use strict';
   const V = 1, PRE = 'pigeoncity.save.', KEEP = 4 * 60e3, SLOTS = ['slot1', 'slot2', 'slot3'];

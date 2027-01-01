@@ -113,9 +113,9 @@ async function loadLayers(choices, opts) {
 
 /* ---------------------------------------------------------------- buildings */
 const buildingV = `#version 300 es
-in vec3 aPos;in vec3 aNorm;in vec3 aCol;in float aPart;in vec3 aInfo;uniform mat4 uProjection;uniform mat4 uView;
-out vec3 vWorld;out vec3 vNorm;out vec3 vCol;out float vPart;out vec3 vInfo;
-void main(){vWorld=aPos;vNorm=aNorm;vCol=aCol;vPart=aPart;vInfo=aInfo;gl_Position=uProjection*uView*vec4(aPos,1.);}`;
+in vec3 aPos;in vec3 aNorm;in vec3 aCol;in float aPart;in vec3 aInfo;in vec3 aWall;uniform mat4 uProjection;uniform mat4 uView;
+out vec3 vWorld;out vec3 vNorm;out vec3 vCol;out float vPart;out vec3 vInfo;out vec3 vWall;
+void main(){vWorld=aPos;vNorm=aNorm;vCol=aCol;vPart=aPart;vInfo=aInfo;vWall=aWall;gl_Position=uProjection*uView*vec4(aPos,1.);}`;
 /* Materials by part (osm.js): 0 wall · 1 flat roof · 2 shingled roof · 3 standing-seam metal · 4 foundation · 5 plain · 6 trim.
  * vInfo = (ground-floor level, the building's seed, the wall material: 0 clapboard · 1 cedar shakes · 2 brick · 3 stucco or
  * concrete · 4 metal siding). Windows are laid in storeys from the building's own ground floor, framed in white trim on a house,
@@ -124,30 +124,31 @@ void main(){vWorld=aPos;vNorm=aNorm;vCol=aCol;vPart=aPart;vInfo=aInfo;gl_Positio
 const buildingF = `#version 300 es
 ${commonFrag}
 ${OzoneMidground.GLSL}
-in vec3 vCol;in float vPart;in vec3 vInfo;uniform float uBase;
+in vec3 vCol;in float vPart;in vec3 vInfo;in vec3 vWall;uniform float uBase;
 const bool city=true;float night=0.,commerce=.6;vec3 glow=vec3(0.);
 float hash(vec2 q){return rand2(q);}float noise(vec2 q){return groundNoise(q);}
 vec3 sky(vec3 r){return mix(uFogColor,uFogColor*vec3(.42,.62,.95),smoothstep(0.,.55,r.y));}
 ${OzoneBuildings.GLSL}
 void main(){vec3 n=normalize(vNorm);if(!gl_FrontFacing&&vPart<9.5)n=-n;vec3 wn=n,L=normalize(uSunDir),V=normalize(uCamera-vWorld);night=1.-smoothstep(.05,.35,uSunPower);
-  vec3 c=facade(vCol,vWorld,n,V,vPart,vInfo);float sh=sunShadow(vWorld+wn*.12,.0015)*atSky(vWorld,L)*bkSun;
+  bkWall=vWall;vec3 c=facade(vCol,vWorld,n,V,vPart,vInfo);float sh=sunShadow(vWorld+wn*.12,.0015)*atSky(vWorld,L)*bkSun;
   c=c*ozLight(n,max(dot(n,L),0.),sh,bkAO);
   if(bkGlass>0.)c=mix(c,bkRefl+vec3(1.,.93,.8)*uSunPower*step(.5,sh)*.9*pow(max(dot(reflect(-V,wn),L),0.),300.),bkGlass);
   frag=vec4(addFog(c+glow),1.);}`;
 const buildingProgram = makeProgram(buildingV, buildingF);
-function destroyBuildingMesh() { const m = LAYERS.bmesh; if (!m) return; gl.deleteVertexArray(m.vao); gl.deleteBuffer(m.vb); gl.deleteBuffer(m.ib); LAYERS.bmesh = null; }
+function destroyBuildingMesh() { const m = LAYERS.bmesh; if (!m) return; gl.deleteVertexArray(m.vao); gl.deleteBuffer(m.vb); gl.deleteBuffer(m.ib); if (m.wb) gl.deleteBuffer(m.wb); LAYERS.bmesh = null; }
 function buildingAttribs(stride) {
   const P = buildingProgram, st = stride * 4; for (const [name, n, off] of [['aPos', 3, 0], ['aNorm', 3, 12], ['aCol', 3, 24], ['aPart', 1, 36], ['aInfo', 3, 40]]) { const loc = gl.getAttribLocation(P, name); if (loc < 0) continue; gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, n, gl.FLOAT, false, st, off); }
 }
 function rebuildBuildings() {
   destroyBuildingMesh(); const own = window.OzoneBuildLab ? OzoneBuildLab.placed() : [], all = own.length ? LAYERS.buildings.concat(own) : LAYERS.buildings; // with those set down from the Building Lab (4.8)
   if (!all.length) return;
-  const m = HRDEMOsm.buildMesh(all, (x, z) => heightAt(clamp(x, -S.width / 2, S.width / 2), clamp(z, -S.depth / 2, S.depth / 2)), { extrude: LAYERS.extrude, scale: LAYERS.bscale, simple: LAYERS.simple });
+  const m = HRDEMOsm.buildMesh(all, (x, z) => heightAt(clamp(x, -S.width / 2, S.width / 2), clamp(z, -S.depth / 2, S.depth / 2)), { extrude: LAYERS.extrude, scale: LAYERS.bscale, simple: LAYERS.simple, ...HRDEMOsm.detailFor(all.length) }); // (4.9) roof anatomy and walls laid out, as the count allows
   if (!m.indices.length) return;
   const vao = gl.createVertexArray(); gl.bindVertexArray(vao); const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, m.verts, gl.STATIC_DRAW);
   buildingAttribs(m.stride || 10);
+  let wb = null; { const loc = gl.getAttribLocation(buildingProgram, 'aWall'); if (m.walls && loc >= 0) { wb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, wb); gl.bufferData(gl.ARRAY_BUFFER, m.walls, gl.STATIC_DRAW); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 3, gl.FLOAT, false, 0, 0); } }
   const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, m.indices, gl.STATIC_DRAW); gl.bindVertexArray(null);
-  LAYERS.bmesh = { vao, vb, ib, count: m.indices.length, buildings: m.count, forms: m.forms };
+  LAYERS.bmesh = { vao, vb, ib, wb, count: m.indices.length, buildings: m.count, forms: m.forms };
   { const note = $('bFormsNote'), F = m.forms || {}, NAMES = { gable: 'gable', hip: 'hip', gambrel: 'gambrel', shed: 'shed', lowgable: 'barn', complex: 'hipped plan', block: 'flat' };
     if (note) note.textContent = LAYERS.extrude && !LAYERS.simple ? Object.entries(F).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${v} ${NAMES[k] || k}`).join(' · ') : ''; } if (typeof SHADOW !== 'undefined') SHADOW.dirty = true;
 }

@@ -43,7 +43,7 @@
   ${HARM}
   void main(){
     weights=mat;harm=vec4(0.);
-    marine=kind==0?buildingPart:0.;marks=kind==0?slope:vec3(0.);
+    marine=kind==0?buildingPart:0.;marks=kind==0?slope:kind==1?tree.xyz:vec3(0.); // (4.9) for a building, its wall as osm.js lays it out (location 3; nothing else drawn as kind 1 has y under 0 there)
     if(kind==3){
       vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);
       gl_Position=vec4(p,1.,1.);
@@ -390,7 +390,7 @@
     return base+mix(vec3(.38,.48,.65),vec3(1.,.87,.65),daylight)*(.24*pow(glint,15.)+.88*pow(glint,1400.));
   }
   #define BK_LINEAR_FINISH
-  ${BK?BK.GLSL:'const float bkOn=0.;vec3 bkFinish(vec3 c,vec3 b,vec3 n,vec3 v,vec3 l,vec3 s,vec3 a,float sh){return c;}vec3 skin(vec3 c,float l,vec2 at,vec3 T,vec3 B,inout vec3 n,float hue){return c;}float bkAO=1.,bkSun=1.,bkGlass=0.;vec3 bkRefl=vec3(0.);vec3 facade(vec3 c,vec3 p,inout vec3 n,vec3 view,float part,vec3 info){return c;}'}
+  ${BK?BK.GLSL:'const float bkOn=0.;vec3 bkWall=vec3(0.);vec3 bkFinish(vec3 c,vec3 b,vec3 n,vec3 v,vec3 l,vec3 s,vec3 a,float sh){return c;}vec3 skin(vec3 c,float l,vec2 at,vec3 T,vec3 B,inout vec3 n,float hue){return c;}float bkAO=1.,bkSun=1.,bkGlass=0.;vec3 bkRefl=vec3(0.);vec3 facade(vec3 c,vec3 p,inout vec3 n,vec3 view,float part,vec3 info){return c;}'}
   ${WL?WL.GLSL:'vec3 epiphyte(vec3 c,vec3 p,vec3 n,float part,vec3 info,float d){return c;}vec3 kerbMoss(vec3 c,vec3 p,float edge,float d){return c;}'}
   void main(){
     vec3 haze=horizon;
@@ -630,7 +630,7 @@
       float fleck=(noise(p.xz*2.6+p.y*3.)-.5)*.46+(noise(p.xy*12.)-.5)*.27;
       c*=1.+fleck*(1.-smoothstep(28.,100.,d));
     }else if(kind==1){
-      vec3 lit0=glow;c=facade(c,p,n,view,weights.w,data);glow=mix(glow,lit0,min(ruin*1.2,1.));hollow=bkAO;light=.52+.17*max(n.y,0.)+.58*max(0.,dot(n,sun))*bkSun; // hollow: nobody is home in a town let go
+      vec3 lit0=glow;bkWall=marks;c=facade(c,p,n,view,weights.w,data);glow=mix(glow,lit0,min(ruin*1.2,1.));hollow=bkAO;light=.52+.17*max(n.y,0.)+.58*max(0.,dot(n,sun))*bkSun; // hollow: nobody is home in a town let go
       if(ruin>0.){
         // RUIN (2.13): rain has run down the walls for years and green has taken hold of them; a street (its skin is asphalt: info.x is
         // metres in from its edge) is grown over from the kerb inward and up through its cracks, and whatever lies flat gathers moss.
@@ -1904,12 +1904,13 @@
       drawSkinned(M,RIG.islandAxes(gait.heading+(s.figureTurn||0),0,0),[s.x,foot,s.z],{axes:[-k,0,0,0,k,0,0,0,k],at:[0,-gait.sole*k,0]});
     }
     const distantMesh=make(new Float32Array(0),farCrowns,true,true);
-    const meta=life?[]:null,osm=HRDEMOsm.buildMesh(g.buildings,surface.height,meta?{meta}:{});
+    const meta=life?[]:null,osm=HRDEMOsm.buildMesh(g.buildings,surface.height,{...(meta?{meta}:{}),...HRDEMOsm.detailFor(g.buildings.length)}); // (4.9) roof anatomy and walls laid out, as the count allows
     if(life)life.setDetails(root.OzoneCityActivity.facadeDetails(meta,g.city.settings?.style));
     const houses=gl.createVertexArray();gl.bindVertexArray(houses);
     buffer(gl.ARRAY_BUFFER,osm.verts);buffer(gl.ELEMENT_ARRAY_BUFFER,osm.indices);
     attr(0,3,osm.stride,0);attr(1,3,osm.stride,6);attr(2,3,osm.stride,10);
     attr(5,3,osm.stride,3);attr(6,1,osm.stride,9);
+    if(osm.walls){buffer(gl.ARRAY_BUFFER,osm.walls);attr(3,3,3,0);}
     /* STREET FURNITURE AND WORKS (2.3, cityworks.js): drawn as the buildings are, in the same vertices. The furniture by
      * CHUNK squares near the eye, the poles and their wires by larger ones, the works and the pylons from as far as they are
      * seen; one new piece a frame at most, nearest first. */

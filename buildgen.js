@@ -171,6 +171,7 @@
   const GROUNDS = ['homes', 'shops'], GROUND_LABEL = { homes: 'Residential', shops: 'Shop fronts' };
   const CORNERS = ['family', 'none', 'pier'], CORNER_LABEL = { family: 'As the facade family has it', none: 'None', pier: 'Corner piers (quoins on a classical facade)' };
   const GREENS = ['none', 'sedum mat', 'meadow', 'roof garden'];
+  const EAVES = ['boxed', 'open'], EAVE_LABEL = { boxed: 'Boxed: painted fascia, soffit and returns', open: 'Open: timber, rafter tails showing' }, GUTTERS = ['gutters', 'none'], GUTTER_LABEL = { gutters: 'Gutters and downspouts', none: 'None' }, DOORS = ['door', 'none'], DOOR_LABEL = { door: 'A door on the street wall', none: 'None' };
   const FIELDS = [
     ['seed', 'sd', 1, 999999, 1, 1],
     // the mass
@@ -185,11 +186,13 @@
     // ornament (centimetres)
     ['cornice', 'co', 0, 90, 1, 32], ['corniceH', 'cn', 10, 90, 1, 28], ['courses', 'cu', 1, 3, 1, 2], ['string', 'st', 0, 40, 1, 0], ['plinth', 'pn', 0, 30, 1, 10], ['corner', 'cr', CORNERS, 'family'], ['parapet', 'pp', 0, 200, 5, 90],
     // the roof
-    ['roof', 'rf', ROOFS, 'auto'], ['green', 'gn', GREENS, 'none']];
+    ['roof', 'rf', ROOFS, 'auto'], ['green', 'gn', GREENS, 'none'],
+    // (4.9) a pitched roof's anatomy (centimetres), and the house's door
+    ['eave', 'ev', 30, 65, 1, 45], ['rake', 'rk', 15, 40, 1, 25], ['fascia', 'fs', 15, 25, 1, 20], ['eaveStyle', 'es', EAVES, 'boxed'], ['gutters', 'gt', GUTTERS, 'gutters'], ['door', 'dr', DOORS, 'door']];
   const FIELD = Object.fromEntries(FIELDS.map((f) => [f[0], f])), isList = (f) => Array.isArray(f[2]), def = (f) => (isList(f) ? f[3] : f[5]);
   /** Building types: a construction and its characteristic shape, as settings. A type sets what it names and leaves the rest. */
   const TYPES = {
-    townhouse: { name: 'Town houses', footprint: 'row', width: 26, depth: 11, floors: 3, units: 4, stagger: 6, family: 'victorian', hue: 12, tone: 38, light: 52, cornice: 30, corniceH: 26, string: 8, roof: 'auto' },
+    townhouse: { name: 'Town houses', footprint: 'row', width: 26, depth: 11, floors: 3, units: 4, stagger: 6, family: 'victorian', hue: 12, tone: 38, light: 52, cornice: 30, corniceH: 26, string: 8, roof: 'gable', eaveStyle: 'boxed', eave: 40, rake: 25 },
     tenement: { name: 'Perimeter block', footprint: 'court', width: 34, depth: 30, floors: 5, wing: 34, family: 'classical', hue: 40, tone: 24, light: 76, cornice: 45, corniceH: 40, courses: 3, string: 12, plinth: 12, corner: 'pier', ground: 'shops', roof: 'mansard' },
     deco: { name: 'Art Deco tower', footprint: 'rect', width: 34, depth: 30, floors: 26, chamfers: 4, chamferSize: 34, tiers: 3, setFrom: 34, setback: 22, family: 'deco', hue: 36, tone: 18, light: 80, cornice: 0, roof: 'ziggurat' },
     office: { name: 'Glass office tower', footprint: 'rect', width: 34, depth: 28, floors: 30, rounded: 2, radius: 60, place: 'front', tiers: 1, setFrom: 20, setback: 40, family: 'modern', skin: 'glass: curtain wall', hue: 200, tone: 20, light: 60, cornice: 0, roof: 'taper' },
@@ -197,7 +200,7 @@
     warehouse: { name: 'Brick warehouse', footprint: 'rect', width: 42, depth: 24, floors: 3, family: 'industrial', hue: 14, tone: 42, light: 44, cornice: 25, corniceH: 45, corner: 'pier', roof: 'sawtooth' },
     civic: { name: 'Civic hall', footprint: 'pavilions', width: 44, depth: 26, floors: 4, bayDepth: 10, family: 'classical', hue: 42, tone: 14, light: 84, cornice: 55, corniceH: 50, courses: 3, string: 14, plinth: 14, corner: 'pier', roof: 'dome' },
     villa: { name: 'Mediterranean villa', footprint: 'L', width: 17, depth: 13, floors: 2, wing: 42, family: 'mediterranean', hue: 34, tone: 40, light: 82, cornice: 55, corniceH: 45, roof: 'hipped' },
-    house: { name: 'Timber house', footprint: 'rect', width: 11, depth: 8, floors: 2, family: 'plain', hue: 205, tone: 16, light: 78, cornice: 0, roof: 'dormer' },
+    house: { name: 'Timber house', footprint: 'rect', width: 11, depth: 8, floors: 2, family: 'plain', hue: 205, tone: 16, light: 78, cornice: 0, roof: 'gable', eaveStyle: 'open', eave: 60, rake: 35, gutters: 'none' },
     market: { name: 'Market hall', footprint: 'rect', width: 28, depth: 16, floors: 2, family: 'industrial', ground: 'shops', hue: 20, tone: 30, light: 60, cornice: 20, corniceH: 30, roof: 'barrel' },
     flats: { name: 'Stepped apartments', footprint: 'bays', width: 30, depth: 15, floors: 7, bays: 4, bayDepth: 9, tiers: 2, setFrom: 70, setback: 16, sides: 'street', family: 'nordic', hue: 28, tone: 12, light: 88, cornice: 16, corniceH: 30, roof: 'flat', green: 'roof garden' },
   };
@@ -233,7 +236,8 @@
     const sk = SKINS.indexOf(p.skin), skin = sk >= 5 ? 'concrete' : sk >= 1 ? 'glass' : 'masonry', variant = sk >= 5 ? sk - 5 : sk >= 1 ? sk - 1 : 0;
     const colour = hsl(p.hue, p.tone, p.light), close = (P) => { const q = P.map(([s, t]) => [r2(s), r2(t)]); q.push(q[0].slice()); return [q]; };
     const trim = { cornice: [p.cornice / 100, p.corniceH / 100, p.courses], string: p.string / 100, plinth: p.plinth / 100, corner: p.corner };
-    const base = { parcel: id, source: 'City', district: p.ground === 'shops' ? 'market' : 'centre', period: fam === 4 ? '1980' : '1900', facade: fam, colour, skin, variant, trim, parapet: p.parapet / 100 };
+    const base = { parcel: id, source: 'City', district: p.ground === 'shops' ? 'market' : 'centre', period: fam === 4 ? '1980' : '1900', facade: fam, colour, skin, variant, trim, parapet: p.parapet / 100,
+      roofTrim: { eave: p.eave / 100, rake: p.rake / 100, fascia: p.fascia / 100, style: p.eaveStyle, gutters: p.gutters === 'gutters' }, ...(p.door === 'door' ? { front: [0, -1] } : {}) };
     const out = [], stats = { area: 0, floorArea: 0, height: 0, floors: p.floors, parts: 0 };
     const roofOf = (o, P) => { // the roof asked for, on the part that carries it; a pitched roof on a plan that is no rectangle is hipped from its outline
       if (roof === 'auto') return; o.green = GREENS.indexOf(p.green);
@@ -257,7 +261,7 @@
     switch (p.footprint) {
       case 'row': { const n = p.units, uw = W / n; // each house its own colour, every other one standing a little back, some a storey taller
         for (let i = 0; i < n; i++) { const off = i % 2 ? p.stagger / 10 * (.7 + .6 * r()) : 0, tall = p.floors > 1 && r() < .3 ? H + storey * (r() < .5 ? 1 : -1) : H;
-          mass(rect(uw - .06, D - off, -W / 2 + (i + .5) * uw, off / 2), id + '-u' + i, tall, { colour: hsl((p.hue + Math.round((r() - .5) * 26) + 360) % 360, p.tone, clamp(p.light + (r() - .5) * 16, 20, 95)) }); } break; }
+          mass(rect(uw - .06, D - off, -W / 2 + (i + .5) * uw, off / 2), id + '-u' + i, tall, { party: [...(i > 0 ? [[-1, 0]] : []), ...(i < n - 1 ? [[1, 0]] : [])], colour: hsl((p.hue + Math.round((r() - .5) * 26) + 360) % 360, p.tone, clamp(p.light + (r() - .5) * 16, 20, 95)) }); } break; }
       case 'bays': mass(bays(W, D, p.bays, e, 3.2) || rect(W, D), id, H); break;
       case 'pavilions': mass(pavilions(W, D, e, 'both') || pavilions(W, D, e, 'middle') || rect(W, D), id, H); break;
       case 'L': mass(ell(W, D, 1 - fs, clamp(1 - fs, .25, .7), r() < .5 ? 1 : -1), id, H); break;
@@ -278,9 +282,10 @@
   /** The buildings of generate() turned by yaw (radians) and set down at (x, z), each with `tag` before its id. */
   function place(buildings, x, z, yaw, tag) {
     const c = Math.cos(yaw || 0), s = Math.sin(yaw || 0), t = tag ? tag + ':' : '';
-    return buildings.map((b) => ({ ...b, id: t + b.id, parcel: t + b.parcel, ...(b.like ? { like: t + b.like } : {}), rings: b.rings.map((R) => R.map(([px, pz]) => [r2(x + px * c - pz * s), r2(z + px * s + pz * c)])) }));
+    const turn = (q) => [q[0] * c - q[1] * s, q[0] * s + q[1] * c];
+    return buildings.map((b) => ({ ...b, id: t + b.id, parcel: t + b.parcel, ...(b.like ? { like: t + b.like } : {}), ...(b.front ? { front: turn(b.front) } : {}), ...(b.party ? { party: b.party.map(turn) } : {}), rings: b.rings.map((R) => R.map(([px, pz]) => [r2(x + px * c - pz * s), r2(z + px * s + pz * c)])) }));
   }
 
   return { random, hashS, area, within, middle, convex, corners, chamfer, round, inset, clip, front, pavilions, bays, ell, rect, box, articulate,
-    FIELDS, FIELD, TYPES, FOOTPRINTS, FOOT_LABEL, FAMILIES, SKINS, ROOFS, ROOF_LABEL, PLACES, PLACE_LABEL, SIDES, SIDE_LABEL, GROUNDS, GROUND_LABEL, CORNERS, CORNER_LABEL, GREENS, normalize, encode, decode, shuffle, generate, place, hsl };
+    FIELDS, FIELD, TYPES, FOOTPRINTS, FOOT_LABEL, FAMILIES, SKINS, ROOFS, ROOF_LABEL, PLACES, PLACE_LABEL, SIDES, SIDE_LABEL, GROUNDS, GROUND_LABEL, CORNERS, CORNER_LABEL, GREENS, EAVE_LABEL, GUTTER_LABEL, DOOR_LABEL, normalize, encode, decode, shuffle, generate, place, hsl };
 });

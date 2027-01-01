@@ -23,6 +23,7 @@
   const GLSL = `
   uniform highp sampler2DArray uBC,uBN;uniform vec3 uBAvg[${N}];uniform float bkOn;
   const float BK_SIZE[${N}]=float[${N}](${LAYERS.map((l) => fl(1 / l[1])).join(',')},${Array(3 + ART).fill('1.').join(',')});
+  vec3 bkWall=vec3(0.); // (4.9) a house's wall, as osm.js lays it out (its walls): the host sets it before facade(); 0: none, the windows on the world's own grid
   float bkAO=1.,bkSun=1.,bkGlass=0.;vec3 bkRefl=vec3(0.); // hollows, sun kept off, how much of a mirror this is, and what it mirrors
   // Per-fragment finish. Negative roughness leaves signs, vegetation and water alone.
   float bkRough=-1.,bkMetal=0.;
@@ -222,10 +223,35 @@
       else if(fam<5.5&&fam>.5){inset=vec2(.15,.23);}
       else if(fam<6.5&&fam>.5){inset=vec2(.22,.22);frameW=.04;}
       else if(fam>6.5){inset=vec2(.33,.3);omitK=.06;}
+      /* (4.9) A HOUSE'S WALL IN BAYS OF ITS OWN (bkWall, from osm.js). The bays are set out from the wall's middle, clear of its
+         corners by 0.8 m, each as wide as the wall allows (about 2.5 m); every floor's windows stand on the same centrelines; a row
+         that would not clear the eaves is left out; in a gable one smaller window on its centreline, where the triangle has room
+         for it and its trim, and none where it has not. The street wall has a door: in the middle bay, or the first of two. */
+      float laid=1.,doorAt=0.;bool own=house&&bkWall.y<-.1;
+      if(own){
+        float hl=-bkWall.y,wtop=floor(bkWall.z)/50.,fr=fract(bkWall.z),hasDoor=step(.5,fr),grise=(fr-hasDoor*.5)*64.;
+        float mid=along-bkWall.x;if(abs(mid)>hl+.05)mid=-along-bkWall.x; // a host that turns a back face's normal round turns along with it
+        float usable=2.*hl-1.6,nb=max(1.,floor(usable/2.5+.3)),s=mid+usable*.5,row=floor(up/storey);
+        bay=max(usable,.1)/nb;inset=vec2(.46/bay,.26);frameW=.09/bay;omitK=.04;
+        float col=clamp(floor(s/bay),0.,nb-1.),dcol=mod(nb,2.)>.5?floor(nb*.5):0.;
+        cell=vec2(col+floor(bkWall.x*3.)*17.,row);uv.x=s/bay-col-.5;
+        // under the eaves; in a gable wall, under the roof's line over that bay
+        float xc=abs((col+.5)*bay-usable*.5),roofAt=wtop+(grise>.3?grise*(1.-(xc+.46+.3)/hl):0.);
+        laid=step(1.5,usable)*step(0.,s)*step(s,usable)*step((row+.59+inset.y)*storey+.38,max(wtop,roofAt));
+        doorAt=hasDoor*step(abs(col-dcol),.1)*step(row,.5)*step(2.2,usable)*step(0.,s)*step(s,usable);laid*=1.-doorAt;
+        if(laid<.5&&doorAt<.5&&grise>.3&&up>wtop-.2){
+          float x0=mod(nb,2.)>.5?0.:bay*.5,r0=wtop+grise*(1.-(x0+.76)/hl),rm=floor((max(wtop,r0)-.38)/storey-.59-.26); // the highest row that stands in the bay nearest the middle
+          float ah=min(.5,grise*.17),aw=ah*.72,ay=max(wtop+max(.3,grise*.1),(rm+.85)*storey+.55)+ah;
+          float ok=step(aw+.32,hl*(1.-(ay+ah+.22-wtop)/grise))*step(.28,ah);
+          uv=vec2(mid/bay,(up-ay)/storey);inset=vec2(aw/bay,ah/storey);frameW=.07/bay;cell=vec2(77.+floor(bkWall.x*3.),9.);
+          laid=ok*step(abs(uv.x),.5)*step(abs(uv.y),.5);
+        }
+        a=abs(uv);
+      }
       // Victorian upper windows: round-headed.
       float archTop=inset.y;
       if(fam>1.5&&fam<2.5&&up>storey)archTop=inset.y-inset.x*bay/storey*(1.-sqrt(max(0.,1.-uv.x*uv.x/(inset.x*inset.x))));
-      float omit=step(omitK,hash(cell+seed));
+      float omit=step(omitK,hash(cell+seed));if(own)omit*=laid;
       float opening=step(a.x,inset.x)*step(-inset.y,uv.y)*step(uv.y,archTop)*step(.1,up)*omit;
       float frame=step(a.x,inset.x+frameW)*step(-inset.y-frameW,uv.y)*step(uv.y,archTop+frameW)*step(.1,up)*omit*step(.001,frameW);
       // Set into the wall: the glass shifted against the view by the reveal's depth; between them, the reveal in shade.
@@ -275,6 +301,10 @@
         c=mix(c,sc*(.85+.2*step(.5,fract(uv.y*storey/.06))),sw);
       }
       c=mix(c,trimC,frame*(1.-opening));
+      if(own){ // a head casing with its drip cap over the window, a sill standing out under it
+        float hd=step(a.x,inset.x+frameW+.012)*step(archTop+frameW,uv.y)*step(uv.y,archTop+frameW+.016)*omit,sl=step(a.x,inset.x+frameW+.02)*step(-inset.y-frameW-.02,uv.y)*step(uv.y,-inset.y-frameW+.006)*omit;
+        c=mix(c,trimC*.86,hd);c=mix(c,trimC*1.04,sl);
+      }
       // THE SUN ON IT. The opening's own head and jamb keep the sun off the glass behind them, a course or a sill off the wall
       // below it: worked out from where the sun stands to this wall, so each side of a building is shaded its own way.
       vec3 L=normalize(uSunDir);float ln=dot(L,wn);vec2 slant=vec2(dot(L.xz,tan2)/bay,L.y/storey)/max(ln,.06);
@@ -299,6 +329,13 @@
         // Some windows lit after dark: more in houses than in offices, a few in sheds.
         float on=step(hash(cell+seed*3.1+17.),house?.42:mat>3.5?.14:.3);
         glow+=mix(vec3(1.,.76,.45)*.7,mix(vec3(1.,.8,.5),inside*2.6,.45)*lampOn*2.2,peep)*on*glass*(1.-sash*.93)*night*(.55+.45*hash(vec2(seed,cell.y)));
+      }
+      if(doorAt>.5){ // the door: a painted leaf of panels under a light, in its casing
+        float dx=abs(uv.x)*bay,leaf=step(dx,.47)*step(.05,up)*step(up,2.06),cas=step(dx,.6)*step(up,2.2)*(1.-leaf),lite=leaf*step(1.72,up)*step(up,1.98)*step(dx,.36);
+        vec3 dc=hash(vec2(seed*3.,4.))<.4?vec3(.15,.21,.3):hash(vec2(seed*5.,8.))<.5?vec3(.4,.12,.1):vec3(.13,.24,.17);
+        float pan=step(abs(dx-.235),.15)*(step(abs(up-.55),.33)+step(abs(up-1.3),.3));
+        c=mix(c,trimC,cas);c=mix(c,dc*(1.-.22*pan),leaf);c=mix(c,vec3(.09,.1,.11),lite);
+        if(leaf+cas>.5){n=wn;bkAO=1.;bkGlass=lite*.4;bkRefl=seenIn;}
       }
       if(city&&mat>4.5&&up>=0.&&up<3.5){
         float u=fract(along/3.4+seed);

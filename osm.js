@@ -197,15 +197,24 @@
   function buildMesh(buildings, ground, opts = {}) {
     const V = [], I = [], scale = opts.scale ?? 1, extrude = opts.extrude !== false, forms = {};
     let info = [0, 0, 0], roofKind = 0; // a pitched roof's covering: 0 asphalt shingles, 1 clay tiles, 2 slates (buildings.js)
-    const push = (x, y, z, nx, ny, nz, c, part) => { V.push(x, y, z, nx, ny, nz, c[0], c[1], c[2], part, info[0], info[1], part === 2 ? roofKind + 64 * Math.floor(info[2] / 64) : info[2]); return V.length / STRIDE - 1; };
+    /* (4.9) WALLS LAID OUT. opts.walls: three more numbers a vertex, kept apart from the rest (the mesh's `walls`), which tell the
+     * facade shader where a house's wall begins and ends, so its windows stand in bays of the wall's own: clear of its corners,
+     * the same on every floor, under its eaves, and one in a gable only where the gable has room (buildings.js bkWall):
+     * [where its middle is along it, minus half its length, 50 × its top above the floor + the gable's rise / 64 (+ .5: a door)]. */
+    const WL = opts.walls ? [] : null, NOWALL = [0, 0, 0]; let wallD = NOWALL;
+    const wallOf = (a, b, ws, top, rise, bd) => { if (!WL) return NOWALL; let nx = b[1] - a[1], nz = -(b[0] - a[0]); const L = Math.hypot(nx, nz) || 1; nx = nx / L * ws; nz = nz / L * ws;
+      const shut = bd.party && bd.party.some((q) => q[0] * nx + q[1] * nz > .9), door = !shut && bd.front && bd.front[0] * nx + bd.front[1] * nz > .9;
+      return [((a[0] + b[0]) * -nz + (a[1] + b[1]) * nx) / 2, -L / 2, Math.floor(Math.max(0, shut ? 0 : top) * 50) + Math.min(.45, Math.max(0, rise) / 64) + (door ? .5 : 0) + .002]; };
+    const push = (x, y, z, nx, ny, nz, c, part) => { if (WL) WL.push(wallD[0], wallD[1], wallD[2]); V.push(x, y, z, nx, ny, nz, c[0], c[1], c[2], part, info[0], info[1], part === 2 ? roofKind + 64 * Math.floor(info[2] / 64) : info[2]); return V.length / STRIDE - 1; };
     const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], crs = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
     const nrm = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
     // A flat polygon (3 or 4 corners in order round it) with its face normal, turned up (roofs) or out along `out` (walls).
-    const face = (P, c, part, out) => { let n = nrm(crs(sub(P[1], P[0]), sub(P[2], P[0]))); if (out ? n[0] * out[0] + n[1] * out[1] + n[2] * out[2] < 0 : n[1] < 0) n = n.map((v) => -v);
-      const ix = P.map((p) => push(p[0], p[1], p[2], n[0], n[1], n[2], c, part)); I.push(ix[0], ix[1], ix[2]); if (ix.length > 3) I.push(ix[0], ix[2], ix[3]); };
+    // (4.9) Wound the way its normal points, so a host that turns a back face's normal round (Studio, the Building Lab) lights it from outside.
+    const face = (P, c, part, out) => { let n = nrm(crs(sub(P[1], P[0]), sub(P[2], P[0]))), back = false; if (out ? n[0] * out[0] + n[1] * out[1] + n[2] * out[2] < 0 : n[1] < 0) { n = n.map((v) => -v); back = true; }
+      const ix = P.map((p) => push(p[0], p[1], p[2], n[0], n[1], n[2], c, part)); if (back) { I.push(ix[0], ix[2], ix[1]); if (ix.length > 3) I.push(ix[0], ix[3], ix[2]); } else { I.push(ix[0], ix[1], ix[2]); if (ix.length > 3) I.push(ix[0], ix[2], ix[3]); } };
     // A wall from a to b (plan points), bottom and top at each end; its normal is the edge's right side × wsign.
     const wallQuad = (a, b, y0a, y1a, y0b, y1b, c, part, wsign) => { let nx = b[1] - a[1], nz = -(b[0] - a[0]); const L = Math.hypot(nx, nz) || 1; nx = nx / L * wsign; nz = nz / L * wsign;
-      const i0 = push(a[0], y0a, a[1], nx, 0, nz, c, part), i1 = push(b[0], y0b, b[1], nx, 0, nz, c, part), i2 = push(b[0], y1b, b[1], nx, 0, nz, c, part), i3 = push(a[0], y1a, a[1], nx, 0, nz, c, part); I.push(i0, i1, i2, i0, i2, i3); };
+      const i0 = push(a[0], y0a, a[1], nx, 0, nz, c, part), i1 = push(b[0], y0b, b[1], nx, 0, nz, c, part), i2 = push(b[0], y1b, b[1], nx, 0, nz, c, part), i3 = push(a[0], y1a, a[1], nx, 0, nz, c, part); if (wsign > 0) I.push(i0, i2, i1, i0, i3, i2); else I.push(i0, i1, i2, i0, i2, i3); };
     const box = (cx, cz, u, hw, hd, y0, y1, c, part) => { const v = [-u[1], u[0]], P = [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]].map(([s, t]) => [cx + u[0] * s + v[0] * t, cz + u[1] * s + v[1] * t]), ws = signedArea(P) > 0 ? 1 : -1;
       for (let i = 0; i < 4; i++) wallQuad(P[i], P[(i + 1) % 4], y0, y1, y0, y1, c, part, ws); face(P.map((p) => [p[0], y1, p[1]]), c, part); };
     const flatTop = (poly, y, c, part) => { const t = triangulate(poly), o = V.length / STRIDE; for (const [x, z] of t.pts) push(x, y, z, 0, 1, 0, c, part); for (let i = 0; i < t.tris.length; i += 3) I.push(o + t.tris[i], o + t.tris[i + 1], o + t.tris[i + 2]); };
@@ -309,39 +318,85 @@
       if (b.derelict === 2) { ruin(pts, floor, base, gmean + hgt, wall, r); forms.ruin = (forms.ruin || 0) + 1; count++; continue; }
       const found = [.62, .61, .58];
       const G = BF ? { b, pts, tri, area, hgt, minH, ob, rect, floor, base, sill, gmean, wall, roofC, roofPart, found, r, k, fam, wmat, gone } : null;
+      const rd = opts.simple ? 0 : opts.roofDetail | 0;
       const pitched = form === 'shed' || form === 'gable' || form === 'hip' || form === 'gambrel' || form === 'lowgable';
       if (pitched && fx && fx.roof && BF.house(T, fx, G)) ; // a roof line of buildforms.js
       else if (pitched) {
         // ---- the pitched forms, on the oriented rectangle
         const { c, u, v } = ob, L = ob.L, W = ob.W, P = (s, t, y) => [c[0] + u[0] * s + v[0] * t, y, c[1] + u[1] * s + v[1] * t];
         const pitch = (form === 'lowgable' ? 14 + r(8) * 8 : form === 'shed' ? 12 + r(8) * 10 : 26 + r(8) * 16) * Math.PI / 180, tn = Math.tan(pitch), ov = form === 'lowgable' ? 0.35 : 0.45;
+        /* (4.9) ROOF ANATOMY (opts.roofDetail; 0: none, the roof a sheet as before). 1: the eaves and rakes have depth: a fascia
+         * along each eave, its soffit (boxed and level, or open to the decking), bargeboards up each gable, and cornice returns
+         * where they meet. Drawn as part 4 (the foundation's plain finish), in the trim's own colour. 2: besides, the soffit under the rakes, a frieze board, ridge and hip caps, gutters and downspouts,
+         * rafter tails under an open eave, a chimney's crown and pots. A building's own measures: b.roofTrim
+         * { eave, rake, fascia (m), style: 'boxed' | 'open', gutters: true | false }. */
+        const RT = b.roofTrim || {}, ovE = rd ? RT.eave ?? (form === 'lowgable' ? .35 : .3 + .35 * r(230)) : ov, ovR = rd ? RT.rake ?? .15 + .25 * r(231) : ov, fh = RT.fascia ?? .15 + .1 * r(232);
+        const open = RT.style ? RT.style === 'open' : roofKind === 1 || barn, trimC = open ? [.3, .21, .15] : barn ? [.86, .86, .83] : [.9, .89, .84], dn = (p, d) => [p[0], p[1] - d, p[2]], DOWN = [0, -1, 0];
+        const board = (A, B, out) => face([A, B, dn(B, fh), dn(A, fh)], trimC, 4, out), under = (A, B, C, D) => face([A, B, C, D], open ? [.36, .27, .2] : trimC, 4, DOWN);
+        const capLine = (A, B, w, drop) => { const dx = B[0] - A[0], dz = B[2] - A[2], l = Math.hypot(dx, dz) || 1, px = -dz / l * w, pz = dx / l * w, c = roofC.map((x) => x * .78), up = (p) => [p[0], p[1] + .045, p[2]];
+          for (const k of [-1, 1]) face([up(A), up(B), [B[0] + px * k, B[1] - drop, B[2] + pz * k], [A[0] + px * k, A[1] - drop, A[2] + pz * k]], c, roofPart); };
+        const gutter = RT.gutters ?? (!open && r(233) < .75), GUT = [.2, .21, .23];
         const gr = W * 0.3, gyb = (W / 2 - gr) * Math.tan(62 * Math.PI / 180), gyr = gyb + gr * Math.tan(22 * Math.PI / 180); // gambrel: break and ridge above the eave
         const rise = form === 'shed' ? W * tn : form === 'gambrel' ? gyr : W / 2 * tn, wallH = Math.max(form === 'shed' ? 2.3 : 2.6, Math.min(hgt - rise * 0.55, hgt * 0.8)), e = floor + wallH, ridge = e + rise;
         const cr = [P(-L / 2, -W / 2, 0), P(L / 2, -W / 2, 0), P(L / 2, W / 2, 0), P(-L / 2, W / 2, 0)].map((p) => [p[0], p[2]]), ws = signedArea(cr) > 0 ? 1 : -1;
+        const wd = [];
         for (let i = 0; i < 4; i++) { const a = cr[i], bb = cr[(i + 1) % 4]; wallQuad(a, bb, base, sill, base, sill, found, 4, ws);
           let ya = e, yb = e; if (form === 'shed') { ya = e + (i === 2 || i === 3 ? rise : 0); yb = e + (i === 1 || i === 2 ? rise : 0); } // the high side is +v
-          wallQuad(a, bb, sill, ya, sill, yb, wall, 0, ws); }
-        const eav = e - ov * tn;
-        if (form === 'shed') face([P(-L / 2 - ov, -W / 2 - ov, e - ov * tn), P(L / 2 + ov, -W / 2 - ov, e - ov * tn), P(L / 2 + ov, W / 2 + ov, ridge + ov * tn), P(-L / 2 - ov, W / 2 + ov, ridge + ov * tn)], roofC, roofPart);
+          const end = i === 1 || i === 3; wd[i] = wallOf(a, bb, ws, (form === 'shed' && i === 2 ? e + rise : e) - floor, end && (form === 'gable' || form === 'lowgable') ? rise : end && form === 'gambrel' ? rise * .8 : 0, b);
+          wallD = wd[i]; wallQuad(a, bb, sill, ya, sill, yb, wall, 0, ws); wallD = NOWALL; }
+        const eav = e - ovE * tn;
+        if (form === 'shed') { const lo = e - ovE * tn, hi = ridge + ovE * tn, A = P(-L / 2 - ovR, -W / 2 - ovE, lo), B = P(L / 2 + ovR, -W / 2 - ovE, lo), C = P(L / 2 + ovR, W / 2 + ovE, hi), D = P(-L / 2 - ovR, W / 2 + ovE, hi);
+          face([A, B, C, D], roofC, roofPart);
+          if (rd) { board(A, B, [-v[0], 0, -v[1]]); board(D, C, [v[0], 0, v[1]]); board(B, C, [u[0], 0, u[1]]); board(A, D, [-u[0], 0, -u[1]]);
+            under(dn(A, fh), dn(B, fh), P(L / 2 + ovR, -W / 2, open ? e - fh : lo - fh), P(-L / 2 - ovR, -W / 2, open ? e - fh : lo - fh)); } }
         else if (form === 'gable' || form === 'lowgable') {
-          for (const sd of [-1, 1]) { face([P(-L / 2 - ov, sd * (W / 2 + ov), eav), P(L / 2 + ov, sd * (W / 2 + ov), eav), P(L / 2 + ov, 0, ridge), P(-L / 2 - ov, 0, ridge)], roofC, roofPart);
-            face([P(sd * L / 2, -W / 2, e), P(sd * L / 2, W / 2, e), P(sd * L / 2, 0, ridge)], wall, 0, [u[0] * sd, 0, u[1] * sd]); } // the gable end
+          for (const sd of [-1, 1]) { const A = P(-L / 2 - ovR, sd * (W / 2 + ovE), eav), B = P(L / 2 + ovR, sd * (W / 2 + ovE), eav), vo = [v[0] * sd, 0, v[1] * sd];
+            face([A, B, P(L / 2 + ovR, 0, ridge), P(-L / 2 - ovR, 0, ridge)], roofC, roofPart);
+            wallD = wd[sd > 0 ? 1 : 3]; face([P(sd * L / 2, -W / 2, e), P(sd * L / 2, W / 2, e), P(sd * L / 2, 0, ridge)], wall, 0, [u[0] * sd, 0, u[1] * sd]); wallD = NOWALL; // the gable end
+            if (!rd) continue;
+            board(A, B, vo); // the fascia, and the soffit behind it
+            if (open) under(dn(A, fh), dn(B, fh), P(L / 2 + ovR, sd * W / 2, e - fh), P(-L / 2 - ovR, sd * W / 2, e - fh)); else under(dn(A, fh), dn(B, fh), P(L / 2 + ovR, sd * W / 2, eav - fh), P(-L / 2 - ovR, sd * W / 2, eav - fh));
+            for (const se of [-1, 1]) { const s1 = se * (L / 2 + ovR), s0 = se * L / 2, uo = [u[0] * se, 0, u[1] * se], E = P(s1, sd * (W / 2 + ovE), eav), Rg = P(s1, 0, ridge);
+              board(E, Rg, uo); // the bargeboard up the rake
+              if (rd > 1) under(dn(E, fh), dn(Rg, fh), P(s0, 0, ridge - fh), P(s0, sd * (W / 2 + ovE), eav - fh));
+              if (!open && ovR > .12) { const cl = Math.min(W * .16, .3 + .3 * r(234)), t0 = sd * (W / 2 + ovE), t1 = sd * (W / 2 - cl), y0 = eav - fh - .16, y1 = eav - fh; // the cornice return: the eave's box turned round the corner
+                face([P(s1, t0, y0), P(s1, t1, y0), P(s1, t1, y1), P(s1, t0, y1)], trimC, 4, uo); under(P(s1, t0, y0), P(s1, t1, y0), P(s0, t1, y0), P(s0, t0, y0));
+                face([P(s1, t0, y0), P(s0, t0, y0), P(s0, t0, y1), P(s1, t0, y1)], trimC, 4, vo);
+                if (rd > 1) { face([P(s1, t1, y0), P(s0, t1, y0), P(s0, t1, y1), P(s1, t1, y1)], trimC, 4, [-vo[0], 0, -vo[2]]); face([P(s1, t0, y1), P(s1, t1, y1), P(s0, t1, y1), P(s0, t0, y1)], trimC, 4); } } }
+            if (rd > 1) { if (!open) { const fr = .12 + .1 * r(235), y1 = eav - fh, tf = sd * (W / 2 + .03); face([P(-L / 2, tf, y1 - fr), P(L / 2, tf, y1 - fr), P(L / 2, tf, y1), P(-L / 2, tf, y1)], trimC, 4, vo); } // the frieze board under the soffit
+              else for (let s = -L / 2 - ovR + .25; s <= L / 2 + ovR - .2; s += .6) for (const k of [-.045, .045]) face([P(s + k, sd * W / 2, e - .03), P(s + k, sd * (W / 2 + ovE - .04), eav - .03), P(s + k, sd * (W / 2 + ovE - .04), eav - .17), P(s + k, sd * W / 2, e - .17)], [.3, .21, .15], 4, [u[0] * Math.sign(k), 0, u[1] * Math.sign(k)]); // rafter tails
+              if (gutter) { const g = P(0, sd * (W / 2 + ovE + .065), 0), se = r(236 + sd) < .5 ? -1 : 1, dp = P(se * (L / 2 - .18), sd * (W / 2 + .06), 0), el = P(se * (L / 2 - .18), sd * (W / 2 + ovE / 2 + .06), 0);
+                box(g[0], g[2], u, L / 2 + ovR, .065, eav - .15, eav - .04, GUT, 3); box(dp[0], dp[2], u, .045, .045, base, eav - fh - .05, GUT, 3); box(el[0], el[2], u, .045, ovE / 2 + .02, eav - fh - .14, eav - fh - .05, GUT, 3); } } }
+          if (rd > 1) capLine(P(-L / 2 - ovR, 0, ridge), P(L / 2 + ovR, 0, ridge), .16, .16 * tn);
         } else if (form === 'hip') {
-          const hr = Math.max(0, (L - W) / 2); // the ridge's half-length; a square plan is a pyramid
+          const hr = Math.max(0, (L - W) / 2), o = ovE, E = [P(-L / 2 - o, -W / 2 - o, eav), P(L / 2 + o, -W / 2 - o, eav), P(L / 2 + o, W / 2 + o, eav), P(-L / 2 - o, W / 2 + o, eav)], Wc = [P(-L / 2, -W / 2, 0), P(L / 2, -W / 2, 0), P(L / 2, W / 2, 0), P(-L / 2, W / 2, 0)]; // the ridge's half-length; a square plan is a pyramid
           for (const sd of [-1, 1]) {
-            face([P(-L / 2 - ov, sd * (W / 2 + ov), eav), P(L / 2 + ov, sd * (W / 2 + ov), eav), P(hr, 0, ridge), P(-hr, 0, ridge)], roofC, roofPart);
-            face([P(sd * (L / 2 + ov), -W / 2 - ov, eav), P(sd * (L / 2 + ov), W / 2 + ov, eav), P(sd * hr, 0, ridge)], roofC, roofPart);
+            face([P(-L / 2 - o, sd * (W / 2 + o), eav), P(L / 2 + o, sd * (W / 2 + o), eav), P(hr, 0, ridge), P(-hr, 0, ridge)], roofC, roofPart);
+            face([P(sd * (L / 2 + o), -W / 2 - o, eav), P(sd * (L / 2 + o), W / 2 + o, eav), P(sd * hr, 0, ridge)], roofC, roofPart);
           }
+          if (rd) { const OUT = [[-v[0], 0, -v[1]], [u[0], 0, u[1]], [v[0], 0, v[1]], [-u[0], 0, -u[1]]];
+            for (let i = 0; i < 4; i++) { const A = E[i], B = E[(i + 1) % 4], ys = open ? e - fh : eav - fh, wa = Wc[i], wb = Wc[(i + 1) % 4]; board(A, B, OUT[i]); under(dn(A, fh), dn(B, fh), [wb[0], ys, wb[2]], [wa[0], ys, wa[2]]);
+              if (rd > 1) { capLine(A, P((i === 0 || i === 3 ? -1 : 1) * hr, 0, ridge), .15, .15 * tn * .7);
+                if (open && i % 2 === 0) { const sd = i ? 1 : -1; for (let s = -L / 2 - o + .3; s <= L / 2 + o - .25; s += .6) for (const k of [-.045, .045]) face([P(s + k, sd * W / 2, e - .03), P(s + k, sd * (W / 2 + o - .04), eav - .03), P(s + k, sd * (W / 2 + o - .04), eav - .17), P(s + k, sd * W / 2, e - .17)], [.3, .21, .15], 4, [u[0] * Math.sign(k), 0, u[1] * Math.sign(k)]); }
+                if (gutter && i % 2 === 0) { const sd = i ? 1 : -1, g = P(0, sd * (W / 2 + o + .065), 0), se = r(236 + sd) < .5 ? -1 : 1, dp = P(se * (L / 2 - .18), sd * (W / 2 + .06), 0), el = P(se * (L / 2 - .18), sd * (W / 2 + o / 2 + .06), 0);
+                  box(g[0], g[2], u, L / 2 + o, .065, eav - .15, eav - .04, GUT, 3); box(dp[0], dp[2], u, .045, .045, base, eav - fh - .05, GUT, 3); box(el[0], el[2], u, .045, o / 2 + .02, eav - fh - .14, eav - fh - .05, GUT, 3); } } }
+            if (rd > 1 && hr > .2) capLine(P(-hr, 0, ridge), P(hr, 0, ridge), .16, .16 * tn); }
         } else { // gambrel: a steep lower slope to a break, a shallow one to the ridge
           const yb = e + gyb, yr = e + gyr;
           for (const sd of [-1, 1]) {
-            face([P(-L / 2 - ov, sd * (W / 2 + 0.25), e - 0.45), P(L / 2 + ov, sd * (W / 2 + 0.25), e - 0.45), P(L / 2 + ov, sd * gr, yb), P(-L / 2 - ov, sd * gr, yb)], roofC, roofPart);
-            face([P(-L / 2 - ov, sd * gr, yb), P(L / 2 + ov, sd * gr, yb), P(L / 2 + ov, 0, yr), P(-L / 2 - ov, 0, yr)], roofC, roofPart);
-            const out = [u[0] * sd, 0, u[1] * sd]; face([P(sd * L / 2, -W / 2, e), P(sd * L / 2, W / 2, e), P(sd * L / 2, gr, yb), P(sd * L / 2, -gr, yb)], wall, 0, out); face([P(sd * L / 2, -gr, yb), P(sd * L / 2, gr, yb), P(sd * L / 2, 0, yr)], wall, 0, out);
+            const A = P(-L / 2 - ovR, sd * (W / 2 + 0.25), e - 0.45), B = P(L / 2 + ovR, sd * (W / 2 + 0.25), e - 0.45);
+            face([A, B, P(L / 2 + ovR, sd * gr, yb), P(-L / 2 - ovR, sd * gr, yb)], roofC, roofPart);
+            face([P(-L / 2 - ovR, sd * gr, yb), P(L / 2 + ovR, sd * gr, yb), P(L / 2 + ovR, 0, yr), P(-L / 2 - ovR, 0, yr)], roofC, roofPart);
+            const out = [u[0] * sd, 0, u[1] * sd]; wallD = wd[sd > 0 ? 1 : 3]; face([P(sd * L / 2, -W / 2, e), P(sd * L / 2, W / 2, e), P(sd * L / 2, gr, yb), P(sd * L / 2, -gr, yb)], wall, 0, out); face([P(sd * L / 2, -gr, yb), P(sd * L / 2, gr, yb), P(sd * L / 2, 0, yr)], wall, 0, out); wallD = NOWALL;
+            if (rd) { board(A, B, [v[0] * sd, 0, v[1] * sd]); under(dn(A, fh), dn(B, fh), P(L / 2 + ovR, sd * W / 2, e - .45 - fh), P(-L / 2 - ovR, sd * W / 2, e - .45 - fh));
+              for (const se of [-1, 1]) { const s1 = se * (L / 2 + ovR), uo = [u[0] * se, 0, u[1] * se]; board(P(s1, sd * (W / 2 + .25), e - .45), P(s1, sd * gr, yb), uo); board(P(s1, sd * gr, yb), P(s1, 0, yr), uo); } }
           }
+          if (rd > 1) capLine(P(-L / 2 - ovR, 0, yr), P(L / 2 + ovR, 0, yr), .16, .16 * Math.tan(22 * Math.PI / 180));
         }
         // A chimney on most houses: brick, through the roof near the ridge. A barn: a ventilator on the ridge.
-        if ((form === 'gable' || form === 'hip' || form === 'gambrel') && !barn && r(9) < 0.72) { const s = (r(10) - 0.5) * L * 0.6, t = W * (0.08 + r(11) * 0.12) * (r(12) < 0.5 ? -1 : 1), p = P(s, t, 0); box(p[0], p[2], u, 0.32, 0.38, e, ridge + 0.9, [.50, .26, .20], 5); }
+        if ((form === 'gable' || form === 'hip' || form === 'gambrel') && !barn && r(9) < 0.72) { const s = (r(10) - 0.5) * L * 0.6, t = W * (0.08 + r(11) * 0.12) * (r(12) < 0.5 ? -1 : 1), p = P(s, t, 0); box(p[0], p[2], u, 0.32, 0.38, e, ridge + 0.9, [.50, .26, .20], 5);
+          if (rd) { box(p[0], p[2], u, 0.39, 0.45, ridge + 0.9, ridge + 1.02, [.44, .24, .19], 5); // its crown, a course standing out; and its pots
+            if (rd > 1) { box(p[0], p[2], u, 0.35, 0.41, ridge + 0.72, ridge + 0.8, [.46, .25, .2], 5); for (const k of [-1, 1]) { const q = P(s + k * .15, t, 0); box(q[0], q[2], u, .09, .09, ridge + 1.02, ridge + 1.34, [.72, .42, .28], 5); } } } }
         if (barn && r(13) < 0.5) { const p = P(0, 0, 0); box(p[0], p[2], u, 0.9, 0.9, ridge - 0.4, ridge + 1.2, [.88, .88, .86], 5); }
       } else {
         // ---- the outline's own walls: a house of a complex plan, or a block
@@ -350,13 +405,16 @@
         const rise = roofIn ? dd * Math.tan(pitchC) : 0, parapet = form !== 'block' || opts.simple ? 0 : Number.isFinite(b.parapet) ? Math.max(0, b.parapet) : minH ? 0 : 0.6 + r(8) * 0.6; // b.parapet: its own (4.8)
         const top = form === 'block' ? Math.max(floor + 2.6, gmean + hgt) : floor + Math.max(2.6, Math.min(hgt - rise * 0.55, hgt * 0.8));
         if (fx && fx.any && form === 'block' && BF.block(T, fx, G, top, parapet, opts.meta)) { forms[form] = (forms[form] || 0) + 1; count++; continue; } // one of buildforms.js
-        for (let i = 0; i < pts.length; i++) { const a = pts[i], bb = pts[(i + 1) % pts.length]; if (!minH) wallQuad(a, bb, base, sill, base, sill, found, 4, 1); wallQuad(a, bb, sill, top + parapet, sill, top + parapet, wall, 0, 1); }
+        for (let i = 0; i < pts.length; i++) { const a = pts[i], bb = pts[(i + 1) % pts.length]; if (!minH) wallQuad(a, bb, base, sill, base, sill, found, 4, 1); if (form === 'complex') wallD = wallOf(a, bb, 1, top - floor, 0, b); wallQuad(a, bb, sill, top + parapet, sill, top + parapet, wall, 0, 1); wallD = NOWALL; }
         if ((fam || curTrim) && form === 'block' && !opts.simple) trims(fam, pts, wall, floor, base, top + parapet, minH);
         if (opts.meta) opts.meta.push({ b, pts, floor, top: top + parapet, seed: k, mat: wmat, family: fam });
         if (roofIn) {
           const ovp = inset(pts, -0.4) || pts, ye = top - 0.4 * Math.tan(pitchC), yr = top + rise;
           for (let i = 0; i < pts.length; i++) { const j = (i + 1) % pts.length; face([[ovp[i][0], ye, ovp[i][1]], [ovp[j][0], ye, ovp[j][1]], [roofIn[j][0], yr, roofIn[j][1]], [roofIn[i][0], yr, roofIn[i][1]]], roofC, roofPart); }
           flatTop(roofIn, yr, roofC, roofPart);
+          if (rd) { const fh = (b.roofTrim && b.roofTrim.fascia) ?? .15 + .1 * r(232), tc = [.9, .89, .84]; // (4.9) its eaves: a fascia and a level soffit round the outline
+            for (let i = 0; i < pts.length; i++) { const j = (i + 1) % pts.length, A = [ovp[i][0], ye, ovp[i][1]], B = [ovp[j][0], ye, ovp[j][1]], nx = ovp[j][1] - ovp[i][1], nz = -(ovp[j][0] - ovp[i][0]);
+              face([A, B, [B[0], ye - fh, B[2]], [A[0], ye - fh, A[2]]], tc, 4, [nx, 0, nz]); face([[A[0], ye - fh, A[2]], [B[0], ye - fh, B[2]], [pts[j][0], ye - fh, pts[j][1]], [pts[i][0], ye - fh, pts[i][1]]], tc, 4, [0, -1, 0]); } }
           if (r(9) < 0.6) { const p = roofIn[Math.floor(r(10) * roofIn.length)]; box(p[0], p[1], ob.u, 0.32, 0.38, top, yr + 0.9, [.50, .26, .20], 5); }
         } else {
           flatTop(tri.pts, top, roofC, 1);
@@ -370,8 +428,11 @@
       }
       forms[form] = (forms[form] || 0) + 1; count++;
     }
-    return { verts: new Float32Array(V), indices: new Uint32Array(I), count, forms, roofs, stride: STRIDE };
+    return { verts: new Float32Array(V), indices: new Uint32Array(I), count, forms, roofs, stride: STRIDE, roofDetail: opts.simple ? 0 : opts.roofDetail | 0, ...(WL ? { walls: new Float32Array(WL) } : {}) };
   }
 
-  return { TILEJSON, ZOOM, decodeTile, tilesFor, buildingsFromTile, fetchBuildings, clipToSquare, triangulate, nominalHeight, buildMesh, orientedRect, inset, signedArea, tile2lon, tile2lat, lon2tile, lat2tile };
+  /** How much roof anatomy a mesh of n buildings can afford (buildMesh's opts.roofDetail), and whether its walls are laid out (opts.walls):
+   *  a town has all of it, a city the eaves and rakes, a metropolis the plain sheet it had. One mesh is the whole city: there is no nearer and farther yet. */
+  const detailFor = (n) => ({ roofDetail: n <= 900 ? 2 : n <= 6000 ? 1 : 0, walls: n <= 6000 });
+  return { TILEJSON, ZOOM, decodeTile, tilesFor, buildingsFromTile, fetchBuildings, clipToSquare, triangulate, nominalHeight, buildMesh, detailFor, STRIDE, orientedRect, inset, signedArea, tile2lon, tile2lat, lon2tile, lat2tile };
 });

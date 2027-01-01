@@ -34,8 +34,9 @@
     ['Facade', [['family', 'Facade family'], ['skin', 'Wall'], ['ground', 'Ground floor'], ['hue', 'Colour: hue'], ['tone', 'Colour: strength'], ['light', 'Colour: lightness']], 'The family sets the windows, their surrounds and the rhythm of the bays; glass and concrete walls have their own.'],
     ['Ornament', [['cornice', 'Cornice projection (cm)'], ['corniceH', 'Cornice height (cm)'], ['courses', 'Cornice courses'], ['string', 'String course projection (cm)'], ['plinth', 'Plinth projection (cm)'], ['corner', 'Corners'], ['parapet', 'Parapet height (cm)']]],
     ['Roof', [['roof', 'Roof'], ['green', 'Planted roof']], 'Pitched roofs are for buildings of a few floors; crowns (slanted, tapered, ziggurat, mast) go on the highest tier.'],
+    ['Eaves and drainage', [['eaveStyle', 'Eaves'], ['eave', 'Eave overhang (cm)'], ['rake', 'Gable overhang (cm)'], ['fascia', 'Fascia depth (cm)'], ['gutters', 'Drainage'], ['door', 'Entrance']], 'For gable, hip, gambrel and shed roofs: the roof has depth at its edges. A fascia and soffit along the eaves, bargeboards up the gables, cornice returns, ridge and hip caps, a crowned chimney. A house\'s windows stand in bays of each wall.'],
   ];
-  const OPTION = { footprint: BG.FOOT_LABEL, roof: BG.ROOF_LABEL, place: BG.PLACE_LABEL, sides: BG.SIDE_LABEL, ground: BG.GROUND_LABEL, corner: BG.CORNER_LABEL };
+  const OPTION = { eaveStyle: BG.EAVE_LABEL, gutters: BG.GUTTER_LABEL, door: BG.DOOR_LABEL, footprint: BG.FOOT_LABEL, roof: BG.ROOF_LABEL, place: BG.PLACE_LABEL, sides: BG.SIDE_LABEL, ground: BG.GROUND_LABEL, corner: BG.CORNER_LABEL };
   const USES = { wing: ['L', 'U', 'T', 'court'], units: ['row'], stagger: ['row'], bays: ['bays'], bayDepth: ['bays', 'pavilions', 'irregular'] };
 
   /* ------------------------------------------------------------------------------------------------------ the page */
@@ -126,7 +127,7 @@
   function generate(reframe) {
     if (!box || box.hidden) return; const O = window.HRDEMOsm; if (!O) { status('The building mesher (osm.js) is not loaded.'); return; }
     try {
-      const t0 = performance.now(), g = make(P), meta = [], m = O.buildMesh(g.buildings, () => 0, { meta });
+      const t0 = performance.now(), g = make(P), meta = [], m = O.buildMesh(g.buildings, () => 0, { meta, walls: true, roofDetail: 2 });
       R = { g, m, meta, ms: performance.now() - t0 }; let top = 0; for (let i = 1; i < m.verts.length; i += m.stride) top = Math.max(top, m.verts[i]); R.top = top; R.rad = Math.hypot(g.half[0], g.half[1]);
       if (glInit()) { upload(); if (reframe || !V.framed) frame(); draw(); }
       const st = g.stats; $('blStats').innerHTML = [['Footprint', st.area.toLocaleString() + ' m²'], ['Floor area', st.floorArea.toLocaleString() + ' m²'], ['Height', top.toFixed(1) + ' m'], ['Floors', st.floors], ['Parts', st.parts], ['Triangles', (m.indices.length / 3).toLocaleString()], ['Window bay', g.bay + ' m']].map(([a, b]) => `<div><span>${a}</span><strong>${b}</strong></div>`).join('');
@@ -137,7 +138,7 @@
   /** Any buildings (as osm.js buildMesh takes them, about the origin) in the preview: a block of a city, to look at its massing. */
   function preview(buildings) {
     if (!box || box.hidden || !window.HRDEMOsm) return false; let hx = 1, hz = 1; for (const b of buildings) for (const [x, z] of b.rings[0]) { hx = Math.max(hx, Math.abs(x)); hz = Math.max(hz, Math.abs(z)); }
-    const meta = [], m = window.HRDEMOsm.buildMesh(buildings, () => 0, { meta }); R = { g: { buildings, stats: {}, half: [hx, hz], shift: [0, 0], bay: 3.2 }, m, meta, ms: 0 }; let top = 0; for (let i = 1; i < m.verts.length; i += m.stride) top = Math.max(top, m.verts[i]); R.top = top; R.rad = Math.hypot(hx, hz);
+    const meta = [], m = window.HRDEMOsm.buildMesh(buildings, () => 0, { meta, ...window.HRDEMOsm.detailFor(buildings.length) }); R = { g: { buildings, stats: {}, half: [hx, hz], shift: [0, 0], bay: 3.2 }, m, meta, ms: 0 }; let top = 0; for (let i = 1; i < m.verts.length; i += m.stride) top = Math.max(top, m.verts[i]); R.top = top; R.rad = Math.hypot(hx, hz);
     if (glInit()) { upload(); frame(); draw(); } status(`${m.count} buildings · ${Object.entries(m.forms).map(([k, v]) => v + ' ' + k).join(', ')}`); return true;
   }
 
@@ -145,14 +146,14 @@
   const HEAD = `#version 300 es
 precision highp float;precision highp sampler2DArray;`;
   const VS = `#version 300 es
-in vec3 aPos;in vec3 aNorm;in vec3 aCol;in float aPart;in vec3 aInfo;uniform mat4 uMVP;out vec3 vWorld;out vec3 vNorm;out vec3 vCol;out float vPart;out vec3 vInfo;
-void main(){vWorld=aPos;vNorm=aNorm;vCol=aCol;vPart=aPart;vInfo=aInfo;gl_Position=uMVP*vec4(aPos,1.);}`;
+in vec3 aPos;in vec3 aNorm;in vec3 aCol;in float aPart;in vec3 aInfo;in vec3 aWall;uniform mat4 uMVP;out vec3 vWorld;out vec3 vNorm;out vec3 vCol;out float vPart;out vec3 vInfo;out vec3 vWall;
+void main(){vWorld=aPos;vNorm=aNorm;vCol=aCol;vPart=aPart;vInfo=aInfo;vWall=aWall;gl_Position=uMVP*vec4(aPos,1.);}`;
   const SKY = `uniform vec3 uSunDir,uCamera;uniform float uNight;
 vec3 skyAt(vec3 r){float y=clamp(r.y,-1.,1.),s=max(dot(normalize(r),normalize(uSunDir)),0.),low=1.-smoothstep(0.,.4,uSunDir.y);
   vec3 day=mix(vec3(.74,.82,.9),vec3(.22,.44,.78),smoothstep(0.,.6,y)),eve=mix(vec3(.96,.62,.4),vec3(.24,.3,.5),smoothstep(0.,.5,y)),ngt=mix(vec3(.05,.07,.12),vec3(.012,.018,.04),smoothstep(0.,.6,y));
   vec3 c=mix(mix(day,eve,low),ngt,uNight);c+=(1.-uNight)*(vec3(1.,.9,.7)*pow(s,400.)*3.+vec3(1.,.7,.45)*pow(s,8.)*.25*low);return c;}`;
   const FS = () => `${HEAD}
-in vec3 vWorld;in vec3 vNorm;in vec3 vCol;in float vPart;in vec3 vInfo;out vec4 frag;
+in vec3 vWorld;in vec3 vNorm;in vec3 vCol;in float vPart;in vec3 vInfo;in vec3 vWall;out vec4 frag;
 ${SKY}
 const bool city=true;float night=0.,commerce=.6;vec3 glow=vec3(0.);
 float hash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
@@ -161,7 +162,7 @@ float mgVis(float lam,float fp){return smoothstep(1.5,5.,lam/max(fp,1e-4));}
 vec3 sky(vec3 r){return skyAt(r);}
 ${window.OzoneBuildings.GLSL}
 void main(){vec3 n=normalize(vNorm);if(!gl_FrontFacing&&vPart<9.5)n=-n;vec3 wn=n,L=normalize(uSunDir),V=normalize(uCamera-vWorld);night=uNight;
-  vec3 c=facade(vCol,vWorld,n,V,vPart,vInfo);float sun=(1.-uNight)*smoothstep(-.02,.2,uSunDir.y),nl=max(dot(n,L),0.)*bkSun;
+  bkWall=vWall;vec3 c=facade(vCol,vWorld,n,V,vPart,vInfo);float sun=(1.-uNight)*smoothstep(-.02,.2,uSunDir.y),nl=max(dot(n,L),0.)*bkSun;
   vec3 warm=mix(vec3(1.3,1.21,1.06),vec3(1.5,.92,.56),1.-smoothstep(0.,.4,uSunDir.y));
   vec3 amb=mix(vec3(.34,.31,.27),vec3(.5,.52,.56),n.y*.5+.5)*mix(1.,.2,uNight)*bkAO;
   vec3 lit=c*(amb+warm*nl*sun);
@@ -218,14 +219,15 @@ out vec4 frag;uniform vec4 uCol;void main(){frag=uCol;}`;
   }
   function glDrop() { if (!gl) return; const ext = gl.getExtension('WEBGL_lose_context'); if (ext) ext.loseContext(); gl = null; const old = V.cv, cv = old.cloneNode(false), cam = V.cam, framed = V.framed; old.replaceWith(cv); viewer(cv); V.cam = cam; V.framed = framed; }
   function upload() {
-    const m = R.m; if (V.mesh) { gl.deleteVertexArray(V.mesh.vao); gl.deleteBuffer(V.mesh.vb); gl.deleteBuffer(V.mesh.ib); gl.deleteBuffer(V.mesh.eb); gl.deleteVertexArray(V.mesh.evao); }
+    const m = R.m; if (V.mesh) { gl.deleteVertexArray(V.mesh.vao); gl.deleteBuffer(V.mesh.vb); gl.deleteBuffer(V.mesh.ib); gl.deleteBuffer(V.mesh.eb); gl.deleteVertexArray(V.mesh.evao); if (V.mesh.wb) gl.deleteBuffer(V.mesh.wb); }
     const attribs = (p) => { const st = m.stride * 4; for (const [name, n, off] of [['aPos', 3, 0], ['aNorm', 3, 12], ['aCol', 3, 24], ['aPart', 1, 36], ['aInfo', 3, 40]]) { const loc = gl.getAttribLocation(p, name); if (loc < 0) continue; gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, n, gl.FLOAT, false, st, off); } };
     const vao = gl.createVertexArray(); gl.bindVertexArray(vao); const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, m.verts, gl.STATIC_DRAW); attribs(V.pr);
+    let wb = null; { const loc = gl.getAttribLocation(V.pr, 'aWall'); if (m.walls && loc >= 0) { wb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, wb); gl.bufferData(gl.ARRAY_BUFFER, m.walls, gl.STATIC_DRAW); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 3, gl.FLOAT, false, 0, 0); } }
     const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, m.indices, gl.STATIC_DRAW);
     // The wireframe: every triangle's edges, once each.
     const seen = new Set(), E = []; for (let i = 0; i < m.indices.length; i += 3) for (let k = 0; k < 3; k++) { const a = m.indices[i + k], b = m.indices[i + (k + 1) % 3], key = a < b ? a * 4294967296 + b : b * 4294967296 + a; if (!seen.has(key)) { seen.add(key); E.push(a, b); } }
     const evao = gl.createVertexArray(); gl.bindVertexArray(evao); gl.bindBuffer(gl.ARRAY_BUFFER, vb); attribs(V.wf); const eb = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, eb); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(E), gl.STATIC_DRAW); gl.bindVertexArray(null);
-    V.mesh = { vao, vb, ib, eb, evao, count: m.indices.length, edges: E.length };
+    V.mesh = { vao, vb, ib, eb, evao, wb, count: m.indices.length, edges: E.length };
   }
   const mul = (a, b) => { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3]; return o; };
   function inverse(m) { // of a 4 × 4, by cofactors

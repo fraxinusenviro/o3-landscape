@@ -146,3 +146,49 @@ test('carried: the page, the game pages, the island worker and the cache all hav
   assert.match(read('layers.js'), /OzoneBuildLab\.placed\(\)/); assert.match(read('buildlab.js'), /SH\.register\(\{ id: 'buildlab'/);
   assert.ok(read('islandview.js').includes("['massing',"));
 });
+
+/* 4.9: a pitched roof's anatomy, a house's walls laid out in bays, and faces wound the way they look. */
+test('roof anatomy: nothing at 0, eaves and rakes with depth at 1, the rest at 2; a building\'s own measures', () => {
+  const b = { id: 'h', rings: [[[0, 0], [12, 0], [12, 8], [0, 8], [0, 0]]], height: 7, roof: 'plain' }, tri = (o, opts) => O.buildMesh([{ ...b, ...o }], () => 0, opts);
+  for (const build of ['gable', 'hip', 'gambrel', 'shed', 'complex']) { const ring = build === 'complex' ? [[[0, 0], [12, 0], [12, 4], [7, 4], [7, 8], [0, 8], [0, 0]]] : b.rings;
+    const m0 = tri({ build, rings: ring }), m0b = tri({ build, rings: ring }, { roofDetail: 0 }), m1 = tri({ build, rings: ring }, { roofDetail: 1 }), m2 = tri({ build, rings: ring }, { roofDetail: 2 });
+    assert.deepEqual(m0.verts, m0b.verts, build + ': no detail asked is none'); assert.equal(m0.roofDetail, 0); assert.equal(m2.roofDetail, 2);
+    assert.ok(m1.indices.length > m0.indices.length, build + ': level 1 adds'); assert.ok(m2.indices.length >= m1.indices.length); assert.ok(m1.indices.length / 3 < 70, build + ': level 1 is lean, ' + m1.indices.length / 3); sound(m1, build); sound(m2, build); }
+  // A fascia hangs from the eave by its depth; the eave stands out by its overhang.
+  const own = tri({ build: 'gable', roofTrim: { eave: .6, rake: .3, fascia: .25, style: 'boxed', gutters: false } }, { roofDetail: 1 }); let out = 0, lowTrim = Infinity, lowRoof = Infinity;
+  for (let i = 0; i < own.verts.length; i += own.stride) { const part = own.verts[i + 9]; if (part === 2 || part === 3) { out = Math.max(out, -own.verts[i + 2]); lowRoof = Math.min(lowRoof, own.verts[i + 1]); } if (part === 4 && own.verts[i + 1] > 3) lowTrim = Math.min(lowTrim, own.verts[i + 1]); }
+  assert.ok(Math.abs(out - .6) < 1e-4, 'the eave overhang asked for: ' + out); assert.ok(lowTrim < lowRoof - .24 && lowTrim > lowRoof - .5, 'fascia and returns below the eave');
+  // Open eaves show their rafters, and a gutter has its downspout to the ground.
+  assert.ok(tri({ build: 'gable', roofTrim: { style: 'open', gutters: false } }, { roofDetail: 2 }).indices.length > tri({ build: 'gable', roofTrim: { style: 'boxed', gutters: false } }, { roofDetail: 2 }).indices.length + 100);
+  const gut = tri({ build: 'gable', roofTrim: { style: 'boxed', gutters: true } }, { roofDetail: 2 }); let foot = Infinity; for (let i = 0; i < gut.verts.length; i += gut.stride) if (gut.verts[i + 9] === 3 && Math.abs(gut.verts[i + 6] - .2) < .01) foot = Math.min(foot, gut.verts[i + 1]); assert.ok(foot < .1, 'a downspout reaches the ground');
+  // What a mesh can afford: all of it for a town, the eaves for a city, none for a metropolis.
+  assert.deepEqual(O.detailFor(300), { roofDetail: 2, walls: true }); assert.deepEqual(O.detailFor(3000), { roofDetail: 1, walls: true }); assert.deepEqual(O.detailFor(13000), { roofDetail: 0, walls: false });
+  // The lab's settings reach the building, and turn with it.
+  const g = B.generate({ type: 'house', seed: 2 }).buildings[0]; assert.equal(g.roofTrim.style, 'open'); assert.equal(g.roofTrim.eave, .6); assert.deepEqual(g.front, [0, -1]);
+  const t = B.place(B.generate({ type: 'townhouse', seed: 2 }).buildings, 0, 0, Math.PI / 2); assert.ok(Math.abs(t[0].front[0] - 1) < 1e-9 && Math.abs(t[0].front[1]) < 1e-9); assert.ok(Math.abs(t[1].party[0][1] + 1) < 1e-9);
+});
+
+test('walls laid out: a house\'s walls say where they begin and end, a party wall is shut, the street wall has the door', () => {
+  const b = { id: 'h', rings: [[[0, 0], [12, 0], [12, 8], [0, 8], [0, 0]]], height: 7, build: 'gable', roof: 'plain', front: [0, -1], party: [[1, 0]] };
+  assert.equal(O.buildMesh([b], () => 0).walls, undefined, 'not unless asked');
+  const m = O.buildMesh([b], () => 0, { walls: true }); assert.equal(m.walls.length / 3, m.verts.length / m.stride); assert.equal(m.stride, 13);
+  const seen = new Map(); for (let i = 0; i < m.verts.length / 13; i++) { const part = m.verts[i * 13 + 9], w = [m.walls[i * 3], m.walls[i * 3 + 1], m.walls[i * 3 + 2]]; if (part !== 0) { assert.deepEqual(w, [0, 0, 0], 'only walls carry it'); continue; } seen.set(Math.round(m.verts[i * 13 + 3]) + ',' + Math.round(m.verts[i * 13 + 5]), w); }
+  assert.equal(seen.size, 4); const f = seen.get('0,-1'), back = seen.get('0,1'), shut = seen.get('1,0'), end = seen.get('-1,0');
+  assert.ok(Math.abs(f[0] - 6) < 1e-6 && Math.abs(f[1] + 6) < 1e-6, 'the street wall: its middle along it, and half its length'); assert.ok(f[2] % 1 >= .5 && back[2] % 1 < .5, 'the door is on the street wall');
+  assert.ok(Math.floor(f[2]) / 50 > 2.5, 'its top above the floor'); assert.equal(Math.floor(shut[2]), 0, 'a party wall has no room for an opening');
+  assert.ok(end[2] % 1 > .01 && end[2] % 1 < .45 && Math.abs(end[1] + 4) < 1e-6, 'a gable wall carries its rise');
+  // The shader reads it, and every host hands it over.
+  const BK = require('../buildings.js'); assert.match(BK.GLSL, /vec3 bkWall=vec3\(0\.\);/); assert.match(BK.GLSL, /bool own=house&&bkWall\.y<-\.1;/); assert.ok(!/`/.test(BK.GLSL));
+  for (const [file, re] of [['layers.js', /bkWall=vWall;/], ['buildlab.js', /bkWall=vWall;/], ['islandflight.js', /bkWall=marks;/]]) assert.match(read(file), re, file);
+  assert.match(read('islandflight.js'), /HRDEMOsm\.detailFor\(g\.buildings\.length\)/); assert.match(read('layers.js'), /HRDEMOsm\.detailFor\(all\.length\)/);
+});
+
+test('every wall and roof face is wound the way its normal points', () => {
+  // osm.js's own walls and faces (the curved and stepped surfaces of buildforms.js index themselves, and are not held to this yet).
+  const plain = (build) => [{ id: 'p' + build, rings: [[[0, 0], [12, 0], [12, 8], [0, 8], [0, 0]]], height: 7, build, roof: 'plain' }];
+  for (const [id, L] of [['townhouse', B.generate({ type: 'townhouse', seed: 5 }).buildings], ['house', B.generate({ type: 'house', seed: 5 }).buildings], ...['gable', 'hip', 'gambrel', 'shed'].map((f) => [f, plain(f)])]) { const m = O.buildMesh(L, () => 0, { roofDetail: 2 }), V = m.verts, S = m.stride; let n = 0, bad = 0;
+    for (let i = 0; i < m.indices.length; i += 3) { const [a, b, c] = [m.indices[i] * S, m.indices[i + 1] * S, m.indices[i + 2] * S], part = V[a + 9]; if (part > 4) continue;
+      const ux = V[b] - V[a], uy = V[b + 1] - V[a + 1], uz = V[b + 2] - V[a + 2], vx = V[c] - V[a], vy = V[c + 1] - V[a + 1], vz = V[c + 2] - V[a + 2], gx = uy * vz - uz * vy, gy = uz * vx - ux * vz, gz = ux * vy - uy * vx, l = Math.hypot(gx, gy, gz); if (l < 1e-6) continue;
+      n++; if ((gx * V[a + 3] + gy * V[a + 4] + gz * V[a + 5]) / l < .5) bad++; }
+    assert.ok(n > 20, id); assert.equal(bad, 0, id + ': ' + bad + ' of ' + n + ' faces turned away from their normals'); }
+});

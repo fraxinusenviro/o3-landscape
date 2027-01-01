@@ -4,6 +4,33 @@ Newest first. Each entry is `version: title, subtitle`, as on its commit.
 
 <!-- NEW: the next entry goes here, above the last -->
 
+## 4.9.0: roofs with anatomy, and a house's windows in bays
+
+A pitched roof was a sheet laid on the walls, and a house's windows fell where the world's own grid put them: against a corner,
+through a gable's roof line. Both are now set out from the building.
+
+- **Roof anatomy** (`osm.js`, the gable, hip, gambrel and shed forms, and the hipped roof of an L- or T-plan). The roof has depth
+  at its edges: a fascia along each eave and its soffit (boxed and level, or open to the decking), bargeboards up each gable,
+  and cornice returns where the two meet. Fuller: the soffit under the rakes, a frieze board, ridge and hip caps, gutters with
+  downspouts to the ground, rafter tails under an open eave, a chimney's crown and pots. Eave overhang 0.30 to 0.65 m, gable
+  overhang 0.15 to 0.40 m, fascia 0.15 to 0.25 m, by the building's seed; or its own (`b.roofTrim`).
+- **How much a mesh carries** (`HRDEMOsm.detailFor`). A city is one mesh, with no nearer and farther in it yet, so the detail goes by
+  its size: all of it up to 900 buildings, the eaves, rakes and returns (about 40 triangles a house) up to 6,000, and the plain
+  sheet beyond (a metropolis is as it was). The story's city of Pigeon City, at 1,736 buildings, has the eaves and rakes.
+- **A house's walls in bays** (`osm.js` walls, `buildings.js` bkWall). Each wall tells the shader where it begins and ends. Its
+  windows are set out from its middle, 0.8 m clear of its corners, in bays about 2.5 m wide, on the same centrelines on every
+  floor; a row that would not clear the eaves is left out; a gable has the rows that fit under its roof line and one smaller
+  window above them, where there is room for it and its trim. Windows have a casing, a head with its drip cap and a sill.
+- **Doors and party walls.** The Building Lab's houses have a door on the street wall (the middle bay, or the first of two), and
+  the walls between row houses have no openings. Cities' houses have neither yet: they do not say which wall is the street's.
+- **Building Lab**: a new group, Eaves and drainage (boxed or open eaves, eave and gable overhang, fascia depth, gutters, the
+  entrance). Town houses have boxed eaves and returns; the Timber house open eaves with rafter tails.
+- **Fixed: half the houses in Studio were lit from inside.** A wall or roof face was wound by the order of its corners, not the
+  way it faces, and Studio (and the lab) turn a back face's normal round: such walls took the light of the far side. Faces are
+  now wound the way they look.
+- **Not in this**: roof lines of `buildforms.js` (saltbox, dormered, mansard and the rest) have no anatomy yet; blocks keep their
+  windows on the grid; there is no detail by distance.
+
 ## 4.8.1: the skateboard, ridden properly
 
 - **The tricks are seen.** In the game an ollie, a flip, a grab or a grind was drawn in the pose of one who jumps on foot, facing ahead, with the

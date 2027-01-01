@@ -86,6 +86,14 @@
     ['devilled-eggs', 'Sin City', 'Devilled Eggs', 'Go on. Have six.'],
     ['pickles', 'Dill Bros.', 'Pickles', 'Brine of duty']
   ];
+  const LOCAL_FAVOURITES = [
+    ['gus-cod-cakes', 'Gus’s', 'Cod Cakes', 'No bones about it'],
+    ['dot-ham-cake', 'Dot’s', 'Ham Cake', 'Make a wish'],
+    ['ko-kimchi-dog', 'Mrs. Ko’s', 'Kimchi Dog', 'It bites back'],
+    ['eddie-berry-float', 'Eddie’s', 'Berry Float', 'Two straws'],
+    ['pearl-devilled-eggs', 'Pearl’s', 'Devilled Eggs', 'Heaven help you'],
+    ['sal-sardine-toast', 'Sal’s', 'Sardine Toast', 'Catch the bus']
+  ];
   const CLINICS = [
     ['alkaptonuria', 'The HGA Clinic', 'Alkaptonuria', 'Nitisinone'],
     ['wilson-disease', 'Heavy Metal Clinic', 'Wilson Disease', 'Copper chelation'],
@@ -98,9 +106,9 @@
   function framed(C, seed) {
     const q = seeded(seed * 104729 + 5), half = (L) => deal(L.map((_, i) => i), q).slice(0, L.length / 2), art = (L, k) => { const N = deal(PAINTED[k], q); half(L).forEach((i, n) => (L[i].file = 'art-' + k + '-' + N[n])); }, ads = (L, k) => half(L).forEach((i) => (L[i].file = 'ad-' + k + '-' + L[i].kind + '-' + (q() < .5 ? 1 : 2)));
     art(C.artWide, 'wide'); art(C.artTall, 'tall'); ads(C.adWide, 'wide'); ads(C.adTall, 'tall'); half(C.marks).forEach((i) => (C.marks[i].file = 'sign-' + slug(C.marks[i].word)));
-    // Reuse two file slots after the other sheets are dealt so their seeds stay stable.
+    // Reuse three file slots after the other sheets are dealt so their seeds stay stable.
     const slots = deal(C.adWide.filter((a) => a.file), q);
-    [FOOD, CLINICS].forEach((list, i) => {
+    [FOOD, CLINICS, LOCAL_FAVOURITES].forEach((list, i) => {
       const [kind, maker, what, say] = pick(list, q);
       Object.assign(slots[i], { kind, maker, what, say, file: 'ad-wide-' + kind + '-1', textOnly: true });
     });

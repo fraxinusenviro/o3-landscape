@@ -34,17 +34,18 @@ test('the file is on every page that has cities, and is kept for when there is n
   for (const f of ['index.html', 'games/pigeoncity/index.html', 'games/deadfall/index.html', 'games/acornalley/index.html', 'games/botanyblast/index.html']) { const s = read(f); assert.ok(s.indexOf('src="cityart.js"') > 0 && s.indexOf('src="cityart.js"') < s.indexOf('src="cityworks.js"'), f); } assert.ok(read('sw.js').includes("'./cityart.js'")); assert.ok(BK.SKIN.poster);
 });
 
-test('wide ads rotate one food and one clinic per city and reach all twelve files', () => {
+test('wide ads rotate one food, clinic and local favourite per city and reach all eighteen files', () => {
   const food = ['ham', 'sardines', 'kimchi', 'ham-cake', 'devilled-eggs', 'pickles'];
+  const locals = ['gus-cod-cakes', 'dot-ham-cake', 'ko-kimchi-dog', 'eddie-berry-float', 'pearl-devilled-eggs', 'sal-sardine-toast'];
   const clinics = ['alkaptonuria', 'wilson-disease', 'cystinuria', 'gaucher-disease', 'pku', 'acromegaly'];
   const seen = new Set();
   for (let seed = 1; seed <= 100; seed++) {
     const ads = A.choose(seed).adWide.filter((a) => a.textOnly);
-    for (const list of [food, clinics]) assert.equal(ads.filter((a) => list.includes(a.kind)).length, 1);
+    for (const list of [food, clinics, locals]) assert.equal(ads.filter((a) => list.includes(a.kind)).length, 1);
     for (const ad of ads) {
       assert.ok(fs.existsSync(path.join(__dirname, '..', 'textures/cityart', ad.file + '.webp')));
       seen.add(ad.kind);
     }
   }
-  assert.deepEqual(seen, new Set([...food, ...clinics]));
+  assert.deepEqual(seen, new Set([...food, ...clinics, ...locals]));
 });

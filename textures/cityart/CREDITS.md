@@ -137,3 +137,9 @@ All paths are relative to the repository root. Original denotes new project artw
 | textures/cityart/ad-wide-kimchi-1.webp | Original illustrated billboard and lettering generated with OpenAI, exported with ImageMagick | Original project artwork |
 | textures/cityart/ad-wide-pickles-1.webp | Original illustrated billboard and lettering generated with OpenAI, exported with ImageMagick | Original project artwork |
 | textures/cityart/ad-wide-sardines-1.webp | Original illustrated billboard and lettering generated with OpenAI, exported with ImageMagick | Original project artwork |
+| textures/cityart/ad-wide-dot-ham-cake-1.webp | Local Favourites portrait and lettering generated with OpenAI, exported with ImageMagick | Original project artwork |
+| textures/cityart/ad-wide-eddie-berry-float-1.webp | Local Favourites portrait and lettering generated with OpenAI, exported with ImageMagick | Original project artwork |
+| textures/cityart/ad-wide-gus-cod-cakes-1.webp | Local Favourites portrait and lettering generated with OpenAI, exported with ImageMagick | Original project artwork |
+| textures/cityart/ad-wide-ko-kimchi-dog-1.webp | Local Favourites portrait and lettering generated with OpenAI, exported with ImageMagick | Original project artwork |
+| textures/cityart/ad-wide-pearl-devilled-eggs-1.webp | Local Favourites portrait and lettering generated with OpenAI, exported with ImageMagick | Original project artwork |
+| textures/cityart/ad-wide-sal-sardine-toast-1.webp | Local Favourites portrait and lettering generated with OpenAI, exported with ImageMagick | Original project artwork |

@@ -373,7 +373,7 @@ place; the land is shared out by niche (wet, dry, high, steep, coastal, warm), i
 place (`figure.js` reads and poses it; the globe draws it): the **Trail rider**, **Tung Tung Tung Sahur**
 (`figures/tung_sahur.glb`, a carved wooden log with a beater: 19 joints, about 36,000 triangles, drawn 2.2 m
 tall), the **Stormtrooper** (`figures/stormtrooper.glb`, 1.83 m tall), **Obi-Wan** (`figures/obi_wan.glb`, 1.82 m),
-**K-2SO** (`figures/k2so.glb`, 2.16 m) or the **Hooded character** (`figures/hooded.glb`, 1.8 m; see the explorer's Figure, below). The view is then from behind and above the figure, turning about its head, and is kept out of the terrain behind
+**K-2SO** (`figures/k2so.glb`, 2.16 m) the **Hooded character** (`figures/hooded.glb`, 1.8 m), the **Woman in denim** (`figures/denim_woman.glb`, 1.68 m), the **Man in a T-shirt** (`figures/adult_male.glb`, 1.8 m) or the **Skeleton** (`figures/skeleton.glb`, 1.75 m; see the explorer's Figure, below). The view is then from behind and above the figure, turning about its head, and is kept out of the terrain behind
 it; where you are — the terrain loaded, the grass, the working square — is where the figure stands. It turns to face the
 way it moves, and its walk is paced by the ground covered. Its materials are flat colours (a textured one is the mean
 of its texture), as in the explorer. **None** is the view from your own eyes. **Figure view** chooses how far

@@ -45,6 +45,14 @@
     // A hooded traveller in a cloak (CC BY 4.0, Ethan Cox: see README). Its file came with a Mixamo skeleton and one baked idle:
     // tools/pack-walker.py wrote its own Idle, Walk and Run in place of it and sorted it into six shades by colour. 10,000 triangles, 42 joints.
     hooded: { name: 'Hooded character', glb: 'figures/hooded.glb', height: 1.8, pace: 1.4, clips: { idle: 'Idle', walk: 'Walk', run: 'Run' } },
+    // Three that came with no skeleton (all CC BY 4.0: see README and About ▸ Model credits), given one by tools/rig-rigid.py from
+    // a joint list in tools/rigs/, then their Idle, Walk and Run by pack-walker.py. A woman in a vest and jeans (Grauwolf), one
+    // fused mesh caught in mid-stride: `--stand` straightens her legs and sets her feet down before the gait is laid on.
+    denim: { name: 'Woman in denim', glb: 'figures/denim_woman.glb', height: 1.68, pace: 1.32, clips: { idle: 'Idle', walk: 'Walk', run: 'Run' } },
+    // A man in a T-shirt, jeans and trainers (iDuntthinkso), in separate pieces with his arms held out.
+    man: { name: 'Man in a T-shirt', glb: 'figures/adult_male.glb', height: 1.8, pace: 1.32, clips: { idle: 'Idle', walk: 'Walk', run: 'Run' } },
+    // A human skeleton (Diego Luján García): every bone goes whole to one joint, so nothing of it bends but at a joint.
+    skeleton: { name: 'Skeleton', glb: 'figures/skeleton.glb', height: 1.75, pace: 1.38, clips: { idle: 'Idle', walk: 'Walk', run: 'Run' } },
     surveyor: { name: 'Field surveyor', hidden: true },
   };
   const FIG = { id: 'surveyor', want: 'rider', models: {}, loading: {} };

@@ -41,7 +41,8 @@ test('its walk and run step left foot first from their lead, loop, and keep a fo
 // The figures added from Sketchfab (CC BY 4.0): Obi-Wan (a Biped skeleton given its clips) and K-2SO (no skeleton at all:
 // rigged rigidly by tools/rig-rigid.py), and the looser gait figure.js lays over every figure's clips while it moves.
 const load = (id) => { const sp = F.FIGURES[id], bb = fs.readFileSync(path.join(__dirname, '..', sp.glb)); return F.parse(sp, bb.buffer.slice(bb.byteOffset, bb.byteOffset + bb.byteLength)); };
-for (const [id, name, tall, author] of [['obiwan', 'Obi-Wan', 1.82, /luigielgamerprotasoepiclol/], ['k2so', 'K-2SO', 2.16, /mikmlonek/], ['sahur', 'Tung Tung Tung Sahur', 2.2, /Eks\.Art/], ['hooded', 'Hooded character', 1.8, /Ethan C/]]) {
+for (const [id, name, tall, author] of [['obiwan', 'Obi-Wan', 1.82, /luigielgamerprotasoepiclol/], ['k2so', 'K-2SO', 2.16, /mikmlonek/], ['sahur', 'Tung Tung Tung Sahur', 2.2, /Eks\.Art/], ['hooded', 'Hooded character', 1.8, /Ethan C/],
+  ['denim', 'Woman in denim', 1.68, /Grauwolf/], ['man', 'Man in a T-shirt', 1.8, /iDuntthinkso/], ['skeleton', 'Skeleton', 1.75, /Diego Luj/]]) {
   test(name + ' stands at its height on its feet, faces +z, credits its author, and walks and runs left foot first', async () => {
     const sp = F.FIGURES[id], bb = fs.readFileSync(path.join(__dirname, '..', sp.glb)), json = JSON.parse(bb.subarray(20, 20 + bb.readUInt32LE(12)).toString());
     assert.strictEqual(sp.name, name); assert.match(json.asset.extras.license, /CC-BY-4\.0/); assert.match(json.asset.extras.author, author);
@@ -53,7 +54,7 @@ for (const [id, name, tall, author] of [['obiwan', 'Obi-Wan', 1.82, /luigielgame
   });
 }
 test('the looser gait swings the arms further and holds them out from the body while walking; standing, it changes nothing', async () => {
-  for (const id of ['trooper', 'obiwan', 'k2so', 'sahur', 'hooded', 'rider']) {
+  for (const id of ['trooper', 'obiwan', 'k2so', 'sahur', 'hooded', 'denim', 'man', 'skeleton', 'rider']) {
     const M = await load(id), C = M.clips, J = (re) => joint(M, M.names.find((n) => re.test(n)));
     const pose = (amp, ph, loose) => { F.skin(M, [[C.idle, 0, 1 - amp], [C.walk, (ph + C.walk.lead) % 1 * C.walk.dur, amp]], false, null, loose ? { amp, run: 0, idle: C.idle, t: 0 } : null); return { l: J(/^(LeftHand|Hand_L)$/), r: J(/^(RightHand|Hand_R)$/) }; };
     F.skin(M, [[C.idle, 0, 1]]); const H = J(/^Head$/)[1] - J(/^(LeftFoot|Foot_L)$/)[1]; // the skeleton's own units (a skeleton may be drawn at 1/100)
@@ -70,7 +71,7 @@ test('every figure sits on the ATV: pelvis on the saddle, feet on the footboards
   const seat = { hip: [0, 1.145, -0.3], feet: [[0.43, 0.615, -0.045], [-0.43, 0.615, -0.045]], grips: [[0.385, 1.248, 0.205], [-0.385, 1.248, 0.205]], lean: 0.3, turn: [0, 0, 0, 1] };
   const drive = fs.readFileSync(path.join(__dirname, '../drive.js'), 'utf8'), globe = fs.readFileSync(path.join(__dirname, '../planetdrive.js'), 'utf8');
   for (const v of [seat.hip, seat.feet[0], seat.grips[0]]) { assert.ok(drive.includes(JSON.stringify(v).replace(/,/g, ', ')), 'drive.js seats on the same ATV: ' + v); assert.ok(globe.includes(JSON.stringify(v).replace(/,/g, ', ')), 'the globe seats on the same ATV: ' + v); }
-  for (const id of ['rider', 'trooper', 'obiwan', 'k2so', 'sahur', 'hooded']) {
+  for (const id of ['rider', 'trooper', 'obiwan', 'k2so', 'sahur', 'hooded', 'denim', 'man', 'skeleton']) {
     const M = await load(id), r = F.ride(M, 0, seat); assert.ok(r, id + ' can be seated');
     const at = (re) => { const i = M.names.findIndex((n) => re.test(n)); assert.ok(i >= 0, id + ' ' + re); return [0, 1, 2].map((c) => r.off[c] + r.k * M.world[i * 16 + 12 + c]); }, near = (a, b, tol, what) => assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < tol, id + ': ' + what + ' ' + a.map((x) => x.toFixed(3)) + ' vs ' + b);
     near(at(/^(LeftHand|Hand_L)$/), seat.grips[0], 0.01, 'left hand on its grip'); near(at(/^(RightHand|Hand_R)$/), seat.grips[1], 0.01, 'right hand on its grip');
@@ -115,4 +116,21 @@ test('shared walking pose plants the lower shoe and running retains an airborne 
     if (run) assert.ok(Math.max(...heights) > .02);
     else assert.equal(Math.max(...heights),0);
   }
+});
+
+// Three that came unrigged (4.11.0). The woman's file holds her in mid-stride, one foot ahead and a heel raised: pack-walker.py
+// --stand stands her up first. The skeleton's bones each go whole to one joint.
+test('the woman in denim stands with her feet side by side and both on the ground, and her pace is her stride', async () => {
+  const M = await load('denim'), C = M.clips, k = M.scale, sp = F.FIGURES.denim;
+  F.skin(M, [[C.idle, 0, 1]]); const l = joint(M, 'LeftFoot'), r = joint(M, 'RightFoot'), lt = joint(M, 'LeftToeBase'), rt = joint(M, 'RightToeBase');
+  assert.ok(Math.abs(l[2] - r[2]) * k < 0.03 && (l[0] - r[0]) * k > 0.1, 'feet side by side: ' + [l, r]); assert.ok(Math.abs(l[1] - r[1]) * k < 0.02 && Math.abs(lt[1] - rt[1]) * k < 0.02, 'both feet flat');
+  assert.ok(Math.abs(joint(M, 'LeftLeg')[2] - joint(M, 'RightLeg')[2]) * k < 0.03, 'knees side by side');
+  F.skin(M, [[C.walk, 0.25 * C.walk.dur, 1]], true); const reach = (joint(M, 'LeftFoot')[2] - joint(M, 'RightFoot')[2]) * k; assert.ok(Math.abs(2 * reach - sp.pace) < 0.15, 'pace ' + sp.pace + ' against ' + 2 * reach);
+});
+test('the three walk with the lower foot on the ground, and the skeleton bends only at its joints', async () => {
+  for (const id of ['denim', 'man', 'skeleton']) { const M = await load(id), k = M.scale; let lo = 1e9, hi = -1e9;
+    for (let q = 0; q < 16; q++) { F.skin(M, [[M.clips.walk, q / 16 * M.clips.walk.dur, 1]]); const y = (lowest(M) - M.foot) * k; lo = Math.min(lo, y); hi = Math.max(hi, y); }
+    assert.ok(lo > -0.04 && hi < 0.04, id + ': walking, the lower foot is on the ground: ' + lo + ' to ' + hi); }
+  const M = await load('skeleton'); let whole = 0; for (let v = 0; v < M.nv; v++) if (M.weight[v * 4] > 0.999) whole++;
+  assert.strictEqual(whole, M.nv, 'every vertex of the skeleton follows one joint'); assert.strictEqual(M.ranges.length, 1);
 });

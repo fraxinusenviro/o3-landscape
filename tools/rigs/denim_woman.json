@@ -1,0 +1,242 @@
+{
+ "about": "\"Casual Denim and Blac\" (Sketchfab, Grauwolf, CC BY 4.0; generated with Meshy): one fused mesh with no skeleton, caught in mid-stride with the right leg forward, the left heel raised and the feet in one line. Joint positions read off the mesh by slicing it by height. Scene coordinates (Y up, the model facing +z, +x its left), as the file's root matrix places the mesh, 1.65 units tall. tools/pack-walker.py --stand stands it up before the gait is laid on.",
+ "metric": "surface",
+ "blend": 0.03,
+ "component": 0,
+ "facing": 0.08,
+ "joints": [
+  {
+   "name": "Hips",
+   "parent": null,
+   "pos": [
+    0.0,
+    0.92,
+    0.065
+   ],
+   "radius": 0.125,
+   "tail": [
+    0.0,
+    0.82,
+    0.065
+   ]
+  },
+  {
+   "name": "Spine",
+   "parent": "Hips",
+   "pos": [
+    0.0,
+    1.0,
+    0.075
+   ],
+   "radius": 0.115
+  },
+  {
+   "name": "Spine1",
+   "parent": "Spine",
+   "pos": [
+    0.003,
+    1.13,
+    0.08
+   ],
+   "radius": 0.115
+  },
+  {
+   "name": "Neck",
+   "parent": "Spine1",
+   "pos": [
+    0.003,
+    1.37,
+    0.055
+   ],
+   "radius": 0.05
+  },
+  {
+   "name": "Head",
+   "parent": "Neck",
+   "pos": [
+    0.0,
+    1.44,
+    0.07
+   ],
+   "radius": 0.1,
+   "tail": [
+    -0.008,
+    1.6,
+    0.09
+   ]
+  },
+  {
+   "name": "LeftArm",
+   "parent": "Spine1",
+   "pos": [
+    0.15,
+    1.33,
+    0.04
+   ],
+   "radius": 0.045
+  },
+  {
+   "name": "LeftForeArm",
+   "parent": "LeftArm",
+   "pos": [
+    0.188,
+    1.06,
+    0.045
+   ],
+   "radius": 0.04
+  },
+  {
+   "name": "LeftHand",
+   "parent": "LeftForeArm",
+   "pos": [
+    0.202,
+    0.89,
+    0.16
+   ],
+   "radius": 0.04,
+   "tail": [
+    0.19,
+    0.76,
+    0.205
+   ]
+  },
+  {
+   "name": "RightArm",
+   "parent": "Spine1",
+   "pos": [
+    -0.135,
+    1.33,
+    0.04
+   ],
+   "radius": 0.045
+  },
+  {
+   "name": "RightForeArm",
+   "parent": "RightArm",
+   "pos": [
+    -0.152,
+    1.06,
+    -0.005
+   ],
+   "radius": 0.04
+  },
+  {
+   "name": "RightHand",
+   "parent": "RightForeArm",
+   "pos": [
+    -0.192,
+    0.85,
+    0.045
+   ],
+   "radius": 0.04,
+   "tail": [
+    -0.2,
+    0.71,
+    0.07
+   ]
+  },
+  {
+   "name": "LeftUpLeg",
+   "parent": "Hips",
+   "pos": [
+    0.085,
+    0.84,
+    0.06
+   ],
+   "radius": 0.075
+  },
+  {
+   "name": "LeftLeg",
+   "parent": "LeftUpLeg",
+   "pos": [
+    0.062,
+    0.5,
+    -0.045
+   ],
+   "radius": 0.065
+  },
+  {
+   "name": "LeftFoot",
+   "parent": "LeftLeg",
+   "pos": [
+    0.03,
+    0.125,
+    -0.24
+   ],
+   "radius": 0.05
+  },
+  {
+   "name": "LeftToeBase",
+   "parent": "LeftFoot",
+   "pos": [
+    0.034,
+    0.03,
+    -0.15
+   ],
+   "radius": 0.045
+  },
+  {
+   "name": "LeftToe_End",
+   "parent": "LeftToeBase",
+   "pos": [
+    0.034,
+    0.015,
+    -0.09
+   ],
+   "radius": 0.02,
+   "empty": true
+  },
+  {
+   "name": "RightUpLeg",
+   "parent": "Hips",
+   "pos": [
+    -0.08,
+    0.86,
+    0.065
+   ],
+   "radius": 0.075
+  },
+  {
+   "name": "RightLeg",
+   "parent": "RightUpLeg",
+   "pos": [
+    -0.045,
+    0.49,
+    0.15
+   ],
+   "radius": 0.065
+  },
+  {
+   "name": "RightFoot",
+   "parent": "RightLeg",
+   "pos": [
+    -0.004,
+    0.1,
+    0.135
+   ],
+   "radius": 0.05
+  },
+  {
+   "name": "RightToeBase",
+   "parent": "RightFoot",
+   "pos": [
+    0.0,
+    0.03,
+    0.24
+   ],
+   "radius": 0.045
+  },
+  {
+   "name": "RightToe_End",
+   "parent": "RightToeBase",
+   "pos": [
+    0.0,
+    0.02,
+    0.315
+   ],
+   "radius": 0.02,
+   "empty": true
+  }
+ ],
+ "islands": 0.12
+}

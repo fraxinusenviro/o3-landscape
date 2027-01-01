@@ -20,6 +20,10 @@ THE CLIPS     A gait written as angles in the figure's own axes (thigh swing, kn
 THE COLOURS   figure.js draws a flat colour per material, so the base-colour textures are read here instead: each
               triangle takes its texture's colour, triangles are sorted into a few shades (so dark trim on pale armour
               stays dark), and each shade is one material and one draw. The textures and UVs are then left out.
+STANDING      `--stand`, for a figure whose file holds it in mid-stride or some other pose (a scanned or generated person
+              given its skeleton by tools/rig-rigid.py): before the gait is laid on, each thigh and shin is turned to hang
+              straight down, each forearm too, each foot is set down as the flatter of the two is in the file, and the
+              toes are laid level. The points its feet touch the ground at are then taken from the soles as they stand.
 
 Needs numpy and Pillow. The input must be a single-file .glb with one skin and its geometry embedded.
 """
@@ -134,6 +138,8 @@ def main():
     ap.add_argument('--shades', type=float, nargs='*', default=[0.17, 0.38], help='the brightnesses (0–1) at which triangles are sorted into shades')
     ap.add_argument('--keys', type=int, default=32, help='keys in each clip')
     ap.add_argument('--kmeans', type=int, default=0, help='sort the triangles into this many shades by colour (k-means) instead of by brightness')
+    ap.add_argument('--corners', action='store_true', help="a triangle's colour is the middle one of its three corners' (not the mean with its centre): for a mesh thinned after it was unwrapped, whose triangles may span two patches of the texture")
+    ap.add_argument('--stand', action='store_true', help='the file holds the figure in a stride or a pose: stand it up first (legs and forearms straight down, feet flat)')
     a = ap.parse_args()
     data = open(a.src, 'rb').read()
     if data[:4] != b'glTF': sys.exit('not a .glb file')
@@ -187,7 +193,7 @@ def main():
     W = rest_world(above); pos = lambda k: W[byname[k]][:3, 3]
     # Turn it to face +z, +x its left, +y up; stand it on y = 0 at x = z = 0 (by its feet's joints).
     left = pos('LeftUpLeg') - pos('RightUpLeg'); up = pos('Head') - pos('Hips'); left /= np.linalg.norm(left); up -= left * (up @ left); up /= np.linalg.norm(up); fwd = np.cross(left, up)
-    turn = np.eye(4); turn[:3, :3] = np.array([left, up, fwd]); mid = turn[:3, :3] @ (pos('LeftFoot') + pos('RightFoot')) / 2; turn[0, 3], turn[2, 3] = -mid[0], -mid[2]
+    turn = np.eye(4); turn[:3, :3] = np.array([left, up, fwd]); mid = turn[:3, :3] @ ((pos('LeftUpLeg') + pos('RightUpLeg')) if a.stand else (pos('LeftFoot') + pos('RightFoot'))) / 2; turn[0, 3], turn[2, 3] = -mid[0], -mid[2]
     root = turn @ above
     lin = root[:3, :3]; sc = np.cbrt(np.linalg.det(lin)); rot = lin / sc
     if sc <= 0 or np.abs(rot @ rot.T - np.eye(3)).max() > 1e-4: sys.exit('the nodes above the skeleton shear or mirror it')
@@ -195,10 +201,23 @@ def main():
     leg = np.linalg.norm(pos('LeftUpLeg') - pos('LeftLeg')) + np.linalg.norm(pos('LeftLeg') - pos('LeftFoot'))
 
     # Arms from the bind pose to the sides: the turn taking shoulder→elbow to straight down (a little out from the body).
-    fix, G = {}, {}
+    # `--stand`: the legs and forearms too, and the feet set down (see the head of the file). A joint's fix is the turn, seen
+    # through the fixes above it, that takes its bone (already turned by them) to where it should point.
+    fix, G, aim = {}, {}, {}
     for sd, sg in (('Left', 1), ('Right', -1)):
-        d = pos(sd + 'ForeArm') - pos(sd + 'Arm'); fix[byname[sd + 'Arm']] = qbetween(d, [0, -1, 0])
-    for i in sub: G[i] = qmul(G[parent[i]] if i != top else ID, fix.get(i, ID))
+        aim[byname[sd + 'Arm']] = (pos(sd + 'ForeArm') - pos(sd + 'Arm'), [0, -1, 0])
+    if a.stand:
+        has = lambda *ks: all(k in byname for k in ks); pitch = lambda d: math.atan2(-d[1], math.hypot(d[0], d[2]))
+        flat = min([pitch(pos(sd + 'ToeBase') - pos(sd + 'Foot')) for sd in ('Left', 'Right') if has(sd + 'ToeBase')], default=0.0)  # the foot that is down shows how a foot stands
+        for sd in ('Left', 'Right'):
+            aim[byname[sd + 'UpLeg']] = (pos(sd + 'Leg') - pos(sd + 'UpLeg'), [0, -1, 0]); aim[byname[sd + 'Leg']] = (pos(sd + 'Foot') - pos(sd + 'Leg'), [0, -1, 0])
+            if has(sd + 'Hand'): aim[byname[sd + 'ForeArm']] = (pos(sd + 'Hand') - pos(sd + 'ForeArm'), [0, -1, 0])
+            if has(sd + 'ToeBase'): aim[byname[sd + 'Foot']] = (pos(sd + 'ToeBase') - pos(sd + 'Foot'), [0, -math.sin(flat), math.cos(flat)])
+            if has(sd + 'ToeBase', sd + 'Toe_End'): aim[byname[sd + 'ToeBase']] = (pos(sd + 'Toe_End') - pos(sd + 'ToeBase'), [0, 0, 1])
+    for i in sub:
+        gp = G[parent[i]] if i != top else ID
+        if i in aim: fix[i] = qmul(qmul(qconj(gp), qbetween(qmat(gp) @ aim[i][0], aim[i][1])), gp)
+        G[i] = qmul(gp, fix.get(i, ID))
     pq = lambda i: wq[parent[i]] if i != top else rootq
     def local_rot(i, R):  # the joint's rotation in its parent's frame, for a turn R in the figure's axes (see the head of the file)
         gp = G[parent[i]] if i != top else ID; e = qmul(qmul(qconj(gp), R), qmul(gp, fix.get(i, ID)))
@@ -215,7 +234,7 @@ def main():
     ibm = acc(skin['inverseBindMatrices']).astype(float).reshape(-1, 4, 4).transpose(0, 2, 1) if 'inverseBindMatrices' in skin else np.tile(np.eye(4), (len(skin['joints']), 1, 1))
     bone = np.array([W[j] @ ibm[k] for k, j in enumerate(skin['joints'])]); ground, top_y = 1e30, -1e30
     parts = {}  # shade → lists of (positions, normals, joints, weights, triangle colours) per triangle corner
-    kparts = []
+    kparts = []; geo = []
     for n in nodes:
         if 'mesh' not in n or 'skin' not in n: continue
         mesh = doc['meshes'][n['mesh']]
@@ -223,14 +242,15 @@ def main():
             at = pr['attributes']
             if pr.get('mode', 4) != 4 or 'JOINTS_0' not in at: continue
             P, Jn, Wt = acc(at['POSITION']).astype(float), acc(at['JOINTS_0']).astype(np.int64), acc(at['WEIGHTS_0']).astype(float)
-            ys = sum(Wt[:, k] * (np.einsum('nj,nj->n', bone[Jn[:, k]][:, 1, :3], P) + bone[Jn[:, k]][:, 1, 3]) for k in range(Jn.shape[1])); ground, top_y = min(ground, ys.min()), max(top_y, ys.max())
+            geo.append((P, Jn, Wt)); ys = sum(Wt[:, k] * (np.einsum('nj,nj->n', bone[Jn[:, k]][:, 1, :3], P) + bone[Jn[:, k]][:, 1, 3]) for k in range(Jn.shape[1])); ground, top_y = min(ground, ys.min()), max(top_y, ys.max())
             Nn = acc(at['NORMAL']).astype(float) if 'NORMAL' in at else np.zeros_like(P); ix = acc(pr['indices']).ravel().astype(np.int64) if 'indices' in pr else np.arange(len(P))
             mat = (doc.get('materials') or [{}])[pr.get('material', 0)]; pbr = mat.get('pbrMetallicRoughness', {}); base = lin2s(np.array(pbr.get('baseColorFactor', [1, 1, 1, 1])[:3], float))
             tx = pbr.get('baseColorTexture')
             if tx and 'TEXCOORD_0' in at:
                 im = images[doc['textures'][tx['index']]['source']]; uv = acc(at['TEXCOORD_0']).astype(float); h, w = im.shape[:2]
                 uvt = np.concatenate([uv[ix].reshape(-1, 3, 2), uv[ix].reshape(-1, 3, 2).mean(1, keepdims=True)], 1)  # the corners and the middle
-                col = im[(np.mod(uvt[..., 1], 1) * (h - 1)).astype(int), (np.mod(uvt[..., 0], 1) * (w - 1)).astype(int)].mean(1) * base
+                smp = im[(np.mod(uvt[..., 1], 1) * (h - 1)).astype(int), (np.mod(uvt[..., 0], 1) * (w - 1)).astype(int)]
+                col = (np.median(smp[:, :3], 1) if a.corners else smp.mean(1)) * base
             else: col = np.tile(base, (len(ix) // 3, 1))
             label = mesh.get('name', '') + ' ' + mat.get('name', '')
             if a.kmeans: kparts.append((P, Nn, Jn, Wt, ix, col)); continue
@@ -249,10 +269,28 @@ def main():
     # at its heel, its ball and its toe (points on the ground in the rest pose, carried by the foot and toe joints).
     hips = byname['Hips']; hp_inv = np.linalg.inv((W[parent[hips]] if hips != top else root)[:3, :3]); hips_t = np.array(nodes[hips].get('translation', [0, 0, 0]), float)
     touch = []
+    if a.stand:  # the figure as it stands (the fixes alone), and each sole's height there: the lowest of the vertices its foot carries
+        Ws = {}
+        for i in sub:
+            m = local(nodes[i])
+            if i in fix: m[:3, :3] = qmat(local_rot(i, ID)) * np.cbrt(np.linalg.det(m[:3, :3]))
+            Ws[i] = (Ws[parent[i]] if i != top else root) @ m
+        sbone = np.array([Ws[j] @ ibm[k] for k, j in enumerate(skin['joints'])]); at = {j: k for k, j in enumerate(skin['joints'])}; sole = {}
+        for sd in ('Left', 'Right'):
+            mine = [at[byname[k]] for k in (sd + 'Foot', sd + 'ToeBase', sd + 'Toe_End') if k in byname and byname[k] in at]; lo = 1e30
+            for P, Jn, Wt in geo:
+                sel = np.isin(Jn[np.arange(len(P)), Wt.argmax(1)], mine)
+                if sel.any(): lo = min(lo, sum(Wt[sel, k] * (np.einsum('nj,nj->n', sbone[Jn[sel, k]][:, 1, :3], P[sel]) + sbone[Jn[sel, k]][:, 1, 3]) for k in range(Jn.shape[1])).min())
+            sole[sd] = lo
+        print('  standing: soles at %.4f (left) and %.4f (right); the rest pose stands on %.4f' % (sole['Left'], sole['Right'], ground))
+        stood, Wt_ = (lambda k: Ws[byname[k]][:3, 3]), Ws; ground = min(sole.values())
+    else: stood, Wt_, sole = pos, W, {'Left': ground, 'Right': ground}
     for sd in ('Left', 'Right'):
+        pos, pos_, g = stood, pos, sole[sd]
         an, ball = pos(sd + 'Foot'), pos(sd + 'ToeBase') if sd + 'ToeBase' in byname else pos(sd + 'Foot') + [0, 0, 0.12 * leg]; tip = pos(sd + 'Toe_End') if sd + 'Toe_End' in byname else ball + (ball - an) * [0, 0, 0.5]
-        for joint, pt in ((sd + 'Foot', [an[0], ground, an[2] - 0.3 * (ball[2] - an[2])]), (sd + 'Foot', [ball[0], ground, ball[2]]), (sd + 'ToeBase' if sd + 'ToeBase' in byname else sd + 'Foot', [tip[0], ground, tip[2]])):
-            touch.append((byname[joint], np.linalg.inv(W[byname[joint]]) @ np.array([*pt, 1.0])))
+        for joint, pt in ((sd + 'Foot', [an[0], g, an[2] - 0.3 * (ball[2] - an[2])]), (sd + 'Foot', [ball[0], g, ball[2]]), (sd + 'ToeBase' if sd + 'ToeBase' in byname else sd + 'Foot', [tip[0], g, tip[2]])):
+            touch.append((byname[joint], np.linalg.inv(Wt_[byname[joint]]) @ np.array([*pt, 1.0])))
+        pos = pos_
     feet = sorted({i for i, _ in touch}); chain = []
     for i in feet:
         while i != top and i not in chain: chain.append(i); i = parent[i]

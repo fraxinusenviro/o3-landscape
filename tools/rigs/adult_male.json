@@ -1,0 +1,246 @@
+{
+ "about": "\"Mixed Adult Male\" (Sketchfab, iDuntthinkso, CC BY 4.0): a man in a T-shirt, jeans and trainers, in twelve separate pieces with no skeleton, standing with his arms held out and down. Joint positions read off the mesh by slicing it by height. Scene coordinates (Y up, the model facing +z, +x its left), as the file's root matrix places the mesh, about 8.77 units tall. The eyelash and tear cards are left out.",
+ "metric": "surface",
+ "blend": 0.2,
+ "component": 0.5,
+ "facing": 0.3,
+ "skip_materials": [
+  "Body",
+  "Material.001",
+  "challenger_eye_wetness"
+ ],
+ "joints": [
+  {
+   "name": "Hips",
+   "parent": null,
+   "pos": [
+    0,
+    4.55,
+    -0.08
+   ],
+   "radius": 0.7,
+   "tail": [
+    0,
+    4.05,
+    -0.08
+   ]
+  },
+  {
+   "name": "Spine",
+   "parent": "Hips",
+   "pos": [
+    0,
+    4.95,
+    -0.09
+   ],
+   "radius": 0.68
+  },
+  {
+   "name": "Spine1",
+   "parent": "Spine",
+   "pos": [
+    0,
+    5.8,
+    -0.13
+   ],
+   "radius": 0.68
+  },
+  {
+   "name": "Neck",
+   "parent": "Spine1",
+   "pos": [
+    0,
+    7.25,
+    -0.15
+   ],
+   "radius": 0.3
+  },
+  {
+   "name": "Head",
+   "parent": "Neck",
+   "pos": [
+    0,
+    7.65,
+    0.0
+   ],
+   "radius": 0.5,
+   "tail": [
+    0,
+    8.5,
+    0.12
+   ]
+  },
+  {
+   "name": "LeftArm",
+   "parent": "Spine1",
+   "pos": [
+    0.98,
+    6.68,
+    -0.25
+   ],
+   "radius": 0.28
+  },
+  {
+   "name": "LeftForeArm",
+   "parent": "LeftArm",
+   "pos": [
+    1.6,
+    5.25,
+    -0.32
+   ],
+   "radius": 0.22
+  },
+  {
+   "name": "LeftHand",
+   "parent": "LeftForeArm",
+   "pos": [
+    1.98,
+    4.5,
+    -0.12
+   ],
+   "radius": 0.2,
+   "tail": [
+    2.2,
+    3.78,
+    -0.05
+   ]
+  },
+  {
+   "name": "LeftUpLeg",
+   "parent": "Hips",
+   "pos": [
+    0.48,
+    4.4,
+    -0.08
+   ],
+   "radius": 0.42
+  },
+  {
+   "name": "LeftLeg",
+   "parent": "LeftUpLeg",
+   "pos": [
+    0.74,
+    2.4,
+    -0.25
+   ],
+   "radius": 0.33
+  },
+  {
+   "name": "LeftFoot",
+   "parent": "LeftLeg",
+   "pos": [
+    0.8,
+    0.62,
+    -0.27
+   ],
+   "radius": 0.3
+  },
+  {
+   "name": "LeftToeBase",
+   "parent": "LeftFoot",
+   "pos": [
+    0.93,
+    0.15,
+    0.45
+   ],
+   "radius": 0.28
+  },
+  {
+   "name": "LeftToe_End",
+   "parent": "LeftToeBase",
+   "pos": [
+    0.94,
+    0.1,
+    0.88
+   ],
+   "radius": 0.1,
+   "empty": true
+  },
+  {
+   "name": "RightArm",
+   "parent": "Spine1",
+   "pos": [
+    -0.98,
+    6.68,
+    -0.25
+   ],
+   "radius": 0.28
+  },
+  {
+   "name": "RightForeArm",
+   "parent": "RightArm",
+   "pos": [
+    -1.6,
+    5.25,
+    -0.32
+   ],
+   "radius": 0.22
+  },
+  {
+   "name": "RightHand",
+   "parent": "RightForeArm",
+   "pos": [
+    -1.98,
+    4.5,
+    -0.12
+   ],
+   "radius": 0.2,
+   "tail": [
+    -2.2,
+    3.78,
+    -0.05
+   ]
+  },
+  {
+   "name": "RightUpLeg",
+   "parent": "Hips",
+   "pos": [
+    -0.48,
+    4.4,
+    -0.08
+   ],
+   "radius": 0.42
+  },
+  {
+   "name": "RightLeg",
+   "parent": "RightUpLeg",
+   "pos": [
+    -0.74,
+    2.4,
+    -0.25
+   ],
+   "radius": 0.33
+  },
+  {
+   "name": "RightFoot",
+   "parent": "RightLeg",
+   "pos": [
+    -0.8,
+    0.62,
+    -0.27
+   ],
+   "radius": 0.3
+  },
+  {
+   "name": "RightToeBase",
+   "parent": "RightFoot",
+   "pos": [
+    -0.93,
+    0.15,
+    0.45
+   ],
+   "radius": 0.28
+  },
+  {
+   "name": "RightToe_End",
+   "parent": "RightToeBase",
+   "pos": [
+    -0.94,
+    0.1,
+    0.88
+   ],
+   "radius": 0.1,
+   "empty": true
+  }
+ ]
+}

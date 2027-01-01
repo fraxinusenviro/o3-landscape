@@ -59,7 +59,15 @@ and on a planet since 1.79 (`controls.js`; see the top of this file). In Studio'
   (`--kmeans 6`); one turn of its walk covers 1.40 m. Model: "Male Hooded Character - IDLE [MESHY]" by Ethan Cox
   (sketchfab.com/EthanfromEngland), CC BY 4.0, from
   sketchfab.com/3d-models/male-hooded-character-idle-meshy-324bb454193f41e9b46e286a06a5a5f9 (mesh and textures generated with
-  Meshy); changed here as described. Credits for these models are in **About OZONE
+  Meshy); changed here as described. Three more came with no skeleton at all and were given one the same way
+  (`tools/rigs/denim_woman.json`, `adult_male.json`, `skeleton.json`): the **Woman in denim** (`figures/denim_woman.glb`,
+  1.68 m; "Casual Denim and Blac" by Grauwolf, sketchfab.com/Grauwolf), the **Man in a T-shirt** (`figures/adult_male.glb`,
+  1.8 m; "Mixed Adult Male" by iDuntthinkso, sketchfab.com/iduntthinkso) and the **Skeleton** (`figures/skeleton.glb`,
+  1.75 m; "Skeleton" by Diego Luján García, sketchfab.com/diegoluga), all CC BY 4.0. For a fused skin a joint list may also
+  count a bone the surface faces as further off (`facing`: a hand against the hip stays the hand's), hand stray patches to
+  their neighbours' joint (`islands`) and leave materials out (`skip_materials`). The woman's file holds her in mid-stride:
+  `pack-walker.py --stand` straightens the legs and forearms and sets the feet flat before the gait is laid on, and
+  `--corners` reads each triangle's colour at its corners only. The skeleton's bones each follow one joint. Credits for these models are in **About OZONE
   and model credits** (Studio menu, and the help screen), listed in `credits.js`.
   **A looser gait** (`figure.js`, `swingMore` and `spread`): every rigged figure's walk and run are played with more swing —
   each upper arm's, forearm's, thigh's and shin's rotation away from its idle pose is enlarged (arms by 40 % walking and 30 %

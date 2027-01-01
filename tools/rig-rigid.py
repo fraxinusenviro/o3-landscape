@@ -5,6 +5,12 @@
     python3 tools/pack-walker.py /tmp/k2so_rigged.glb figures/k2so.glb --height 2.16 --kmeans 7
     python3 tools/rig-rigid.py tung_tung_tung_sahur.glb tools/rigs/tung_sahur.json /tmp/sahur_rigged.glb
     python3 tools/pack-walker.py /tmp/sahur_rigged.glb figures/tung_sahur.glb --height 2.2 --kmeans 8
+    python3 tools/rig-rigid.py casual_denim_and_blac.glb tools/rigs/denim_woman.json /tmp/denim_rigged.glb --cell 0.0085
+    python3 tools/pack-walker.py /tmp/denim_rigged.glb figures/denim_woman.glb --height 1.68 --kmeans 12 --stand --corners
+    python3 tools/rig-rigid.py mixed_adult_male.glb tools/rigs/adult_male.json /tmp/male_rigged.glb --cell 0.025
+    python3 tools/pack-walker.py /tmp/male_rigged.glb figures/adult_male.glb --height 1.8 --kmeans 12 --corners
+    python3 tools/rig-rigid.py skeleton.glb tools/rigs/skeleton.json /tmp/skeleton_rigged.glb --cell 0.03
+    python3 tools/pack-walker.py /tmp/skeleton_rigged.glb figures/skeleton.glb --height 1.75 --kmeans 1
 
 A rigid machine needs no smooth skin: each piece belongs to one joint. The skeleton is given by a small file (tools/rigs/):
 each joint's name (the Mixamo names pack-walker writes its gait for: Hips, Spine, LeftUpLeg, LeftLeg, LeftFoot, LeftArm …),
@@ -22,7 +28,12 @@ OPTIONS      (in the rig file; none of them changes a rig that does not use them
                bends at a knee instead of tearing. A joint's `rigid` keeps it out of any sharing; `empty` gives it no
                vertices; `ymin` / `ymax` give it none below / above a height. `force: [{joint, from, to, radius}]` gives
                every vertex within a capsule to one joint, whatever is nearer (a held tool fused to the hand).
-               `component: 0` turns off the small-piece rule.
+               `component: 0` turns off the small-piece rule. `facing: d` counts a bone as d further from a vertex
+               whose surface faces it (the side of a hand held against the hip is the hand's, and the cloth under it the
+               hip's, though each is as near the other's bone). `islands: e` (needs scipy) then looks at each patch
+               of one joint's vertices, joined through the mesh: a patch smaller than e across that is not its joint's
+               largest goes to the joint most of its neighbours have. `skip_materials: [names]` leaves those materials out
+               (eyelash and tear cards, drawn see-through in the file, which a flat shade would make solid).
 THE DETAIL   `--cell` merges the vertices of one joint that fall in one cell of a grid (model units) and drops the triangles
              that collapse — a figure is skinned on the processor every frame.
 THE OUTPUT   one skinned mesh under the skeleton, every primitive keeping its base-colour texture and coordinates (which
@@ -104,6 +115,7 @@ def main():
         for pr in doc['meshes'][n['mesh']]['primitives']:
             if pr.get('mode', 4) != 4: continue
             mat = (doc.get('materials') or [{}])[pr['material']] if 'material' in pr else {}
+            if mat.get('name') in rig.get('skip_materials', []): continue
             if rig.get('skip') == 'alpha0' and mat.get('pbrMetallicRoughness', {}).get('baseColorFactor', [1, 1, 1, 1])[3] == 0: continue
             at = pr['attributes']; P = acc(at['POSITION']).astype(float); P = P @ M[:3, :3].T + M[:3, 3]
             Nn = acc(at['NORMAL']).astype(float) @ Nm.T if 'NORMAL' in at else np.zeros_like(P); Nn /= np.maximum(np.linalg.norm(Nn, axis=1, keepdims=True), 1e-12)
@@ -112,12 +124,18 @@ def main():
             prims.append({'P': P, 'N': Nn, 'UV': UV, 'ix': ix, 'material': pr.get('material')})
 
     # ---- the weights: nearest bone in radii (or past its surface); small pieces whole; forced capsules; blended bands
-    surface, blend = rig.get('metric') == 'surface', float(rig.get('blend', 0))
+    surface, blend, facing = rig.get('metric') == 'surface', float(rig.get('blend', 0)), float(rig.get('facing', 0))
+    def seg_near(P, a, b):
+        ab = b - a; L = ab @ ab
+        return a + (np.zeros(len(P)) if L < 1e-12 else np.clip((P - a) @ ab / L, 0, 1))[:, None] * ab
     rigid = [bool(j.get('rigid')) for j in J]
     kin = [{par[i]} - {-1} | {k for k in range(len(J)) if par[k] == i} for i in range(len(J))]  # a joint blends with its parent and children
     stats = {k: 0 for k in names}
     for pr in prims:
         P = pr['P']; D = np.stack([seg_dist(P, pos[i], tail[i]) - rad[i] if surface else seg_dist(P, pos[i], tail[i]) / rad[i] for i in range(len(J))], 1)
+        if facing > 0:  # a bone the surface faces is not the one inside it
+            for i in range(len(J)):
+                out_ = P - seg_near(P, pos[i], tail[i]); D[np.einsum('nj,nj->n', pr['N'], out_) < -0.2 * np.linalg.norm(out_, axis=1), i] += facing
         for i, j in enumerate(J):  # a joint that takes nothing, or nothing below / above a height
             if j.get('empty'): D[:, i] = np.inf
             if 'ymin' in j: D[P[:, 1] < j['ymin'], i] = np.inf
@@ -139,6 +157,27 @@ def main():
         forced = np.zeros(len(P), bool)
         for f in rig.get('force', []):  # a capsule whose vertices all go to one joint (a held tool fused to the hand)
             m = seg_dist(P, np.array(f['from'], float), np.array(f['to'], float)) < f['radius']; bone[m] = idx[f['joint']]; forced |= m
+        pr['bone'], pr['D'], pr['forced'] = bone, D, forced
+    if rig.get('islands'):  # stray patches, over the whole model (a file may cut one skin into several primitives)
+        from scipy.sparse import coo_matrix
+        from scipy.sparse.csgraph import connected_components
+        allP = np.concatenate([pr['P'] for pr in prims]); lab = np.concatenate([pr['bone'] for pr in prims]); base = np.cumsum([0] + [len(pr['P']) for pr in prims])
+        _, first, weld = np.unique(np.round(allP / 1e-5).astype(np.int64), axis=0, return_index=True, return_inverse=True); weld = weld.ravel(); wl = lab[first]; nw = len(first)
+        t = np.concatenate([weld[pr['ix'] + base[k]].reshape(-1, 3) for k, pr in enumerate(prims)]); e = np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]])
+        for _ in range(3):
+            same = wl[e[:, 0]] == wl[e[:, 1]]; _, comp = connected_components(coo_matrix((np.ones(same.sum()), (e[same, 0], e[same, 1])), (nw, nw)), directed=False)
+            size = np.bincount(comp); big = {b: np.bincount(comp[wl == b]).argmax() for b in np.unique(wl)}; lo = np.full((comp.max() + 1, 3), np.inf); hi = -lo
+            np.minimum.at(lo, comp, allP[first]); np.maximum.at(hi, comp, allP[first]); small = np.linalg.norm(hi - lo, axis=1) < rig['islands']
+            cross = e[~same]; moved = 0
+            for c in np.where(small)[0]:
+                if c == big[wl[np.argmax(comp == c)]]: continue
+                m = comp == c; nb = np.concatenate([wl[cross[m[cross[:, 0]], 1]], wl[cross[m[cross[:, 1]], 0]]])
+                if len(nb): wl[m] = np.bincount(nb).argmax(); moved += m.sum()
+            if not moved: break
+        lab = wl[weld]
+        for k, pr in enumerate(prims): keep = pr['forced']; pr['bone'] = np.where(keep, pr['bone'], lab[base[k]:base[k + 1]])
+    for pr in prims:
+        P, bone, D, forced = pr['P'], pr['bone'], pr['D'], pr['forced']
         jw = np.zeros((len(P), 4), np.int64); ww = np.zeros((len(P), 4)); jw[:, 0] = bone; ww[:, 0] = 1
         if blend > 0:  # near the border with its parent or a child, a vertex is shared: half and half on the border, none `blend` inside
             d0 = D[np.arange(len(P)), bone]

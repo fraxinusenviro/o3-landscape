@@ -4,6 +4,21 @@ Newest first. Each entry is `version: title, subtitle`, as on its commit.
 
 <!-- NEW: the next entry goes here, above the last -->
 
+## 4.11.0: three more to walk as: a woman in denim, a man in a T-shirt, and a skeleton
+
+- **Three new figures** on every Figure menu (the Studio's Move tab, the globe, the islands), each walking, running, standing and riding
+  as the others do: the **Woman in denim** (`figures/denim_woman.glb`, 1.68 m; "Casual Denim and Blac" by Grauwolf), the **Man in a
+  T-shirt** (`figures/adult_male.glb`, 1.8 m; "Mixed Adult Male" by iDuntthinkso) and the **Skeleton** (`figures/skeleton.glb`, 1.75 m;
+  "Skeleton" by Diego Luján García). All CC BY 4.0 from Sketchfab, credited under About ▸ Model credits (`credits.js`).
+- None of the three came with a skeleton to move it by. `tools/rig-rigid.py` gave each one from a joint list (`tools/rigs/denim_woman.json`,
+  `adult_male.json`, `skeleton.json`) and `tools/pack-walker.py` its idle, walk and run. The rig tool learned three things for them:
+  `facing` (a bone the surface faces is not the one inside it: a hand held against the hip stays the hand's), `islands` (a stray patch
+  of one joint's vertices goes to its neighbours' joint) and `skip_materials` (eyelash and tear cards left out).
+- The woman's file holds her in mid-stride, one foot ahead of the other and a heel raised. `pack-walker.py --stand` stands such a figure
+  up before the gait is laid on: legs and forearms straight down, feet set flat, and the ground taken from the soles as they then stand.
+  `--corners` takes a triangle's colour from its corners alone, for a mesh thinned after it was unwrapped.
+- As every figure, they are drawn in flat shades (twelve for the two people, one for the bones), not with their textures.
+
 ## 4.10.1: a proper fire engine, and vehicle damage on or off
 
 - **The fire brigade's engine** (`games/pigeoncity/elements.js`) is the photographed one of the streets' own cars (Comrade1280, CC BY 4.0,

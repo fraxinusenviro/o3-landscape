@@ -125,3 +125,15 @@ All paths are relative to the repository root. Original denotes new project artw
 | games/pigeoncity/art/plate-wild-table.webp | Generated hand-coloured etching study, cropped and compressed | Original project artwork |
 | games/pigeoncity/art/plate-wild-wings.webp | Generated hand-coloured etching study, cropped and compressed | Original project artwork |
 | docs/cityart/codex.webp | Montage of the listed project pictures | Original project artwork |
+| textures/cityart/ad-wide-acromegaly-1.webp | Original illustrated billboard and lettering generated with OpenAI, exported with ImageMagick | Original project artwork |
+| textures/cityart/ad-wide-alkaptonuria-1.webp | Original illustrated billboard and lettering generated with OpenAI, exported with ImageMagick | Original project artwork |
+| textures/cityart/ad-wide-cystinuria-1.webp | Original illustrated billboard and lettering generated with OpenAI, exported with ImageMagick | Original project artwork |
+| textures/cityart/ad-wide-gaucher-disease-1.webp | Original illustrated billboard and lettering generated with OpenAI, exported with ImageMagick | Original project artwork |
+| textures/cityart/ad-wide-pku-1.webp | Original illustrated billboard and lettering generated with OpenAI, exported with ImageMagick | Original project artwork |
+| textures/cityart/ad-wide-wilson-disease-1.webp | Original illustrated billboard and lettering generated with OpenAI, exported with ImageMagick | Original project artwork |
+| textures/cityart/ad-wide-devilled-eggs-1.webp | Original illustrated billboard and lettering generated with OpenAI, exported with ImageMagick | Original project artwork |
+| textures/cityart/ad-wide-ham-1.webp | Original illustrated billboard and lettering generated with OpenAI, exported with ImageMagick | Original project artwork |
+| textures/cityart/ad-wide-ham-cake-1.webp | Original illustrated billboard and lettering generated with OpenAI, exported with ImageMagick | Original project artwork |
+| textures/cityart/ad-wide-kimchi-1.webp | Original illustrated billboard and lettering generated with OpenAI, exported with ImageMagick | Original project artwork |
+| textures/cityart/ad-wide-pickles-1.webp | Original illustrated billboard and lettering generated with OpenAI, exported with ImageMagick | Original project artwork |
+| textures/cityart/ad-wide-sardines-1.webp | Original illustrated billboard and lettering generated with OpenAI, exported with ImageMagick | Original project artwork |

@@ -77,10 +77,34 @@
   /** The pictures that are files (docs/CITY_ART_ASSETS.md): textures/cityart/<name>.webp. Of the goods and the trades there is one for each. */
   const PAINTED = { wide: ['bridge', 'crows', 'lilies', 'marsh', 'neon', 'orchard', 'pair', 'rooftops', 'shoal', 'squall', 'swell', 'trawler'], tall: ['beacon', 'falls', 'fern', 'gull', 'heron', 'koi', 'pears', 'pigeon', 'poppies', 'rain', 'sails', 'spruce'] };
   const slug = (word) => word.toLowerCase().replace('é', 'e');
+  // Wide-only campaigns. The same copy is painted while the illustration loads.
+  const FOOD = [
+    ['ham', 'Hog & Sons', 'Ham', 'Pork in a suit'],
+    ['sardines', 'Pier 9', 'Sardines', 'Room for one more'],
+    ['kimchi', 'Auntie Ko', 'Kimchi', 'Still alive'],
+    ['ham-cake', 'The Deli', 'Ham Cake', 'Happy Meatday'],
+    ['devilled-eggs', 'Sin City', 'Devilled Eggs', 'Go on. Have six.'],
+    ['pickles', 'Dill Bros.', 'Pickles', 'Brine of duty']
+  ];
+  const CLINICS = [
+    ['alkaptonuria', 'The HGA Clinic', 'Alkaptonuria', 'Nitisinone'],
+    ['wilson-disease', 'Heavy Metal Clinic', 'Wilson Disease', 'Copper chelation'],
+    ['cystinuria', 'The Stone Office', 'Cystinuria', 'Alkali therapy'],
+    ['gaucher-disease', 'The Enzyme Depot', 'Gaucher Disease', 'Enzyme replacement'],
+    ['pku', 'The Bean Counter', 'PKU', 'Low-Phe diet'],
+    ['acromegaly', 'The Little Gland Co.', 'Acromegaly', 'Pituitary surgery']
+  ];
   /** Half of each kind, drawn from a stream of its own, so that what is painted is what it was. An advertisement is for the same goods either way. */
   function framed(C, seed) {
     const q = seeded(seed * 104729 + 5), half = (L) => deal(L.map((_, i) => i), q).slice(0, L.length / 2), art = (L, k) => { const N = deal(PAINTED[k], q); half(L).forEach((i, n) => (L[i].file = 'art-' + k + '-' + N[n])); }, ads = (L, k) => half(L).forEach((i) => (L[i].file = 'ad-' + k + '-' + L[i].kind + '-' + (q() < .5 ? 1 : 2)));
-    art(C.artWide, 'wide'); art(C.artTall, 'tall'); ads(C.adWide, 'wide'); ads(C.adTall, 'tall'); half(C.marks).forEach((i) => (C.marks[i].file = 'sign-' + slug(C.marks[i].word))); return C;
+    art(C.artWide, 'wide'); art(C.artTall, 'tall'); ads(C.adWide, 'wide'); ads(C.adTall, 'tall'); half(C.marks).forEach((i) => (C.marks[i].file = 'sign-' + slug(C.marks[i].word)));
+    // Reuse two file slots after the other sheets are dealt so their seeds stay stable.
+    const slots = deal(C.adWide.filter((a) => a.file), q);
+    [FOOD, CLINICS].forEach((list, i) => {
+      const [kind, maker, what, say] = pick(list, q);
+      Object.assign(slots[i], { kind, maker, what, say, file: 'ad-wide-' + kind + '-1', textOnly: true });
+    });
+    return C;
   }
   function files(sheet, seed = 1) {
     const kind = own(sheet), [n, m] = GRID[kind], L = choose(seed)[Object.keys(SHEETS).find((q) => SHEETS[q] === kind)].slice((sheet - kind) * n * m, (sheet - kind + 1) * n * m);
@@ -98,6 +122,16 @@
   const scheme = (P, q) => { const back = pick(P, q), b = bright(back), ink = b > .5 ? DARK : PALE, C = P.filter((c) => c !== back).sort((x, y) => Math.abs(bright(y) - b) - Math.abs(bright(x) - b)); return { back, ink, c: C[1] || C[0], d: C[0], e: C[2] || C[0] }; };
   function lines(g, text, w, most) { const out = ['']; for (const t of text.split(' ')) { const s = (out[out.length - 1] + ' ' + t).trim(); if (g.measureText(s).width > w && out[out.length - 1] && out.length < most) out.push(t); else out[out.length - 1] = s; } return out; }
   function paintAd(g, W, H, A) {
+    if (A.textOnly) {
+      g.fillStyle = '#ffedc6'; g.fillRect(0, 0, W, H);
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      [A.maker, A.what, A.say].forEach((line, i) => {
+        g.fillStyle = i === 1 ? '#88242b' : '#112440';
+        g.font = 'bold ' + H * (i === 1 ? .35 : .15) + 'px Arial,sans-serif';
+        g.fillText(line.toUpperCase(), W / 2, H * (.18 + i * .32), W * .9);
+      });
+      return;
+    }
     const q = seeded(A.seed), S = scheme(A.palette, q), wide = W > H, m = Math.min(W, H), ox = wide ? W * (A.left ? .24 : .77) : W * .5, oy = wide ? H * .48 : H * .53, size = wide ? H * .8 : W * .86;
     g.fillStyle = S.back; g.fillRect(0, 0, W, H); g.save(); g.fillStyle = g.strokeStyle = S.e;
     if (A.back === 'rays') { g.globalAlpha = .34; for (let i = 0; i < 12; i++) { const a = i * TAU / 12; g.beginPath(); g.moveTo(ox, oy); g.lineTo(ox + Math.cos(a) * W * 2, oy + Math.sin(a) * W * 2); g.lineTo(ox + Math.cos(a + .26) * W * 2, oy + Math.sin(a + .26) * W * 2); g.fill(); } } else if (A.back === 'dots') { g.globalAlpha = .3; for (let x = 0; x < W + 8; x += m * .11) for (let y = 0; y < H + 8; y += m * .11) { const r = m * .045 * clamp(1.3 - Math.hypot(x - ox, y - oy) / (m * 1.2), 0, 1); if (r > .4) D.oval(g, x, y, r, r, S.e); } } else if (A.back === 'split') { g.globalAlpha = .55; g.beginPath(); if (wide) { const k = A.left ? 0 : W; g.moveTo(k, 0); g.lineTo(W * (A.left ? .5 : .5), 0); g.lineTo(W * (A.left ? .4 : .62), H); g.lineTo(k, H); } else { g.moveTo(0, H * .3); g.lineTo(W, H * .22); g.lineTo(W, H * .8); g.lineTo(0, H * .86); } g.fill(); } else if (A.back === 'bars') { g.globalAlpha = .3; for (let i = 0; i < 9; i++) g.fillRect(0, H * i / 9, W, H / 18); } else if (A.back === 'glow') { const G = g.createRadialGradient(ox, oy, 0, ox, oy, m * .8); G.addColorStop(0, S.e); G.addColorStop(1, S.back); g.fillStyle = G; g.fillRect(0, 0, W, H); }

@@ -392,7 +392,7 @@
         const steep = Math.abs(s.speed) > .05 && up / Math.abs(s.speed) > 1.3; s.fall = { h, v: up, from: h, hop: true }; B.air = air(up > 1.2 ? 'launch' : 'drop'); B.air.h0 = h; B.air.vy = up; B.manual = null; B.hPrev = null; if (steep) s.speed = -Math.sign(s.speed) * Math.min(Math.abs(s.speed) * .5, .5 * PHYS.G / (2 * up)); if (up > 1.2) fx('skatepop', .5); return;
       }
       if (input.jump) { const v = pop(B, vy); s.fall = { h, v, from: h, hop: true }; B.air.h0 = h; B.air.vy = v; B.hPrev = null; s.events.push({ type: 'jump', x: s.x, z: s.z }); fx('skatepop', 1); return; }
-      const rough = on || s.aloft || here.free || here.kerb > 0 || here.road < 0 && here.paved ? 0 : here.road < 0 ? 1 : 2;
+      const rough = on || s.aloft || here.free || here.kerb > .12 || here.road < 0 && here.paved ? 0 : here.road < 0 ? 1 : 2;
       s.yaw += roll(B, { forward: I.fwd, steer: I.steer, fast: !!input.fast, slope, rough, pump: on }, dt) * dt; s.speed = B.v * Math.cos(th); B.hPrev = h; B.dtPrev = dt; B.onRide = on;
       // rolling backwards on the flat for a while: one looks round, and goes on that way (the eye comes round after)
       fakie = B.v < -.8 && Math.abs(slope) < .15 ? fakie + dt : 0; if (fakie > .7) { fakie = 0; B.v = -B.v; s.speed = -s.speed; s.yaw += PI; s.orbit = wrap((s.orbit || 0) - PI); swing = true; B.sw = swWas = !B.sw; face = wrap(face + PI); look = 0; }

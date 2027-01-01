@@ -150,8 +150,8 @@ const p = { seed: 4211, size: 1000, relief: 50, forest: 50, island: I.settings({
 test('a town has one skate park, on open ground, and every ramp has its top', () => {
   const parks = P.props.filter((q) => q.kind === 'skatepark'); assert.equal(parks.length, 1); const q = parks[0], again = WK.plan(I.generate(p)).props.filter((v) => v.kind === 'skatepark')[0]; assert.deepEqual([again.x, again.z, again.yaw], [q.x, q.z, q.yaw], 'the same town, the same park');
   const rides = P.props.filter((v) => SK.RIDES[v.kind]), B = P.blocks.filter((b) => b.ride); assert.equal(B.length, rides.length); assert.ok(B.every((b) => b.rings[0].length === 5 && b.height > 1 && b.works === b.ride.kind));
-  for (const b of g.buildings) assert.ok(Math.hypot(b.x - q.x, b.z - q.z) > 9, 'clear of the houses'); assert.equal(P.props.indexOf(q), P.props.length - 1, 'laid after all else: nothing else is moved by it');
-  const m = WK.chunk(g, Math.floor(q.x / WK.CHUNK), Math.floor(q.z / WK.CHUNK), { y: () => 0, foot: () => 0 }); assert.ok(m.indices.length / 3 < 14000 && m.verts.every(Number.isFinite));
+  for (const b of g.buildings) assert.ok(Math.hypot(b.x - q.x, b.z - q.z) > 9, 'clear of the houses'); const late = new Set(P.gardens); assert.equal(P.props.filter((v) => !late.has(v)).pop(), q, 'laid after all else: nothing else is moved by it');
+  const m = WK.chunk(g, Math.floor(q.x / WK.CHUNK), Math.floor(q.z / WK.CHUNK), { y: () => 0, foot: () => 0, plots: true }); assert.ok(m.indices.length / 3 < 14000 && m.verts.every(Number.isFinite));
 });
 test('on foot a ride is a slope and not a wall; to a car it is still a wall', () => {
   const S = T.surface(g, p), q = P.props.find((v) => v.kind === 'skatepark'), b = P.blocks.find((v) => v.ride && v.works === 'skatepark'), c = Math.cos(q.yaw), n = Math.sin(q.yaw), at = (x, z) => [q.x + x * c - z * n, q.z + x * n + z * c], base = S.sample(q.x, q.z).y, up = q.extra.lift;

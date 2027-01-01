@@ -104,11 +104,11 @@
     ['Architectural character',[['style','Style'],['massing','Building shape: corners, terraces, courts (%)'],['arch','Architecture seed',{number:1}],['density','Lot density (%)',{number:1}]]],
     ['Urban activity',[['pedestrians','Pedestrians (%)'],['traffic','Traffic (%)'],['transit','Public transit (%)'],['parking','Parking (%)'],['commerce','Commercial activity (%)'],['lighting','Street lighting (%)'],['rhythm','Follows the time of day',{check:1}]],
       'Seen in Travel: cars, buses and trams on the streets, people on the sidewalks, parked cars and car parks, street lamps. With the time of day on, the morning and evening rush come and go and the city lights up after dark (choose a sky look or set the Studio hour). These settings leave the streets and buildings as they are.'],
-    ['People and street furniture',[['manner','Most people here are'],['furniture','Street furniture (%)'],['wear','Litter, graffiti and empty buildings (%)'],['mayhem','Mayhem: how far things fly, and odd wildlife (%)'],['works','Power lines, substation, power plant and lagoons',{check:1}]],
+    ['People and street furniture',[['manner','Most people here are'],['furniture','Street furniture (%)'],['gardens','Gardens, for show and for the table (%)'],['wear','Litter, graffiti and empty buildings (%)'],['mayhem','Mayhem: how far things fly, and odd wildlife (%)'],['works','Power lines, substation, power plant and lagoons',{check:1}]],
       'On foot, go up to someone and press E (or tap Talk). Litter, graffiti and empty buildings brings the camps and those sleeping outdoors with it; at 0 there are none. Every city has all kinds of people; this sets which kind most of them are, or leaves it to chance.']];
   // Settings that change only what the city looks like or what goes on in it, not its streets and lots: they keep the
   // preset's name and the chosen square.
-  const ACTIVITY=new Set(['pedestrians','traffic','transit','parking','commerce','lighting','rhythm','furniture','works','manner','wear','mayhem']);
+  const ACTIVITY=new Set(['pedestrians','traffic','transit','parking','commerce','lighting','rhythm','furniture','gardens','works','manner','wear','mayhem']);
   const LABELS={setting:City?.SETTING_LABEL,pattern:City?.PATTERN_LABEL,centres:City?.CENTRE_LABEL,style:City?.STYLE_LABEL,manner:City?.MANNER_LABEL,founded:Object.fromEntries((City?.PERIODS||[]).map((p,i)=>[i,p.name]))};
   function buildPanels(){
     const box=$('cityPanels');if(!box||!City||box.childElementCount)return;

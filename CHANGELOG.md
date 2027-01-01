@@ -4,6 +4,39 @@ Newest first. Each entry is `version: title, subtitle`, as on its commit.
 
 <!-- NEW: the next entry goes here, above the last -->
 
+## 4.10.0: gardens, sidewalks, mechanics, rooms with room in them, and a roof for every roof line
+
+- **Roof anatomy for every roof line** (`roofkit.js`, new; `osm.js`, `buildforms.js`). A roof now says what its edges are (an eave, a
+  rake, a ridge, a hip, a valley, a wall it runs into, a parapet) and one module draws what belongs there. The fourteen lines that
+  had none have it: saltbox, butterfly, half-hip, monopitch, dormers, crow steps, both mansards, hipped blocks, saw-tooth, barrel,
+  dome, slant, taper, ziggurat and mast. Those that had it have more: a drip edge, a bed mould, gutters with brackets, outlet,
+  elbows, straps and shoe, rafter tails cut square, curved or notched, scalloped and pointed bargeboards, purlin ends on knee
+  braces, a collar and king post, lead where a roof meets a wall or a chimney, louvres, finials, skylights, vents, snow guards
+  and solar panels. Flat roofs have the back of their parapet, a jointed coping, scuppers with their pipes, and modillions or
+  dentils under the cornice.
+- **Walls and doors**: corner boards and a water table on timber houses; an entrance with its steps, railings and a hood, a gabled
+  canopy or a porch. Cities' houses know which wall is the street's (`front`), so they have doors.
+- **Detail from near by.** In a city of 900 to 6,000 buildings the small parts are drawn for the squares round the viewer, out to about
+  100 m, and the depth of the eaves for all of it. Smaller places have everything in the one mesh; a metropolis is as it was.
+- **Building Lab**: Roof settings in four groups (Eaves and cornices, Structural timber, Roofing and drainage, Accessories).
+- **Gardens** (`gardens.js`, new). Before the houses: a path to the door, flower borders, clipped box and topiary, roses, gravel with
+  grasses. Behind them: beds of eleven crops, a greenhouse, compost, a water butt, fruit trees, a pond, a rockery. Allotments on
+  open ground and a knot garden in a park. They are the last thing laid in a city, so nothing else has moved. New city setting:
+  Gardens (%).
+- **Sidewalks** (`islandtravel.js`, `streetmarks.js`). Each is laid along its own street: concrete panels, panels with a brick band, brick,
+  stone flags or asphalt, by district, with kerb stones. Where there is room a strip of grass lies between the walk and the kerb.
+  Behind the walk a lawn is banked up to it, or a paved forecourt meets it flush. Gaps between a street's pieces are closed.
+- **Indoors** (`indoors.js`, `interiors.js`). What is put down in a room now has to have room there: clear of walls, doors and their
+  swing, stairs and windows, or it moves to the nearest place, or is left out. This ends the hotel's front rooms that could not be
+  entered, furniture standing in furniture, tables across doorways, people inside counters, and floors that flickered. The
+  cathedral's side aisles and its crypt could not be reached; they can. New: skirtings, cornices and picture rails, window casings,
+  sills, radiators, curtains and blinds, panelled doors, kitchens, wardrobes, and more to furnish with.
+- **Mechanics** (`games/pigeoncity/mechanics.js`, new). Garages make a damaged vehicle as new and take mayhem; backyard mechanics get it
+  going again and take intel, for less, and it shows. What is paid comes off a balance, never off the score or the rank. A garage
+  is shut to whoever the wardens are after; a backyard asks nothing. They are on the map, and the menu can put the marker on the
+  nearest. In free play it costs nothing. A vehicle's damage is now saved with the game.
+- **Sky**: a setting in Pigeon City's menu, beside the weather. Any of 21 skies, or the game's own choice; it is saved with the game.
+
 ## 4.9.0: roofs with anatomy, and a house's windows in bays
 
 A pitched roof was a sheet laid on the walls, and a house's windows fell where the world's own grid put them: against a corner,

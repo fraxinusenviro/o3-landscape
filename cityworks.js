@@ -28,6 +28,9 @@
   // (4.7) cityfurnish.js: the furniture drawn again, more of it, and the stockpiles. Without it, what is below is what is drawn.
   const FURN = typeof module === 'object' && module.exports ? require('./cityfurnish.js') : (typeof self === 'object' ? self : globalThis).OzoneCityFurnish || null;
 
+  // (4.10) gardens.js: what people grow, before the house and behind it, on allotments and in the parks.
+  const GARD = typeof module === 'object' && module.exports ? require('./gardens.js') : (typeof self === 'object' ? self : globalThis).OzoneGardens || null;
+
   /* ------------------------------------------------------------------------------------------------ building shapes */
   /** A mesh being made: everything is given in the frame of the last at(x, y, z, yaw) (x along, z out to the front). */
   function maker() {
@@ -144,6 +147,7 @@
   };
 
   Object.assign(PROPS, WEAR.props({ K, IRON, GALV, WOOD, CONC }), BEASTS.props(K.paint), ART.props, PL ? PL.PROPS : {});
+  if (GARD) Object.assign(PROPS, GARD.props({ K }));
   if (FURN) Object.assign(PROPS, FURN.props({ K, IRON, GALV, WOOD, CONC, BINS, old: { ...PROPS } })); // (4.7) these redraw some of the above
   // (4.7) What is ridden (skate.js): the skate park's shape, and the tops of the ramps; a page that has not read it has its ramps as they were.
   const SK = typeof module === 'object' && module.exports ? require('./skate.js') : (typeof self === 'object' && self.OzoneSkate) || null; if (SK) Object.assign(PROPS, SK.props({ K, IRON, GALV, WOOD, CONC }));
@@ -295,6 +299,7 @@
     // (4.7) The yards of stockpiles, the builders' piles and the rest of cityfurnish.js: after all of that, with its own draws.
     if (FURN) wear.yards = FURN.place({ g, S, seed, zone, roadGap, nearB, near, take, dry, ground, props, roads, buildings, clsOf, sites, fx: wear.fx }).yards;
     if (SK && S.works !== false && S.works !== 0 && amount > 0) SK.place({ seed, zone, roadGap, nearB, near, take, dry, ground, props, sites, mid, reach, buildings }); // (4.7) a skate park, after all else: nothing is moved by it
+    if (GARD) { const q = GARD.place({ S, seed, zone, roadGap, nearB, near, take, dry, ground, props, roads, buildings }); wear.gardens = q.gardens; for (const c of q.camps) (wear.camps || (wear.camps = [])).push(c); } // (4.10) the last thing laid in a city: nothing moves for it
     const flue = (s, x, z, y, kind, size) => { const c = Math.cos(s.yaw), n_ = Math.sin(s.yaw); wear.fx.push({ kind, size, x: s.x + x * s.k * c - z * s.k * n_, z: s.z + x * s.k * n_ + z * s.k * c, at: s.y + y }); };
     for (const s of sites) if (s.kind === 'plant') { flue(s, -20, -37, 78 * s.k, 'plume', 1); flue(s, 2, -37, 78 * s.k, 'plume', 1); flue(s, 44, -18, 3 + 46 * s.k, 'cloud', 1.6); }
     const byChunk = new Map(), byTall = new Map(), poleAt = new Map(), put2 = (m, k, v) => { if (!m.has(k)) m.set(k, []); m.get(k).push(v); };
@@ -305,7 +310,7 @@
     // What a walker, a driver or a tree is kept off (islandtravel.js): the fenced works, and a tower's legs.
     const TALL = { plant: 80, substation: 12, lagoons: 4, ...PL && PL.TALL }, blocks = sites.map((s) => ({ rings: [s.ring], works: s.kind, x: s.x, z: s.z, w: s.w, depth: s.d, height: TALL[s.kind] * s.k })); for (const t of towers) for (const q of t.row) { const r = corner(q.x, q.z, q.yaw, 6.6, 6.6); r.push(r[0].slice()); blocks.push({ rings: [r], works: 'tower', x: q.x, z: q.z, w: 7, depth: 7, height: 32 }); }
     // The heavy things on the street, and the poles.
-    const SOLID = { bench: [1.9, .6, .9], recycle: [1, .6, 1.1], hydrant: [.4, .4, .8], mail: [.5, .5, 1.3], picnic: [1.9, 1.7, .8], barrel: [.6, .6, .9], tent: [2.1, 2, 1.1], container: [6.2, 2.5, 2.7], dumpster: [2.3, 1.8, 1.5], planter: [1.6, .8, 1], cabinet: [1.1, .6, 1.4], shelter: [4, .3, 2.5], rail: [4, .3, .72], headwall: [3, .3, .42], barrier: [2.5, .6, .82], arrowboard: [2.3, 1, 2.4], pipestack: [3.2, 1.2, .75], spoil: [2.6, 1.8, .8], lawn: [.7, .7, .8], yardtools: [.7, 1.2, .7], appliance: [.66, .66, .9], tires: [.7, .7, .6], junkpile: [1.9, 1.9, .7], lumber: [2.5, 1.1, .4], dirtpile: [1.8, 1.8, .7], fence: (e) => [e && e[1] || 2.4, .16, [1.8, 1.5, 1.2, 1.1][e ? e[0] : 1]], ramp: [2.4, 2, 1.1], halfpipe: [3.8, 5.6, 1.3], chess: [.42, .42, .4], ...ART.SOLID, ...PL && PL.SOLID };
+    const SOLID = { gardenGlass: [2.6, 1.95, 2.2], gardenCompost: [2.2, 1, .9], gardenButt: [.6, .6, 1.25], bench: [1.9, .6, .9], recycle: [1, .6, 1.1], hydrant: [.4, .4, .8], mail: [.5, .5, 1.3], picnic: [1.9, 1.7, .8], barrel: [.6, .6, .9], tent: [2.1, 2, 1.1], container: [6.2, 2.5, 2.7], dumpster: [2.3, 1.8, 1.5], planter: [1.6, .8, 1], cabinet: [1.1, .6, 1.4], shelter: [4, .3, 2.5], rail: [4, .3, .72], headwall: [3, .3, .42], barrier: [2.5, .6, .82], arrowboard: [2.3, 1, 2.4], pipestack: [3.2, 1.2, .75], spoil: [2.6, 1.8, .8], lawn: [.7, .7, .8], yardtools: [.7, 1.2, .7], appliance: [.66, .66, .9], tires: [.7, .7, .6], junkpile: [1.9, 1.9, .7], lumber: [2.5, 1.1, .4], dirtpile: [1.8, 1.8, .7], fence: (e) => [e && e[1] || 2.4, .16, [1.8, 1.5, 1.2, 1.1][e ? e[0] : 1]], ramp: [2.4, 2, 1.1], halfpipe: [3.8, 5.6, 1.3], chess: [.42, .42, .4], ...ART.SOLID, ...PL && PL.SOLID };
     if (SK) for (const k in SK.RIDES) delete SOLID[k]; // (4.7) what is ridden has its own footprint and a top (ride): below
     /** The solid part of a thing of the street, or null. */
     function stand(q) { const own = FURN && FURN.stand(q, corner); if (own) { if (BODY[q.kind]) { q.block = own; own.loose = true; } return own; } // (4.7) a heap by its outline, and climbed
@@ -400,8 +405,12 @@
       }
     }
   }
+  const PLOT = (p) => p.kind.startsWith('garden');
+  /** (4.10) The gardens of a square alone, for a view that draws them only from near by (and gives chunk() at.plots, so that it leaves them out). */
+  const plots = (g, i, j, at) => chunk(g, i, j, { ...at, plots: false, only: true });
   function chunk(g, i, j, at) { const P = plan(g), L = P && P.byChunk.get(i + '/' + j); if (!L) return null; const M = maker().on(at.foot || at.y);
     for (const p of L) {
+      if (at.plots && PLOT(p) || at.only && !PLOT(p)) continue;
       if (at.in && !at.in(p.x, p.z) || at.apart && TALL_KINDS.has(p.kind)) continue; const y = (at.foot || at.y)(p.x, p.z) - .01; M.at(p.x, y, p.z, p.yaw); const yard=FURN && yardSite(p,(g.city.settings.wear??35)/100);
       if(yard) fringe(M,p,yard);
       if (!p.off) { PROPS[p.kind](M, p.h, p.extra); continue; }
@@ -468,5 +477,5 @@
       drop(T.from, T.row[0]); drop(T.to, T.row[T.row.length - 1]); }
     return M.V.length ? M.mesh() : null;
   }
-  return { yardMask, PATCH, SPAN, plan, chunk, tall, lines, site, grid, maker, shape: (M, kind, h, extra) => PROPS[kind](M, h, extra), near, remove, pieces, bodies, WORN, PROPS: Object.keys(PROPS), STRIDE, CHUNK, LINES };
+  return { plots, yardMask, PATCH, SPAN, plan, chunk, tall, lines, site, grid, maker, shape: (M, kind, h, extra) => PROPS[kind](M, h, extra), near, remove, pieces, bodies, WORN, PROPS: Object.keys(PROPS), STRIDE, CHUNK, LINES };
 });

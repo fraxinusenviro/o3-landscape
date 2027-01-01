@@ -327,7 +327,7 @@
   uniform sampler2D cityPlan;
   uniform vec3 cityBox;
   ${root.OzoneMidground.GLSL}
-  ${root.OzoneStreetMarks?'float hash(vec2 q);float noise(vec2 q);'+root.OzoneStreetMarks.GLSL+root.OzoneStreetMarks.NEAR:'vec4 streetMark(float k,vec2 m,vec2 h,float s,vec2 line,float a,float dir,vec3 p,vec3 view,float fp,float t,inout vec3 n,out float wet){wet=0.;return vec4(0.);}void nearRoad(inout vec3 c,inout vec3 n,vec3 p,float fp,float k){}void nearWalk(inout vec3 c,inout vec3 n,vec3 p,vec2 f,float fp,float k){}'}
+  ${root.OzoneStreetMarks?'float hash(vec2 q);float noise(vec2 q);'+root.OzoneStreetMarks.GLSL+root.OzoneStreetMarks.NEAR+root.OzoneStreetMarks.WALK:'vec4 streetMark(float k,vec2 m,vec2 h,float s,vec2 line,float a,float dir,vec3 p,vec3 view,float fp,float t,inout vec3 n,out float wet){wet=0.;return vec4(0.);}void nearRoad(inout vec3 c,inout vec3 n,vec3 p,float fp,float k){}void nearWalk(inout vec3 c,inout vec3 n,vec3 p,vec2 f,float fp,float k){}vec3 walkway(inout vec3 n,vec3 p,vec2 q,vec2 T,float kind,float vw,float hard,float fp,float macro,out float soft,out float cut){soft=smoothstep(2.28,2.4,q.y);cut=0.;return vec3(.62,.61,.57);}'}
   uniform vec3 eye,lens;
   // Ground contact and dipped beams for a driven wheeled vehicle.
   uniform vec4 carPose;  // x, ground y, z, body pitch
@@ -418,8 +418,10 @@
       float fp=max(length(dx),length(dy));
       float macro=noise(p.xz*.071),det=.77+.34*noise(p.xz*1.42)+.13*macro;
       float mask=smoothstep(.30,.69,noise(p.xz*.38));
-      float edge=data.y+(macro-.5)*.22;vec3 walkN=vec3(0.);
-      float road=1.-smoothstep(-.13,.13,edge);
+      // (4.10) The sidewalk's own slab (islandtravel.js streetChunk) says what it is made of in marks; the rest of the ground has its gullies there.
+      bool slab=kind==0&&marks.z<-9.5;vec3 mk=slab?vec3(0.):marks;
+      float edge=slab?max(data.y,0.):data.y+(macro-.5)*.22;vec3 walkN=vec3(0.);
+      float road=slab?0.:1.-smoothstep(-.13,.13,edge);
       float paved=smoothstep(.15,.83,data.z);
       if(data.x>0.&&road<.45){
         // Short ripples ride longer crossing swells. Screen footprint
@@ -436,11 +438,11 @@
           vec4 swell=oceanWave(vec3(q.x,0.,q.y),vec3(0.,1.,0.),data.x,marine,surf);
           wn=normalize(wn-swell.yzw*mgVis(18.,fp));
         }
-        // (4.7) RUNNING WATER (cityhydro.js; marks: which way and how fast in xy, and in z -1 to -2, the more the more it breaks). Its ripples are
+        // (4.7) RUNNING WATER (cityhydro.js; mk: which way and how fast in xy, and in z -1 to -2, the more the more it breaks). Its ripples are
         // carried down the current and drawn out along it; where a riffle breaks it is white. Still water has none of this.
-        float flowK=clamp(-marks.z,0.,1.)*(1.-min(1.,marine*4.))*(1.-smoothstep(.7,1.7,fp)),rush=0.,white=0.;
+        float flowK=clamp(-mk.z,0.,1.)*(1.-min(1.,marine*4.))*(1.-smoothstep(.7,1.7,fp)),rush=0.,white=0.;
         if(flowK>.02){
-          vec2 fd=normalize(marks.xy+vec2(1e-5,0.));float sp=clamp(length(marks.xy)/max(clamp(-marks.z,0.,1.),.05),0.,1.2),rf=clamp(-marks.z-1.,0.,1.);
+          vec2 fd=normalize(mk.xy+vec2(1e-5,0.));float sp=clamp(length(mk.xy)/max(clamp(-mk.z,0.,1.),.05),0.,1.2),rf=clamp(-mk.z-1.,0.,1.);
           float t0=fract(clock*.42),t1=fract(clock*.42+.5),w0=1.-abs(1.-2.*t0);vec2 run=fd*(.5+2.1*sp)*2.4,u0=(q-run*t0)*2.6,u1=(q-run*t1)*2.6+vec2(3.7,1.9),e=fd*.9;
           float n0=(noise(u0)+noise(u0+e)+noise(u0-e))/3.,n1=(noise(u1)+noise(u1+e)+noise(u1-e))/3.;rush=(mix(n1,n0,w0)-.5)*flowK;
           vec2 v0=u0*1.7+7.,v1=u1*1.7+7.,e2=fd*1.25;float f0=(noise(v0)+noise(v0+e2)+noise(v0-e2))/3.,f1=(noise(v1)+noise(v1+e2)+noise(v1-e2))/3.;
@@ -503,32 +505,33 @@
         c=mgCover(c,p,fp,vec4(grass,weights.y,weights.z*.5,weights.x),1.,nature>.5?near*.35:near,nature>.5?mix(1.,det,.35):det);
         if(kind==0){ // as on a planet and in the Studio (midground.js): the gullies' darker beds, heath, sand and open peat near the eye
           float rg=0.,stony=clamp(weights.z+1.-smoothstep(.62,.84,n.y),0.,1.);vec3 U=vec3(0.,1.,0.),lean=U;
-          c*=1.-mgGully(marks.x,1.-flatN.y)*step(0.,marks.z)*(1.-max(marks.z,0.))*mix(.35,1.1,stony); // marks.z under 0: by running water (4.7), no gully
-          float hk=weights.y*(1.-max(marks.z,0.))*(1.-steepK(n.y));
+          c*=1.-mgGully(mk.x,1.-flatN.y)*step(0.,mk.z)*(1.-max(mk.z,0.))*mix(.35,1.1,stony); // mk.z under 0: by running water (4.7), no gully
+          float hk=weights.y*(1.-max(mk.z,0.))*(1.-steepK(n.y));
           if(nature>.5&&weights.w>.04)mgSand(c,lean,vec3(p.x,0.,p.z),U,fp,weights.w,1.);
           if(nature>.5&&hk>.05)mgHeath(c,lean,rg,mgFray(vec3(p.x,0.,p.z),fp),U,fp,hk*.75,0.,1.,vec3(.5,.47,.42));
-          if(marks.z>.01){float pl=mgPeat(c,vec3(p.x,0.,p.z),fp,marks.y,marks.z,1.);n=normalize(mix(n,U,pl*.85));
+          if(mk.z>.01){float pl=mgPeat(c,vec3(p.x,0.,p.z),fp,mk.y,mk.z,1.);n=normalize(mix(n,U,pl*.85));
             vec3 v=normalize(delta),r=reflect(v,n);c=mix(c,sky(normalize(vec3(r.x,max(0.,r.y),r.z))),pl*(.05+.7*pow(1.-abs(dot(v,n)),4.)));}
           n=normalize(n+vec3(lean.x,0.,lean.z));
         }
-        if(city&&kind==0&&edge<2.65){
-          float apron=1.-smoothstep(2.28,2.65,edge);
-          vec2 joint=abs(fract(p.xz/1.65)-.5);
-          float seams=(1.-smoothstep(.007,.023+fp,min(joint.x,joint.y)))*mgVis(.24,fp);
-          float curb=1.-smoothstep(.06,.16+fp,abs(edge-.15));
-          // Each sidewalk flag its own shade, a few stained (2.0).
-          float flag=fract(sin(dot(floor(p.xz/1.65),vec2(41.3,17.9)))*4375.85);
-          float stain=smoothstep(.62,.8,noise(p.xz*.8+3.))*.12;
-          float drip=smoothstep(.66,.86,noise(p.xz*vec2(.5,2.6)+31.))*smoothstep(.5,.7,noise(p.xz*.11+5.)),gum=step(.955,hash(floor(p.xz*9.)))*smoothstep(.45,.6,noise(p.xz*.3+2.)); // (4.6) rust run out from under something of iron, and old gum
-          vec3 walk=vec3(.62,.61,.57),wn=vec3(0.,1.,0.);
-          if(nature>.5&&bkOn>.5&&apron>0.)walk=skin(walk,4.,p.xz*vec2(1.7,-1.7)+17.*floor(p.xz/1.65),vec3(1.,0.,0.),vec3(0.,0.,-1.),wn,.4); // poured concrete, each flag its own pour
-          if(apron>0.&&d<30.)nearWalk(walk,wn,p,floor(p.xz/1.65),fp,1.);
-          walk=mix(walk,walk*vec3(.86,.62,.42),.5*drip*mgVis(.4,fp));walk*=1.-.3*gum*mgVis(.11,fp);
-          c=mix(c,walk*(.94+.1*macro-.3*seams+.19*curb)*(.92+.13*flag-stain),apron);walkN=(wn-vec3(0.,1.,0.))*apron;
+        float slabN=0.,forecourt=0.;
+        if(slab){
+          float code=-marks.z-10.,kind_=floor(code+.01),hard=step(.25,code-kind_),soft,cut;
+          // which way the street runs here: the way its edge distance does not change
+          vec2 ge=vec2(dFdx(data.y)*dy.y-dFdy(data.y)*dx.y,dFdy(data.y)*dx.x-dFdx(data.y)*dy.x);ge=length(ge)>1e-9?normalize(ge):vec2(1.,0.);vec2 T=vec2(-ge.y,ge.x);
+          vec3 wn=vec3(0.,1.,0.),walk=walkway(wn,p,vec2(marks.x,data.y),T,kind_,marks.y,hard,fp,macro,soft,cut);
+          if(nature>.5&&bkOn>.5&&kind_<1.5&&soft<.99&&data.y>.17){vec3 w0=walk;walk=skin(walk,4.,vec2(marks.x*1.7,-data.y*1.7)+17.*floor(vec2(marks.x/1.5,data.y)),vec3(T.x,0.,T.y),vec3(-ge.x,0.,-ge.y),wn,.35);walk=mix(w0,walk,.6);}
+          if(d<30.&&kind_<3.5)nearWalk(walk,wn,p,floor(vec2(marks.x/1.5,data.y*.9)),fp,kind_>1.5&&kind_<2.5?.35:1.);
+          // the grass strip: kept, but trodden thin where people step out of their cars, and dusty by the kerb
+          vec3 turf=c*(.94+.16*noise(p.xz*5.3));float bare=smoothstep(.68,.84,noise(p.xz*.42+13.)+.16*(1.-smoothstep(.17,.5,data.y)))*step(.3,marks.y)*step(data.y,marks.y+.1);turf=mix(turf,vec3(.42,.35,.25)*(.85+.3*noise(p.xz*11.)),bare*.75);
+          c=mix(walk,turf,soft);slabN=1.-soft;walkN=(wn-vec3(0.,1.,0.))*slabN;forecourt=hard*smoothstep(2.5,2.52,data.y);
+        }else if(city&&kind==0&&edge<2.65){
+          // from further off than the slabs are laid: its tone, and the kerb
+          float apron=1.-smoothstep(2.28,2.65,edge),curb=1.-smoothstep(.06,.16+fp,abs(edge-.15)),stain=smoothstep(.62,.8,noise(p.xz*.8+3.))*.12;
+          c=mix(c,vec3(.62,.61,.57)*(.98+.1*macro+.19*curb-stain),apron);
         }
-        float shoulder=1.-smoothstep(.08,city?.19:.85,edge);
+        float shoulder=slab?0.:1.-smoothstep(.08,city?.19:.85,edge);
         if(city)det=mix(1.,det,.35);
-        if(nature>.5){float made=max(shoulder,city?1.-smoothstep(2.28,2.65,edge):0.);n=normalize(mix(n,flatN,made)+walkN*(1.-shoulder));hollow=mix(hollow,1.,made);}
+        if(nature>.5){float made=slab?slabN:max(shoulder,city?1.-smoothstep(2.28,2.65,edge):0.);n=normalize(mix(n,flatN,made)+walkN*(1.-shoulder));hollow=mix(hollow,1.,made);}
         if(shoulder>.0){
           vec3 gravel=vec3(.56,.50,.42),asphalt=vec3(.29,.3,.3);
           if(near>.0&&loaded>.5){
@@ -582,11 +585,12 @@
             c=mix(c,g*det,pan*paved);
             c*=1.-.35*joint*paved;
           }
-          if(city&&kind==0&&edge<.1&&edge>-.62)c=mix(c,kerbMoss(c,p,edge,d),paved); // moss in the gutter (4.7)
+          if(city&&kind==0&&!slab&&edge<.1&&edge>-.62)c=mix(c,kerbMoss(c,p,edge,d),paved); // moss in the gutter (4.7)
         }
         if(city&&kind==0&&max(abs(p.x-cityBox.x),abs(p.z-cityBox.y))<cityBox.z){
           float side=2.*cityBox.z;
           vec3 urban=textureGrad(cityPlan,(p.xz-cityBox.xy)/side+.5,dx/side,dy/side).rgb;
+          if(slab)urban.g=forecourt;
           vec3 paving=vec3(.49,.48,.44)*det;
           if(nature>.5){
             // Paved ground up close: slabs, each its own shade, their joints, grit and stains.
@@ -1904,6 +1908,7 @@
       drawSkinned(M,RIG.islandAxes(gait.heading+(s.figureTurn||0),0,0),[s.x,foot,s.z],{axes:[-k,0,0,0,k,0,0,0,k],at:[0,-gait.sole*k,0]});
     }
     const distantMesh=make(new Float32Array(0),farCrowns,true,true);
+    if(g.city&&root.OzoneCityWorks)root.OzoneCityWorks.plan(g); // which houses have a door that opens (places.js) is known before their walls are made
     const meta=life?[]:null,osm=HRDEMOsm.buildMesh(g.buildings,surface.height,{...(meta?{meta}:{}),...HRDEMOsm.detailFor(g.buildings.length)}); // (4.9) roof anatomy and walls laid out, as the count allows
     if(life)life.setDetails(root.OzoneCityActivity.facadeDetails(meta,g.city.settings?.style));
     const houses=gl.createVertexArray();gl.bindVertexArray(houses);
@@ -1911,6 +1916,24 @@
     attr(0,3,osm.stride,0);attr(1,3,osm.stride,6);attr(2,3,osm.stride,10);
     attr(5,3,osm.stride,3);attr(6,1,osm.stride,9);
     if(osm.walls){buffer(gl.ARRAY_BUFFER,osm.walls);attr(3,3,3,0);}
+    /* (4.10) THE NEAR BAND. A city has the depth of its roofs in the one mesh above; what is smaller — gutters, rafter tails, caps, brackets, the steps
+     * and hoods of its doors, copings (roofkit.js) — is made for the squares of 64 m round the eye, one a frame, the nearest first, and dropped when
+     * they are far behind. A small place has all of it in its one mesh, a metropolis none. */
+    const CLOSE=root.OzoneRoofKit&&osm.roofDetail===1?{S:64,far:105,at:new Map(),made:new Map(),n:0}:null;
+    if(CLOSE)for(const b of g.buildings){const k=Math.floor(b.x/CLOSE.S)+'/'+Math.floor(b.z/CLOSE.S);if(!CLOSE.at.has(k))CLOSE.at.set(k,[]);CLOSE.at.get(k).push(b);}
+    function closeBy(s){
+      if(!CLOSE||s.agl>90)return 0;const {S,far,at,made}=CLOSE,c=Math.ceil(far/S),i0=Math.floor(s.x/S),j0=Math.floor(s.z/S),now=++CLOSE.n;let want=null,wd=1e9,tris=0;
+      for(let i=i0-c;i<=i0+c;i++)for(let j=j0-c;j<=j0+c;j++){
+        const k=i+'/'+j;if(!at.has(k))continue;const d=Math.hypot(Math.max(0,Math.abs((i+.5)*S-s.x)-S/2),Math.max(0,Math.abs((j+.5)*S-s.z)-S/2));if(d>far)continue;
+        const m=made.get(k);if(!m){if(d<wd){wd=d;want=k;}continue;}m.used=now;if(!m.count)continue;gl.bindVertexArray(m.vao);gl.drawElements(gl.TRIANGLES,m.count,gl.UNSIGNED_INT,0);tris+=m.count/3;
+      }
+      if(want){
+        const q=HRDEMOsm.buildMesh(at.get(want),surface.height,{near:true,all:g.buildings,walls:true}),m={count:q.indices.length,used:now};made.set(want,m);
+        if(m.count){m.vao=gl.createVertexArray();gl.bindVertexArray(m.vao);m.b=buffer(gl.ARRAY_BUFFER,q.verts);m.ib=buffer(gl.ELEMENT_ARRAY_BUFFER,q.indices);attr(0,3,q.stride,0);attr(1,3,q.stride,6);attr(2,3,q.stride,10);attr(5,3,q.stride,3);attr(6,1,q.stride,9);m.b2=buffer(gl.ARRAY_BUFFER,q.walls);attr(3,3,3,0);}
+        if(made.size>70)for(const [k,o] of made)if(o.used<now-600){if(o.vao){gl.deleteVertexArray(o.vao);gl.deleteBuffer(o.b);gl.deleteBuffer(o.ib);gl.deleteBuffer(o.b2);}made.delete(k);}
+      }
+      return tris;
+    }
     /* STREET FURNITURE AND WORKS (2.3, cityworks.js): drawn as the buildings are, in the same vertices. The furniture by
      * CHUNK squares near the eye, the poles and their wires by larger ones, the works and the pylons from as far as they are
      * seen; one new piece a frame at most, nearest first. */
@@ -1940,9 +1963,9 @@
     let worksNow=[];
     function worksNear(s){
       worksNow=[];if(!works)return;
-      const want=[],at={y:surface.height,foot:(x,z)=>surface.sample(x,z).y,apart:true};
+      const want=[],at={y:surface.height,foot:(x,z)=>surface.sample(x,z).y,apart:true,plots:true};
       const squares=(map,S,reach,key,make_)=>{const c=Math.ceil(reach/S),i0=Math.floor(s.x/S),j0=Math.floor(s.z/S);for(let i=i0-c;i<=i0+c;i++)for(let j=j0-c;j<=j0+c;j++){const d=Math.hypot(Math.max(0,Math.abs((i+.5)*S-s.x)-S/2),Math.max(0,Math.abs((j+.5)*S-s.z)-S/2));if(d<reach&&map.has(i+'/'+j))want.push([d,key+i+'/'+j,()=>make_(g,i,j,at),reach]);}};
-      if(s.agl<260)squares(works.byChunk,WK.CHUNK,s.agl<60?210:150,'p',WK.chunk);
+      if(s.agl<260)squares(works.byChunk,WK.CHUNK,s.agl<60?210:150,'p',WK.chunk);if(s.agl<90&&WK.plots)squares(works.byChunk,WK.CHUNK,85,'v',WK.plots); // (4.10) gardens: small things, and many: from near by
       if(s.agl<600){squares(works.byLine,WK.LINES,620,'l',WK.lines);squares(works.byTall,WK.LINES,900,'t',WK.tall);}
       works.sites.forEach((q,k)=>{const d=Math.hypot(q.x-s.x,q.z-s.z);if(d<5200)want.push([d*.2,'s'+k,()=>WK.site(g,k,at),5200]);});
       if(works.towers.length)want.push([40,'grid',()=>WK.grid(g,at),9e9]);
@@ -2254,7 +2277,7 @@
       };
       const solids=()=>{
         gl.uniform1i(U.kind,1);gl.bindVertexArray(houses);
-        gl.drawElements(gl.TRIANGLES,osm.indices.length,gl.UNSIGNED_INT,0);
+        gl.drawElements(gl.TRIANGLES,osm.indices.length,gl.UNSIGNED_INT,0);stats.closeBy=closeBy(s);
         for(const m of worksNow){gl.bindVertexArray(m.vao);gl.drawElements(gl.TRIANGLES,m.count,gl.UNSIGNED_INT,0);}
         gl.uniform1i(U.kind,6);gl.bindVertexArray(bridgeDeck.vao);
         gl.drawArrays(gl.TRIANGLES,0,decks.length/T.PROP_STRIDE);
@@ -3169,7 +3192,7 @@
           const sky=skySelect.value&&AM?AM.byId(skySelect.value):null,F=s.felt?.cmd,on=sound.state.started&&sound.state.on&&!sound.state.muted;
           sound.travel({env:'island',mode:s.mode,speed:glide?0:v,alt:s.agl,hour:Number.isFinite(s.hour)?s.hour:sky?.hour,sky:sky?.id,cover:sky?.params?.cover,wind:Math.min(1,.15+(sky?.params?.cloudSpeed??6)/26),
             biome:OzoneIsland.names[a.biome]||'shore',vehicle:s.vehicleId,top:26*(s.vehicle?.top||1),
-            hard:!!s.aloft||a.kerb>0||(a.road<0&&a.paved),gravel:!s.aloft&&a.road<0&&!a.paved,water:a.wadeDepth>.03,
+            hard:!!s.aloft||a.kerb>.12||(a.road<0&&a.paved),gravel:!s.aloft&&a.road<0&&!a.paved,water:a.wadeDepth>.03,
             slip:s.slip,throttle:s.mode==='drive'&&F&&!s.touring?Math.max(0,F.throttle||0,F.reverse?.4:0):undefined,brake:s.mode==='drive'&&F?F.brake:0,air:s.mode!=='fly'&&!!(s.fall||s.board),
             talking:!!chat,run:v>NAV.WALK+.5,...(on?ears(s,time,a):{}),...(render.weather?.sound||{})});
         }

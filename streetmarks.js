@@ -152,5 +152,45 @@
       vec2 w=p.xz+.35*vec2(noise(p.xz*2.1),noise(p.zx*2.1+7.));float cr=abs(noise(w*.8+h1*31.)-.5),hair=(1.-smoothstep(.0,.006+fp*.6,cr))*step(.7,hash(flag+11.));c*=1.-.45*hair*m;}
     if(v>0.){float broom=noise(vec2(q.x*7.,q.y*230.)),sand=hash(floor(p.xz*330.));c*=mix(1.,(.9+.16*broom)*(.93+.14*sand),v);n=normalize(n+(an>.5?vec3(0.,0.,1.):vec3(1.,0.,0.))*(broom-.5)*.3*v);vec3 s=smStones(p.xz*26.);float chip=step(.94,s.y)*smoothstep(.42,.3,s.x);c*=1.-.3*chip*v;}
   }`;
-  return { of, mesh, GLSL, NEAR, KIND, ORDER, STRIDE };
+  /* (4.10) THE SIDEWALK ITSELF, laid out along its street and not by the compass: q is metres along it and metres from the kerb. kind: 0 poured concrete in panels with
+   * tooled joints, 1 the same with a brick band by the kerb, 2 brick, 3 stone flags in courses, 4 asphalt between edgings. vw: how far the grass strip reaches.
+   * soft: how much of it is not paving at all but the ground (the strip, the lawn behind): its edge is ragged, and grass has crept over the concrete in places. */
+  const WALK = `
+  float wkCut(float g,float w,float fp){return (1.-smoothstep(w,w+fp,g))*min(1.,2.*w/fp+.1);}
+  vec3 wkBrick(vec2 q,float fp,inout float lift){float far=smoothstep(.02,.07,fp),r=floor(q.x/.105);vec2 b=vec2(r,floor(q.y/.215+.5*mod(r,2.)));vec2 f=vec2(fract(q.x/.105)*.105,fract(q.y/.215+.5*mod(r,2.))*.215);float g=min(min(f.x,.105-f.x),min(f.y,.215-f.y)),h=hash(b+5.);
+    vec3 c=mix(vec3(.5,.25,.18),vec3(.63,.36,.26),h)*(h>.93?.72:1.);float m=wkCut(g,.004,fp);lift=(1.-far)*m;return mix(mix(c,vec3(.44,.4,.36),m*.8),vec3(.55,.32,.24),far);}
+  vec3 walkway(inout vec3 n,vec3 p,vec2 q,vec2 T,float kind,float vw,float hard,float fp,float macro,out float soft,out float cut){
+    float e=q.y,s=q.x,a=max(.17,vw),span=2.28-a,own=.5;cut=0.;vec3 c=vec3(.63,.62,.58);vec2 lean=vec2(0.);float vis=mgVis(.5,fp);
+    bool flags=kind<1.5;float band=kind>.5&&kind<1.5?.78:a;
+    if(flags){
+      float P=vw>.3?1.3:1.5,i=floor(s/P),f=s-i*P,mid=span>1.7?(band+2.28)*.5:9.,j=step(mid,e);own=hash(vec2(i*1.7+3.,j*5.+kind));
+      float g=min(min(f,P-f),min(abs(e-mid),abs(e-a)+.004));cut=wkCut(g,.0055,fp);
+      float trowel=(1.-smoothstep(.05,.055+fp,g))*mgVis(.12,fp);c*=.93+.1*own;if(own>.9)c*=vec3(1.12,1.11,1.09);else if(own<.07)c*=.86;c*=1.+.05*trowel;
+      if(mod(i,5.)<.5)cut=max(cut,wkCut(f,.011,fp)); // the joint filled with tar, every fifth
+      lean=T*(hash(vec2(i,j+9.))-.5)*.02+vec2(-T.y,T.x)*(hash(vec2(i,j+19.))-.5)*.02;
+      if(kind>.5&&e<band&&e>.17){float l;c=wkBrick(vec2(e,s),fp,l);cut=max(l*.3,wkCut(abs(e-band),.006,fp));}
+    }else if(kind<2.5){float l;c=e>2.12||e<a+.13?wkBrick(vec2(s,e),fp,l):wkBrick(vec2(e-a,s),fp,l);own=hash(floor(vec2(s*.5,e)));c*=.9+.18*noise(p.xz*.9+5.);cut=l*.35;lean=vec2(noise(p.xz*1.7)-.5,noise(p.zx*1.7+9.)-.5)*.05;}
+    else if(kind<3.5){
+      float w=.46,r=floor((e-.17)/w),L=.62+.3*hash(vec2(r,7.)),u=s/L+hash(vec2(r,3.)),i=floor(u),f=fract(u)*L,v=e-.17-r*w,g=min(min(f,L-f),min(v,w-v));own=hash(vec2(i,r));
+      c=mix(vec3(.5,.5,.49),vec3(.64,.62,.58),own)*(own>.94?vec3(.86,.9,1.):vec3(1.));if(r<.5)c*=vec3(.68,.69,.72);cut=wkCut(g,.005,fp);lean=(vec2(hash(vec2(i,r)+2.),hash(vec2(i,r)+4.))-.5)*.018;
+    }else{
+      float edging=max(1.-smoothstep(a+.1,a+.1+fp,e),smoothstep(2.16-fp,2.16,e));vec2 b=floor(vec2(s/2.7,e/.9));own=hash(b+3.);
+      c=vec3(.33,.33,.325)*(.9+.2*noise(p.xz*3.1))*(own>.86&&noise(p.xz*.06)>.5?.74:1.);float ck=abs(noise(p.xz*1.1+vec2(noise(p.zx*2.3)*.5))-.5);cut=(1.-smoothstep(.0,.008+fp*.5,ck))*.7*step(.45,noise(p.xz*.13+3.));
+      c=mix(c,vec3(.6,.59,.55)*(.95+.08*hash(vec2(floor(s/.9),1.))),edging);cut=mix(cut,wkCut(min(fract(s/.9),1.-fract(s/.9))*.9,.005,fp),edging);
+    }
+    // wear: where feet go it is pale, by the kerb and the back edge it is dark; and water has stood and dried
+    c*=(.95+.09*macro)*(1.-.1*smoothstep(.45,.0,min(abs(e-a),abs(2.28-e))))*(1.-.13*smoothstep(.58,.8,noise(p.xz*.8+3.)));
+    c*=1.-.5*cut;
+    // THE KERB: stone or concrete lengths, a joint between them, a gap behind
+    if(e<.17){float K=1.9,i=floor(s/K),f=s-i*K;c=vec3(.66,.65,.62)*(.9+.14*hash(vec2(i,31.)))*(1.-.5*wkCut(min(f,K-f),.006,fp))*(1.-.45*wkCut(.17-e,.007,fp));lean=vec2(0.);}
+    // THE GROUND that comes up to it
+    float ragged=(noise(p.xz*7.)-.5)*.07+(noise(p.xz*23.)-.5)*.035*mgVis(.1,fp),creep=.16*smoothstep(.6,.8,noise(p.xz*.37+21.));
+    float strip=vw>.3?smoothstep(.165,.17+fp*.3,e)*(1.-smoothstep(vw-fp*.5-.01,vw+fp*.5+.01,e+ragged-creep*.4)):0.;
+    float back=smoothstep(2.27-fp*.5,2.29+fp*.5,e+ragged+creep)*(1.-hard);
+    soft=max(strip,back);
+    c*=1.-.3*max(vw>.3?exp(-abs(e+ragged-vw)*28.):0.,(1.-hard)*exp(-abs(e+ragged+creep-2.28)*28.))*mgVis(.12,fp);
+    if(hard>.5&&e>2.28){float i=floor(s/.11);c=mix(vec3(.42,.41,.4)*(.85+.3*hash(vec2(i,floor(e/.11)))),c,step(2.5,e));}
+    n=normalize(n+vec3(lean.x,0.,lean.y)*vis*(1.-soft));return c;
+  }`;
+  return { of, mesh, GLSL, NEAR, WALK, KIND, ORDER, STRIDE };
 });

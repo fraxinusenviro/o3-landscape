@@ -50,7 +50,9 @@
   }
   // CURB AND GUTTER (2.0): a city street's sidewalk stands a kerb above the road, a concrete gutter at its foot.
   const KERB=.15,WALK=2.28,WALK_BACK=2.65,GUTTER=.45;
-  const kerbLift=e=>e<0||e>=WALK_BACK?0:e<WALK?KERB:KERB*(WALK_BACK-e)/(WALK_BACK-WALK);
+  /* (4.10) Behind the walk the ground comes up to it: a bank that runs out into the lawn or the forecourt by BANK, no step. */
+  const BANK=3.5,BANK_MID=2.8,bankAt=e=>{const t=(BANK-e)/(BANK-WALK);return KERB*t*t;};
+  const kerbLift=e=>e<0||e>=BANK?0:e<WALK?KERB:bankAt(e);
   /* WHAT GROWS (2.1, drawn by naturekit.js). The kinds of tree and shrub, as [species, stage, form, tall] of the plants'
    * engine (veg/trees.js; tall: pictured in the distance), and which of them stand where. A stand's conifers and its
    * broadleaves are picked separately, so a tree's crown (broad) and its height stay what the lattice drew. */
@@ -412,7 +414,9 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
     const marksOn=link=>{const q=streetRoads.find(q=>q.link===link);return q&&SM?marksOf(q):[];};
     function streetChunk(ci,cj,size){
       const X0=ci*size,Z0=cj*size,X1=X0+size,Z1=Z0+size,slab=[],paint=[],marks=[],pits=[];
-      const vert=(x,y,z,e)=>{sample(x,z,a0);const c=PW.BIOMES[I.names[a0.biome]]?.[0]||[169,157,124];slab.push(x,y,z,c[0]/255,c[1]/255,c[2]/255,-1,e,1,0,0,0,0,0,0,0,-1,0,0,0,0);};
+      // (4.10) The last three say what the walk is made of, for the ground shader (streetmarks.js WALK): metres along the street, how wide the grass
+      // strip by the kerb is, and −10 less its finish (less .5 where what lies behind it is paved too). e is metres from the kerb.
+      const vert=(x,y,z,e,s=0,v=0,f=-10)=>{sample(x,z,a0);const c=PW.BIOMES[I.names[a0.biome]]?.[0]||[169,157,124];slab.push(x,y,z,c[0]/255,c[1]/255,c[2]/255,-1,e,1,0,0,0,0,0,0,0,-1,0,s,v,f);};
       const quad=(A,B,C,D)=>{for(const v of [A,B,C,A,C,D])vert(...v);};
       const tint={white:[.93,.93,.9],yellow:[.95,.76,.2],cover:[.22,.22,.23],patch:[.145,.145,.15],damp:[.1,.105,.11],grit:[.37,.33,.27],blue:[.1,.27,.56],soil:[.17,.125,.085],mulch:[.27,.17,.1],stone:[.6,.585,.55],stoneSide:[.43,.42,.4]};
       const dab=(P,col)=>{for(const k of [0,1,2,0,2,3])paint.push(P[k][0],P[k][1],P[k][2],...tint[col],0,1,0,0,0,0,0);};
@@ -421,29 +425,34 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
         const [x0,z0,dx,dz]=along(q,s0),[x1,z1]=along(q,s1),P=[[x0,z0,o0],[x1,z1,o0],[x1,z1,o1],[x0,z0,o1]].map(([x,z,o])=>{const px=x-dz*o,pz=z+dx*o;return [px,sample(px,pz,a0).renderY+.035,pz];});
         dab(P,col);
       };
+      /** (4.10) The grass of the strip between kerb and walk, standing: a few dozen blades to the metre, thinner where it is trodden. */
+      const tuft=(P,C,v)=>{const n=44,l=(a,b,t)=>a+(b-a)*t;sample(C[1][0],C[1][2],a0);const c=PW.BIOMES[I.names[a0.biome]]?.[0]||[120,140,70];
+        for(let i=0;i<n;i++){const k=Math.round(C[0][0]*50+i*13),m=Math.round(C[0][2]*50+i*7),u=mix(k,m,91),w=mix(k,m,92),e=.24+(v-.3)*w,f=e/WALK,h=.045+.075*mix(k,m,93),a=mix(k,m,94)*6.283,
+          x=l(l(P[1][0],P[2][0],f),l(C[1][0],C[2][0],f),u),y=l(l(P[1][1],P[2][1],f),l(C[1][1],C[2][1],f),u),z=l(l(P[1][2],P[2][2],f),l(C[1][2],C[2][2],f),u),t=.55+.5*mix(k,m,95),col=[c[0]/255*t*.86,c[1]/255*t,c[2]/255*t*.7],r=.011;
+          for(const [dx,dy,dz] of [[Math.cos(a)*r,-.01,Math.sin(a)*r],[-Math.cos(a)*r,-.01,-Math.sin(a)*r],[Math.sin(a)*h*.4,h,-Math.cos(a)*h*.4]])pits.push(x+dx,y+dy,z+dz,...col,0,1,0,0,0,0,0);}};
       for(const q of streetRoads){
         if(q.box[2]<X0||q.box[0]>X1||q.box[3]<Z0||q.box[1]>Z1)continue;
         const inChunk=(x,z)=>x>=X0&&x<X1&&z>=Z0&&z<Z1;
         // The kerb, both sides, in 1.25 m steps.
         const step=1.25,n=Math.max(1,Math.ceil(q.len/step));
         for(const side of [1,-1]){
-          let prev=null;
+          let prev=null;const way=finishOf(q,side);
           // Where the kerb stands back for a parking bay (3.5), it turns at the bay's own corners.
           const lay=q.link&&g.city.detail.baysOf?g.city.detail.baysOf(q.link.id,side):[],S=Array.from({length:n+1},(_,k)=>Math.min(q.len,k*step));
           if(lay.length){for(const b of lay)S.push(b.s0,b.s0+DT.BAY.slant,b.s1-DT.BAY.slant,b.s1);S.sort((a,b)=>a-b);}
-          for(const s of S){
+          const strip=way.verge?vergeOf(q,side,S,lay):null;
+          for(const [k,s] of S.entries()){
             const [x,z,dx,dz]=along(q,s),nx=-dz*side,nz=dx*side,back=lay.length?g.city.detail.bayOf(q.link.id,side,s):0,part=back||lay.some(b=>s>b.s0-3&&s<b.s1+3);
             const at=e=>[x+nx*(q.half+back+e),z+nz*(q.half+back+e)];
-            const [kx,kz]=at(0),[wx,wz]=at(WALK),[bx,bz]=at(WALK_BACK);
+            const [kx,kz]=at(0),[wx,wz]=at(WALK),far=edge(roads,...at(BANK))>BANK-.5,E3=far?BANK:WALK_BACK,E2=far?BANK_MID:(WALK+WALK_BACK)/2,[mx,mz]=at(E2),[bx,bz]=at(E3);
             // Cut where the sidewalk would stand in another street (a junction) or the kerb line is not this street's edge.
-            const ok=inChunk(kx,kz)&&edge(roads,wx,wz)>(part?WALK*.6:WALK-.3)&&edge(roads,kx,kz)>-.25&&deckAt(kx,kz)===-Infinity;
+            const ok=kx>=X0-2&&kx<X1+2&&kz>=Z0-2&&kz<Z1+2&&edge(roads,wx,wz)>(part?WALK*.6:WALK-.3)&&edge(roads,kx,kz)>-.25&&deckAt(kx,kz)===-Infinity;
             if(!ok){prev=null;continue;}
-            const g0=sample(kx-nx*.05,kz-nz*.05,a0).renderY,g1=sample(wx,wz,a0).renderY,g2=sample(bx,bz,a0).renderY;
-            // The kerb face is shaded as the sidewalk's concrete (its edge distance past the road's shoulder blend).
-            const cur=[[kx,g0,kz,.3],[kx,g0+KERB,kz,.3],[wx,g1+KERB,wz,WALK],[bx,g2+.02,bz,WALK_BACK]];
-            if(prev){
-              const [A0,B0,C0,D0]=prev,[A1,B1,C1,D1]=cur;
-              if(side>0){quad(A0,B0,B1,A1);quad(B0,C0,C1,B1);quad(C0,D0,D1,C1);}else{quad(A0,A1,B1,B0);quad(B0,B1,C1,C0);quad(C0,C1,D1,D0);}
+            const g0=sample(kx-nx*.05,kz-nz*.05,a0).renderY,g1=sample(wx,wz,a0).renderY,gm=sample(mx,mz,a0).renderY,g2=sample(bx,bz,a0).renderY;
+            const f=-10-way.kind-(hardscape(...at(5))?.5:0),v=strip?strip[k]:0,cur=[[kx,g0,kz,0,s,v,f],[kx,g0+KERB,kz,0,s,v,f],[wx,g1+KERB,wz,WALK,s,v,f],[mx,gm+(far?bankAt(E2):KERB/2)+.012,mz,E2,s,v,f],[bx,g2+.012,bz,E3,s,v,f]];
+            if(prev&&inChunk(prev[0][0],prev[0][2])){ // each length belongs to the square it begins in, so none is missing where two squares meet
+              const P=prev.map(q=>[...q.slice(0,6),f]);if(v>.3&&P[0][5]>.3)tuft(P,cur,v);
+              for(let h=0;h<4;h++)if(side>0)quad(P[h],P[h+1],cur[h+1],cur[h]);else quad(P[h],cur[h],cur[h+1],P[h+1]);
             }
             prev=cur;
           }
@@ -472,19 +481,20 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
       if(g.city.detail)for(const c of g.city.detail.corners)round(c);
       /** The kerb and the walk round a corner, on the curve the ground itself has there. */
       function round(c){
-        const m=DT.arc(c,.5);if(m[0]<X0||m[0]>=X1||m[1]<Z0||m[1]>=Z1)return;let prev=null;
+        const m=DT.arc(c,.5);if(m[0]<X0||m[0]>=X1||m[1]<Z0||m[1]>=Z1)return;let prev=null,s=0,was=null;
+        const o=DT.arc(c,.5,5),f=-10-walkKind(district(...o),(Math.round(m[0]*3)*31+Math.round(m[1]*3))>>>0)-(hardscape(...o)?.5:0);
         for(let k=0;k<=9;k++){
-          const at=e=>DT.arc(c,k/9,e),[kx,kz]=at(0),[wx,wz]=at(WALK),[bx,bz]=at(WALK_BACK),[gx,gz]=at(-.05);
-          const g0=sample(gx,gz,a0).renderY,g1=sample(wx,wz,a0).renderY,g2=sample(bx,bz,a0).renderY,cur=[[kx,g0,kz,.3],[kx,g0+KERB,kz,.3],[wx,g1+KERB,wz,WALK],[bx,g2+.02,bz,WALK_BACK]];
-          if(prev){const [A0,B0,C0,D0]=prev,[A1,B1,C1,D1]=cur;quad(A0,B0,B1,A1);quad(B0,C0,C1,B1);quad(C0,D0,D1,C1);}prev=cur;
+          const at=e=>DT.arc(c,k/9,e),[kx,kz]=at(0),[wx,wz]=at(WALK),[ux,uz]=at(WALK/2),far=edge(roads,...at(BANK))>BANK-.5,E3=far?BANK:WALK_BACK,E2=far?BANK_MID:(WALK+WALK_BACK)/2,[mx,mz]=at(E2),[bx,bz]=at(E3),[gx,gz]=at(-.05);if(was)s+=Math.hypot(ux-was[0],uz-was[1]);was=[ux,uz];
+          const g0=sample(gx,gz,a0).renderY,g1=sample(wx,wz,a0).renderY,gm=sample(mx,mz,a0).renderY,g2=sample(bx,bz,a0).renderY,cur=[[kx,g0,kz,0,s,0,f],[kx,g0+KERB,kz,0,s,0,f],[wx,g1+KERB,wz,WALK,s,0,f],[mx,gm+(far?bankAt(E2):KERB/2)+.012,mz,E2,s,0,f],[bx,g2+.012,bz,E3,s,0,f]];
+          if(prev)for(let h=0;h<4;h++)quad(prev[h],prev[h+1],cur[h+1],cur[h]);prev=cur;
         }
       }
       // (4.7.2) TREE PITS. A tree that stands in paving stands in a bed of its own: open soil with a stone kerb round it,
       // round on a sidewalk, square in the middle of town. No tree grows straight out of the concrete.
       for(let i=Math.floor(X0/6)-1;i<=Math.floor(X1/6);i++)for(let j=Math.floor(Z0/6)-1;j<=Math.floor(Z1/6);j++){
         const t=tree(i,j);if(!t||t.shrub||!(t.x>=X0&&t.x<X1&&t.z>=Z0&&t.z<Z1)||!pitAt(t))continue;
-        const sq=/centre|market|civic/.test(district(t.x,t.z)),n=sq?4:10,r=sq?1.25:1.05,w=.16,up=.07,spin=sq?Math.PI/4+Math.round(mix(i,j,71)*3)*.26:mix(i,j,71),y=sample(t.x,t.z,a0).renderY+.03;
-        const at=(k,rad,h)=>{const an=spin+k/n*Math.PI*2,px=t.x+Math.sin(an)*rad,pz=t.z+Math.cos(an)*rad;return [px,sample(px,pz,a0).renderY+.03+h,pz];},soil=mix(i,j,72)<.3?'mulch':'soil';
+        const sq=/centre|market|civic/.test(district(t.x,t.z)),n=sq?4:10,r=sq?1.25:1.05,w=.16,up=.07,spin=sq?Math.PI/4+Math.round(mix(i,j,71)*3)*.26:mix(i,j,71),y=sample(t.x,t.z,a0).renderY+.03+(a0.kerb||0);
+        const at=(k,rad,h)=>{const an=spin+k/n*Math.PI*2,px=t.x+Math.sin(an)*rad,pz=t.z+Math.cos(an)*rad;return [px,sample(px,pz,a0).renderY+.03+(a0.kerb||0)+h,pz];},soil=mix(i,j,72)<.3?'mulch':'soil';
         const road=paint.length;for(let k=0;k<n;k++){dab([[t.x,y+.025,t.z],at(k,r,.012),at(k+1,r,.012),[t.x,y+.025,t.z]],soil);
           dab([at(k,r,up),at(k+1,r,up),at(k+1,r+w,up),at(k,r+w,up)],'stone');dab([at(k,r+w,up),at(k+1,r+w,up),at(k+1,r+w,-.03),at(k,r+w,-.03)],'stoneSide');dab([at(k,r,.012),at(k+1,r,.012),at(k+1,r,up),at(k,r,up)],'stoneSide');}
         for(let k=road;k<paint.length;k++)pits.push(paint[k]);paint.length=road; // kept apart from the paint of the road: drawn with it
@@ -569,8 +579,30 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
     // Paved ground between the buildings: islandflight.js urbanOverlay's.
     const paved2=new Set(['centre','market','port','industrial','civic']),paved1=(g.city?.blocks||[]).filter(b=>b.district!=='park'&&b.district!=='residential'),lots=g.city?.activity?.lots||[];
     const hardscape=(x,z)=>!!g.city&&(paved2.has(district(x,z))||paved1.some(b=>x>b.west-5&&x<b.east+5&&z>b.north-5&&z<b.south+5)||lots.some(l=>Math.abs(x-l.x)<l.side/2&&Math.abs(z-l.z)<l.side/2));
-    /** (4.7.2) Whether a tree stands in paving, and so in a pit of its own (streetChunk): in a paved district, or in the sidewalk. */
-    const pitAt=t=>!!g.city&&(hardscape(t.x,t.z)||!!t.street&&edge(roads,t.x,t.z)<WALK_BACK+.7);
+    /** (4.7.2) Whether a tree stands in paving, and so in a pit of its own (streetChunk): in a paved district, or in the sidewalk. (4.10) One in the lawn behind the walk stands in grass. */
+    const pitAt=t=>!!g.city&&(hardscape(t.x,t.z)||!!t.street&&edge(roads,t.x,t.z)<WALK+.2);
+    /* (4.10) WHAT A SIDEWALK IS MADE OF, by the quarter it runs through and its street: 0 poured concrete in panels, 1 concrete with a brick band along
+     * the kerb, 2 brick, 3 stone flags in courses, 4 asphalt between concrete edges. One side of one street is all of one finish. */
+    const WALKS={centre:[3,3,1,2],market:[1,2,1,3],civic:[3,3,0],port:[4,4,0,2],industrial:[4,0,4],residential:[0,0,0,0,0,0,2],park:[0,0,2]};
+    const walkKind=(d,h)=>{const L=WALKS[d]||[0];return L[h%L.length];};
+    const walkMemo=new WeakMap();
+    function finishOf(q,side){
+      let m=walkMemo.get(q);if(!m)walkMemo.set(q,m={});if(m[side])return m[side];
+      const n={};for(const u of [.2,.5,.8]){const [x,z,dx,dz]=along(q,u*q.len),d=district(x-dz*side*(q.half+7),z+dx*side*(q.half+7));n[d]=(n[d]||0)+1;}
+      const d=Object.keys(n).sort((a,b)=>n[b]-n[a])[0],h=((Math.round(q.box[0])*73856093)^(Math.round(q.box[3])*19349663))>>>7;
+      return m[side]={kind:walkKind(d,h),district:d,verge:/residential|park|civic|vacant/.test(d)&&(h+(side>0?0:3))%8<6};
+    }
+    /** How wide the grass strip between kerb and walk is at each step along one side of a street: none by a parking bay, near a junction, or where a building
+     *  stands close behind; and it comes to an end over a step, not in a stub. */
+    const VERGE=1.0;
+    function vergeOf(q,side,S,lay){
+      const sa=crossingAt(q,false),sb=crossingAt(q,true),ok=S.map(s=>{
+        if(s<(sa??0)+5||s>q.len-(sb??0)-5||lay.some(b=>s>b.s0-2.5&&s<b.s1+2.5))return 0;
+        const [x,z,dx,dz]=along(q,s),at=e=>[x-dz*side*(q.half+e),z+dx*side*(q.half+e)];
+        return edge(roads,...at(WALK))>WALK-.3&&!blocked(...at(WALK+.7),.5)&&!hardscape(...at(5))?1:0;});
+      for(let i=0;i<ok.length;){if(!ok[i]){i++;continue;}let j=i;while(j<ok.length&&ok[j])j++;if(j-i<6)for(let k=i;k<j;k++)ok[k]=0;i=j;}
+      return ok.map((v,i)=>v&&ok[i-1]&&ok[i+1]?VERGE:0);
+    }
     /** A sapling or a shrub between the trees, or null: a lattice of its own, half a cell off the trees'. */
     function sapling(i,j){
       const x=(i+.6+.8*mix(i,j,32))*6,z=(j+.6+.8*mix(i,j,33))*6,b=I.names[cover(x,z,key(x,z))],U=UNDER[b];
@@ -622,7 +654,7 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
     function turf(x,z,o){
       const a=sample(x,z,turfAt),name=I.names[a.biome],town=urban(x,z);
       o.y=a.ground-.02;
-      const w=wild(x,z),edge=a.kerbed||town?2.75:.75;
+      const w=wild(x,z),edge=a.kerbed||town?2.5:.75;
       o.clear=Math.min(a.road-(edge-(edge+3.6)*w*w),a.river-.35,(-a.depth-.05)*6);
       if(g.freeway&&g.freeway.low(x,z,a.ground))o.clear=-1;
       const T=town&&name==='meadow'?hardscape(x,z)&&w<.5?null:district(x,z)==='vacant'?TURF.meadow:TURF.pasture:TURF[name];
@@ -788,14 +820,14 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
       for(let u=i*20;u<i*20+20;u++)for(let v=j*20;v<j*20+20;v++){
         const x=(u+mix(u,v,31))*.4,z=(v+mix(u,v,32))*.4;
         sample(x,z,a);
-        if(a.depth>-.045||a.river<.18||a.deck!==-Infinity||a.kerb||blocked(x,z,.27)||floored(x,z))continue;
+        if(a.depth>-.045||a.river<.18||a.deck!==-Infinity||a.kerb>.1||blocked(x,z,.27)||floored(x,z))continue;
         const [woods,heath,rock,sand]=materials[a.biome],r=mix(u,v,33);
         let kind=0,density=0,scale=1;
         if(a.road<.45){
           const w=wild(x,z);
           if(w<.5&&(a.paved||(a.kerbed&&a.road>-.2)))continue;
           density=a.paved?.5*w:.92;scale=a.road>-.45?1.24:.88;if(a.paved)kind=r<.2*w?3:r<.34*w?1:0;
-        }else if(a.road<2.7&&a.kerbed&&wild(x,z)<.4)continue;
+        }else if(a.road<2.45&&a.kerbed&&wild(x,z)<.4)continue;
         else if(rock||sand||a.river<1.35){
           density=rock?.39:sand?.066:.52;scale=rock?1.42:sand?.63:1.2;
         }else if(woods){

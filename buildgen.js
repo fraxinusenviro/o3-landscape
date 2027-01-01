@@ -171,7 +171,7 @@
   const GROUNDS = ['homes', 'shops'], GROUND_LABEL = { homes: 'Residential', shops: 'Shop fronts' };
   const CORNERS = ['family', 'none', 'pier'], CORNER_LABEL = { family: 'As the facade family has it', none: 'None', pier: 'Corner piers (quoins on a classical facade)' };
   const GREENS = ['none', 'sedum mat', 'meadow', 'roof garden'];
-  const EAVES = ['boxed', 'open'], EAVE_LABEL = { boxed: 'Boxed: painted fascia, soffit and returns', open: 'Open: timber, rafter tails showing' }, GUTTERS = ['gutters', 'none'], GUTTER_LABEL = { gutters: 'Gutters and downspouts', none: 'None' }, DOORS = ['door', 'none'], DOOR_LABEL = { door: 'A door on the street wall', none: 'None' };
+  const EAVES = ['boxed', 'open'], EAVE_LABEL = { boxed: 'Boxed: painted fascia, soffit and returns', open: 'Open: timber, rafter tails showing' }, GUTTERS = ['gutters', 'none'], GUTTER_LABEL = { gutters: 'Gutters and downspouts', none: 'None' }, TAILS = ['square', 'curved', 'notched'], TAIL_LABEL = { square: 'Cut square', curved: 'Curved', notched: 'Notched' }, BARGES = ['plain', 'scalloped', 'pointed'], BARGE_LABEL = { plain: 'Plain', scalloped: 'Scalloped edge', pointed: 'Pointed edge' }, TIMBERS = ['timbers', 'none'], TIMBER_LABEL = { timbers: 'Purlin ends and knee braces', none: 'None' }, EXTRAS = ['none', 'some', 'many'], EXTRA_LABEL = { none: 'None', some: 'A few, as it happens', many: 'Skylights, vents, snow guards, panels' }, DOORS = ['door', 'none'], DOOR_LABEL = { door: 'A door on the street wall', none: 'None' };
   const FIELDS = [
     ['seed', 'sd', 1, 999999, 1, 1],
     // the mass
@@ -188,7 +188,8 @@
     // the roof
     ['roof', 'rf', ROOFS, 'auto'], ['green', 'gn', GREENS, 'none'],
     // (4.9) a pitched roof's anatomy (centimetres), and the house's door
-    ['eave', 'ev', 30, 65, 1, 45], ['rake', 'rk', 15, 40, 1, 25], ['fascia', 'fs', 15, 25, 1, 20], ['eaveStyle', 'es', EAVES, 'boxed'], ['gutters', 'gt', GUTTERS, 'gutters'], ['door', 'dr', DOORS, 'door']];
+    ['eave', 'ev', 30, 65, 1, 45], ['rake', 'rk', 15, 40, 1, 25], ['fascia', 'fs', 15, 25, 1, 20], ['eaveStyle', 'es', EAVES, 'boxed'], ['gutters', 'gt', GUTTERS, 'gutters'], ['door', 'dr', DOORS, 'door'],
+    ['tails', 'rt', TAILS, 'square'], ['barge', 'bg', BARGES, 'plain'], ['timber', 'tm', TIMBERS, 'timbers'], ['extras', 'ex', EXTRAS, 'some']];
   const FIELD = Object.fromEntries(FIELDS.map((f) => [f[0], f])), isList = (f) => Array.isArray(f[2]), def = (f) => (isList(f) ? f[3] : f[5]);
   /** Building types: a construction and its characteristic shape, as settings. A type sets what it names and leaves the rest. */
   const TYPES = {
@@ -224,6 +225,7 @@
     out.hue = ((T.hue ?? 38) + Math.round((r() - .5) * 28) + 360) % 360; out.tone = clamp((T.tone ?? 22) + (r() - .5) * 14, 0, 100); out.light = clamp((T.light ?? 74) + (r() - .5) * 14, 20, 95);
     if (T.tiers) out.tiers = clamp(T.tiers + Math.round((r() - .5) * 2), 1, 5); if (T.units) out.units = clamp(T.units + Math.round((r() - .5) * 3), 2, 8);
     if (T.wing) out.wing = v(T.wing, .15); if (T.setback) out.setback = v(T.setback, .25); if (T.bays) out.bays = clamp(T.bays + Math.round((r() - .5) * 2.4), 1, 8);
+    out.tails = TAILS[Math.floor(r() * 3)]; out.barge = r() < .55 ? 'plain' : BARGES[1 + Math.floor(r() * 2)]; out.extras = r() < .25 ? 'many' : 'some'; // (4.10)
     return normalize(out);
   }
   const hsl = (h, s, l) => { s /= 100; l /= 100; const k = (n) => (n + h / 30) % 12, a = s * Math.min(l, 1 - l), f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1))); return '#' + [f(0), f(8), f(4)].map((x) => Math.round(clamp(x, 0, 1) * 255).toString(16).padStart(2, '0')).join(''); };
@@ -237,7 +239,7 @@
     const colour = hsl(p.hue, p.tone, p.light), close = (P) => { const q = P.map(([s, t]) => [r2(s), r2(t)]); q.push(q[0].slice()); return [q]; };
     const trim = { cornice: [p.cornice / 100, p.corniceH / 100, p.courses], string: p.string / 100, plinth: p.plinth / 100, corner: p.corner };
     const base = { parcel: id, source: 'City', district: p.ground === 'shops' ? 'market' : 'centre', period: fam === 4 ? '1980' : '1900', facade: fam, colour, skin, variant, trim, parapet: p.parapet / 100,
-      roofTrim: { eave: p.eave / 100, rake: p.rake / 100, fascia: p.fascia / 100, style: p.eaveStyle, gutters: p.gutters === 'gutters' }, ...(p.door === 'door' ? { front: [0, -1] } : {}) };
+      roofTrim: { eave: p.eave / 100, rake: p.rake / 100, fascia: p.fascia / 100, style: p.eaveStyle, gutters: p.gutters === 'gutters', tails: p.tails, barge: p.barge, timber: p.timber === 'timbers', extras: p.extras }, ...(p.door === 'door' ? { front: [0, -1] } : {}) };
     const out = [], stats = { area: 0, floorArea: 0, height: 0, floors: p.floors, parts: 0 };
     const roofOf = (o, P) => { // the roof asked for, on the part that carries it; a pitched roof on a plan that is no rectangle is hipped from its outline
       if (roof === 'auto') return; o.green = GREENS.indexOf(p.green);
@@ -287,5 +289,5 @@
   }
 
   return { random, hashS, area, within, middle, convex, corners, chamfer, round, inset, clip, front, pavilions, bays, ell, rect, box, articulate,
-    FIELDS, FIELD, TYPES, FOOTPRINTS, FOOT_LABEL, FAMILIES, SKINS, ROOFS, ROOF_LABEL, PLACES, PLACE_LABEL, SIDES, SIDE_LABEL, GROUNDS, GROUND_LABEL, CORNERS, CORNER_LABEL, GREENS, EAVE_LABEL, GUTTER_LABEL, DOOR_LABEL, normalize, encode, decode, shuffle, generate, place, hsl };
+    FIELDS, FIELD, TYPES, FOOTPRINTS, FOOT_LABEL, FAMILIES, SKINS, ROOFS, ROOF_LABEL, PLACES, PLACE_LABEL, SIDES, SIDE_LABEL, GROUNDS, GROUND_LABEL, CORNERS, CORNER_LABEL, GREENS, TAIL_LABEL, BARGE_LABEL, TIMBER_LABEL, EXTRA_LABEL, EAVE_LABEL, GUTTER_LABEL, DOOR_LABEL, normalize, encode, decode, shuffle, generate, place, hsl };
 });

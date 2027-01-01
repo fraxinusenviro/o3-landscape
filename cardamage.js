@@ -108,6 +108,9 @@
   function tick(D,dt){if(D.alarm>0)D.alarm=Math.max(0,D.alarm-dt);if(D.steam>0&&D.steam<2)D.steam=Math.min(2,D.steam+dt/120);}
   /** How much steam is left, 0 to 1. */
   const steaming=D=>D&&D.steam>0&&D.steam<2?clamp((2-D.steam)*1.6,0,1):0;
+  /** (4.10) Got going again by somebody with a hammer: the dents beaten out as far as they will come, the radiator stopped, most of what was worn put right.
+   *  It still looks it. → D */
+  function patch(D){D.dents=D.dents.map(q=>({...q,d:q.d*.42})).filter(q=>q.d>.05);D.steam=0;D.alarm=0;D.wear*=.25;D.glass=D.glass.map(v=>v>=1?0:v);let odd=false;D.lamps=D.lamps.map(v=>v&&!odd?(odd=true,1):0);return D;}
   /** What it does to a car that is driven: pull (rad/s for each m/s: to the right +), top (the share of its speed it still has). */
   function drive(D){
     if(!D||!D.hits)return {pull:0,top:1};
@@ -146,5 +149,5 @@
       q.y=max(q.y,min(at.y,.06));return most;
     }`,
   };
-  return {CELL,DENTS,DEEP,FELT,ZONES,BOX,field,top,rest,fresh,hit,tick,steaming,drive,pack,uniforms,panes,lampsOf,into,turned,GLSL};
+  return {CELL,DENTS,DEEP,FELT,ZONES,BOX,field,top,rest,fresh,hit,patch,tick,steaming,drive,pack,uniforms,panes,lampsOf,into,turned,GLSL};
 });

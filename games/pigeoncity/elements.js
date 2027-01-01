@@ -5,6 +5,7 @@
  * it spreads to what stands near and down the wind, the rain holds it down, a broken hydrant puts it out, and so does the engine that comes.
  *   const E = PigeonElements.create(o)   o: what play.js lends it: { g, seed, movers, rnd, el, y, note, pay, saved, s, render, surface, busy, push }
  *   E.tick(dt, inside) · E.key(e) → taken (T: set light to what is before you; Y: hold another weather, for a look at it; U: night, or day) · E.attach(d) ·
+ *   E.sky, E.paintSky(id | null) → the kind of sky the player has chosen (4.10), or null: the game's own · SKIES() → [[id, name]] to choose from
  *   E.light() · E.next() · E.hits(list, by) · E.pack() → what is saved · E.reset() · E.w (the weather now), E.G (the ground), E.fire
  *   PigeonElements.approach(roads, x, z) → the way an engine comes to a place along the nearest street; price(kind, how); CYCLE: pure, tested */
 (function (root, factory) { const node = typeof module === 'object' && module.exports, api = factory(root, node ? require('../../weather.js') : root.OzoneWeather, node ? require('../../fire.js') : root.OzoneFire, node ? require('../../weatherfx.js') : root.OzoneWeatherFx, node ? require('../../cityworks.js') : root.OzoneCityWorks, node ? require('../../buildings.js') : root.OzoneBuildings); if (node) module.exports = api; else root.PigeonElements = api; })(typeof self === 'object' ? self : this, function (root, WX, FR, WF, WK, BK) {
@@ -65,10 +66,12 @@
     M.bar([.2, 1.22, .1], [.2, 2.2, .1], .012, [.2, .2, .21], K.steel); return M.mesh(); };
   const MESH = { engine: once(engine), hulk: once(hulk), heap: once(heap), umbrella: [[.05, .05, .06], [.08, .12, .3], [.62, .08, .08], [.85, .68, .1], [.12, .32, .2], [.5, .5, .52]].map((c) => once(umbrella(c))) };
 
+  /** The skies a player may have over the city (atmosphere.js): all of them but the one under water and the plain engine's. */
+  const SKIES = () => { const A = root.OzoneAtmosphere; return A ? A.SKIES.filter((q) => !q.engine && q.id !== 'underwater').map((q) => [q.id, q.name]) : []; };
   function create(o) {
     const { g, movers, rnd, note, pay } = o, seed = o.seed || 1, A = () => root.OzoneAudio, sound = (n, q) => { const a = A(); if (a && a.effect) a.effect(n, q); }, calm = () => !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion:reduce)').matches);
     const add = (m) => { movers.push(m); return m; }, drop = (m) => { const i = movers.indexOf(m); if (i >= 0) movers.splice(i, 1); };
-    const fire = FR.create({ rnd }), G = WX.ground(), E = { clock: { h: o.saved && Number.isFinite(o.saved.hour) ? o.saved.hour : null, run: !(o.saved && o.saved.run === false), to: null }, flip, pause, t: o.saved && o.saved.t || 0, hold: o.saved && CYCLE.includes(o.saved.hold) ? o.saved.hold : null, w: WX.at(seed, 0), G, fire, tick, key, attach, reset, pack, hits, light, next, CYCLE };
+    const fire = FR.create({ rnd }), G = WX.ground(), E = { clock: { h: o.saved && Number.isFinite(o.saved.hour) ? o.saved.hour : null, run: !(o.saved && o.saved.run === false), to: null }, flip, pause, t: o.saved && o.saved.t || 0, hold: o.saved && CYCLE.includes(o.saved.hold) ? o.saved.hold : null, w: WX.at(seed, 0), G, fire, sky: o.saved && typeof o.saved.sky === 'string' ? o.saved.sky : null, paintSky, tick, key, attach, reset, pack, hits, light, next, CYCLE };
     // What the picture is given of it (islandflight.js render.weather; weatherfx.js draws the rest): kept, and changed each frame.
     const R = { amount: 0, snow: false, fall: [0, -8, 0], vel: [0, 0, 0], centre: [0, 0, 0] }, V = { wet: 0, puddle: 0, snow: 0, raining: 0, blow: 1.1, lights: new Float32Array(12), sound: { rain: 0, wind: .3 }, rain: null, fires: fire.fires, scars: fire.scars, wind: [0, 0], hose: null, rainbow: null, bolt: null };
     const HOSE = { from: [0, 0, 0], to: [0, 0, 0] }, BOW = { k: 0, sun: [0, 1, 0] }, BOLT = { x: 0, y: 0, z: 0, k: 0, seed: 0, high: 900 }, jets = [], env = { wind: V.wind, rain: 0, wet: 0, fuels: null, jets, base: null };
@@ -78,12 +81,21 @@
     const idOf = (q) => { let k = ids.get(q); if (!k) ids.set(q, k = ++idn); return k; };
 
     /* ---- the sky */
+    /** What the weather lays over the sky. Over one the player has chosen, cloud alone does not hide it: only what falls, or a fog, does. */
+    function layers(w) { const L = WX.sky(w); if (!E.sky || E.hold) return L; const k = clamp(Math.max(w.rain * 3, w.snow * 3, w.storm * 2), 0, 1); return L.map(([id, a, p]) => [id, id === 'fog' ? a : a * k, p]).filter((q) => q[1] > .01); }
+    /** (4.10) The sky as the player would have it, like the weather; null: the game's own again. It begins at its own hour, and the day goes on from there. */
+    let select = null, ours = null, laid = false; function lay() { const s = o.s; if (!select || !s || !s.skyAt) return false; select.value = E.sky || ours; skyH = null; skyOn = false; mine = null; keep = null; return true; }
+    function paintSky(id) {
+      const A = root.OzoneAtmosphere, look = id && A ? A.byId(id) : null; if (id && !look) return false; E.sky = look ? id : null; lay(); const at = look || (A && ours && A.byId(ours));
+      if (at && Number.isFinite(at.hour)) { E.clock.h = at.hour; E.clock.to = null; } note(look ? 'The sky: ' + look.name + '. It begins at ' + face(look.hour).text + (E.clock.run ? ', and the day goes on from there.' : '.') : 'The sky is the game’s to decide again.'); return true;
+    }
     function skyTick(w, fl) {
       const s = o.s, AM = root.OzoneAtmosphere; if (!s || !AM || !s.skyAt) return;
       // A game may ask for the same sky at another hour (strange.js); the weather is laid over whatever hour that is.
+      if (!laid && select) { if (select.value !== E.sky) ours = select.value; laid = !E.sky || lay(); }
       if (wrapOf !== s) { wrapOf = s; const own = s.skyAt; wrapped = own; s.skyAt = (h) => { skyAsk = h; own(h); }; }
       const ask = skyAsk != null ? skyAsk : E.clock.h, base = () => { if (s.sky !== mine) keep = s.sky; s.sky = null; wrapped(ask); if (!s.sky) s.sky = keep; skyH = ask; return s.sky; }; // a game's own hour first (strange.js), else the clock's
-      const L = WX.sky(w); if (!L.length && fl <= 0) { if (skyOn) { skyOn = false; base(); } else if (ask != null && (skyH == null || Math.abs(ask - skyH) > .012)) base(); /* the plain sky, as the hours go */ if (s.sky) { s.sky.windDir = w.wind.dir; s.sky.cloudSpeed = clamp(w.wind.speed * 1.6, 1, 26); } return; }
+      const L = layers(w); if (!L.length && fl <= 0) { if (skyOn) { skyOn = false; base(); } else if (ask != null && (skyH == null || Math.abs(ask - skyH) > .012)) base(); /* the plain sky, as the hours go */ if (s.sky) { s.sky.windDir = w.wind.dir; s.sky.cloudSpeed = clamp(w.wind.speed * 1.6, 1, 26); } return; }
       skyOn = true; let sky = base(); if (!sky) return; const moon = root.nightMoon && root.nightMoon(.5), x = { flash: fl, glow: moon ? moon.glow ?? .55 : .55, moonOff: !!(moon && moon.off), moonGain: moon ? moon.gain ?? 1 : 1 };
       for (const [id, k, p] of L) { const to = AM.compute(id, p, sky.hour, x); if (to) sky = AM.blend(sky, to, k); }
       sky.windDir = w.wind.dir; sky.cloudSpeed = clamp(w.wind.speed * 1.6, 1, 26); sky.lightning = 0; if (fl > 0) sky.flash = fl; s.sky = mine = sky;
@@ -221,6 +233,7 @@
     function paint(w) { if (!U) return; const F = face(E.clock.h == null ? 12 : E.clock.h), ft = F.text + (E.clock.run || E.clock.to != null ? '' : ' · stopped'); if (U.ft !== ft) { U.ft = ft; U.time.textContent = ft; } if (U.fk !== F.k) { U.fk = F.k; U.clock.dataset.k = F.k; U.clock.title = (F.k === 'night' ? 'Night' : F.k === 'dawn' ? 'Dawn' : F.k === 'dusk' ? 'Dusk' : 'Day') + '. Press for ' + (F.k === 'night' ? 'day' : 'night') + ' (U)'; } const pt = Math.round(F.part * 100); if (U.pt !== pt) { U.pt = pt; U.bar.style.width = pt + '%'; }
       const t = w.label + (E.hold ? ' · held' : ' · auto'); if (U.t !== t) { U.t = t; U.label.textContent = t; U.wx.dataset.k = w.storm > .4 ? 'storm' : w.snow > .15 ? 'snow' : w.rain > .04 ? 'rain' : w.fog > .45 ? 'fog' : w.cover > .55 ? 'cloud' : 'clear'; } const on = !!(o.s && o.s.mode === 'walk' && !E.inside); if (U.fire.hidden === on) U.fire.hidden = !on; }
     function attach(d) {
+      select = d.querySelector('.sky-select'); ours = select ? select.value : null; if (E.sky && ![...(select ? select.options : [])].some((q) => q.value === E.sky)) E.sky = null; laid = false;
       const el = o.el, icon = (p) => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + p + '"/></svg>'; U = { t: '' };
       const b = U.wx = el('button', 'pc-wx'); b.type = 'button'; b.title = 'The weather. Press to hold another, for a look at it (Y)'; b.innerHTML = icon('M7 18a4.500 4.500 0 0 1-.500-8.970A6 6 0 0 1 18 10.500a3.800 3.800 0 0 1-.500 7.500zM9 21l1-2M13 21l1-2'); U.label = el('span', '', ''); b.append(U.label); b.onclick = () => { next(); d.querySelector('.scene')?.focus({ preventScroll: true }); };
       const f = U.fire = el('button', 'pc-fire'); f.type = 'button'; f.title = 'Set light to what is in front of you (T)'; f.innerHTML = icon('M12 3c1 3.500 4.500 5 4.500 9.500a4.500 4.500 0 0 1-9 0c0-2 1-3 1.500-4.500 1 1 1.500 2 1.500 3 1-1.500 1.500-4.500 1.500-8z'); f.append(el('span', '', 'Light')); f.addEventListener('pointerdown', (e) => { e.preventDefault(); light(); }); f.onclick = (e) => { if (!e.detail) light(); };
@@ -228,12 +241,12 @@
       const c = U.clock = el('button', 'pc-wx pc-clock'); c.type = 'button'; c.innerHTML = '<i class="sun">' + icon(SUN) + '</i><i class="moon">' + icon(MOON) + '</i>'; U.time = el('span', '', ''); U.bar = el('b', '', ''); c.append(U.time, U.bar); c.onclick = () => { flip(); d.querySelector('.scene')?.focus({ preventScroll: true }); };
       const row = el('div', 'pc-sky'); row.append(c, b); d.append(row, f); // (4.7.1) the hour, and the weather beside it
     }
-    function pack() { return { t: Math.round(E.t), hold: E.hold, hour: E.clock.h == null ? undefined : +(E.clock.to != null ? E.clock.to : E.clock.h).toFixed(2), run: E.clock.run }; }
+    function pack() { return { t: Math.round(E.t), hold: E.hold, sky: E.sky || undefined, hour: E.clock.h == null ? undefined : +(E.clock.to != null ? E.clock.to : E.clock.h).toFixed(2), run: E.clock.run }; }
     function reset() {
       fire.clear(); for (const m of remains) drop(m); remains.length = 0; for (const L of brollies) { for (const m of L) drop(m); L.length = 0; } if (truck) { drop(truck); truck = null; } path = null;
       const s = o.s, rd = o.render; if (s) { s.gripK = 1; if (skyOn && wrapped) { skyOn = false; if (s.sky === mine) { s.sky = null; wrapped(skyAsk); if (!s.sky) s.sky = keep; } } } if (rd) { if (rd.life && rd.life.update) rd.life.update.thin = 1; rd.weather = null; }
     }
     return E;
   }
-  return { create, approach, price, PRICE, NAME, CYCLE, MESH, advance, face, DAY };
+  return { create, approach, price, PRICE, NAME, CYCLE, SKIES, MESH, advance, face, DAY };
 });

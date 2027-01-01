@@ -11,7 +11,7 @@ const at = { y: () => 0, foot: () => 0 }, count = (P, k) => P.props.filter((q) =
 test('the setting: none of it at 0, more the higher; it rides in the city’s id, and a city from before it opens', () => {
   const none = make('industrial', 0), some = make('industrial', 35), most = make('industrial', 100);
   for (const k of W.WORN) if (k !== 'roofboard' && !require('../citywear.js').EVERYDAY.includes(k)) assert.equal(count(none.P, k), 0, k);
-  assert.ok(none.g.buildings.every((b) => !b.derelict)); assert.equal(none.P.residents.filter((q) => q.role).length + none.P.camps.length, 0); assert.ok(none.P.residents.every((q) => q.pose !== 'beg' && q.pose !== 'out'));
+  assert.ok(none.g.buildings.every((b) => !b.derelict)); assert.equal(none.P.residents.filter((q) => q.role).length + none.P.camps.filter((q) => !q.garden).length, 0); assert.ok(none.P.residents.every((q) => q.pose !== 'beg' && q.pose !== 'out'));
   for (const k of ['litter', 'graffiti', 'bags', 'dump']) assert.ok(count(some.P, k) > 5 && count(most.P, k) > count(some.P, k) * 1.4, k);
   const empty = (c) => c.g.buildings.filter((b) => b.derelict).length / c.g.buildings.length; assert.ok(empty(some) > .01 && empty(some) < .12 && empty(most) > empty(some)); assert.ok(some.g.buildings.some((b) => b.derelict === 2));
   assert.ok(some.P.camps.length && some.P.residents.some((r) => r.role === 'camp') && some.P.residents.some((r) => r.role === 'street'));

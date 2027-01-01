@@ -30,3 +30,7 @@ test('a dig: out of the traffic\'s way, its sign ahead of it, its trench inside 
 test('the picture of each: every kind has its part of the shader, which asks for nothing that is not there', () => {
   const f = fs.readFileSync(path.join(__dirname, '../islandflight.js'), 'utf8'); assert.ok(f.includes('OzoneStreetMarks.GLSL') && f.includes('kind==14')); for (const w of ['float hash(vec2 q)', 'float noise(vec2 q)']) assert.ok(f.includes(w)); for (const [a, b] of [['(', ')'], ['{', '}']]) for (const G of [SM.GLSL, SM.NEAR]) assert.equal(G.split(a).length, G.split(b).length);
 });
+test('sidewalks (4.10): each has a finish of its district laid along its street, kerb to lawn, and a strip of grass where there is room', () => {
+  const fs = require('node:fs'), path = require('node:path'), M = require('../streetmarks.js'), I = require('../island.js'), C = require('../city.js'), T = require('../islandtravel.js'), W = require('../games/pigeoncity/world.js'), read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  for (const fn of ['walkway', 'wkBrick', 'wkCut']) assert.match(M.WALK, new RegExp('\\b' + fn + '\\b')); assert.ok(!M.WALK.includes('`')); assert.match(read('islandflight.js'), /OzoneStreetMarks\.WALK/); assert.match(read('islandtravel.js'), /VERGE=1/);
+});

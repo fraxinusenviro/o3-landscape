@@ -122,7 +122,7 @@
   /** o: { L (lay's), S (score), free (no charge), pick, note, choose, chime, save, course(x, z) → how far and which way, saved, get s, render, hunted, busy } */
   function create(o) {
     const L = o.L || []; let restored = false, told = 0;
-    const owned = () => o.render && o.render.harm && o.render.harm.owned, mine = () => { const m = owned(), s = o.s; return m && s && m.get(s.vehicleId) || null; }, nameOf = () => (o.s && o.s.vehicle && o.s.vehicle.name) || 'the car';
+    const owned = () => o.render && o.render.harm && o.render.harm.owned, mine = () => { const m = owned(), s = o.s; return m && s && o.render.harm.on !== false && m.get(s.vehicleId) || null; }, nameOf = () => (o.s && o.s.vehicle && o.s.vehicle.name) || 'the car';
     const nearest = (kind) => { const s = o.s; let b = null, far = 1e9; for (const m of L) { if (kind && m.kind !== kind) continue; const d = Math.hypot(m.x - s.x, m.z - s.z); if (d < far) { far = d; b = m; } } return b && { m: b, d: far }; };
     function ask(m) {
       const D = mine(), kind = m.kind, side = kind === 'garage' ? 'mayhem' : 'intel', who = kind === 'garage' ? 'Garage' : 'Backyard mechanic'; if (kind === 'garage' && o.hunted) { o.note(o.pick(TALK.shut), true); return; } if (!D || !D.hits) { o.note(o.pick(TALK.clean)); return; }

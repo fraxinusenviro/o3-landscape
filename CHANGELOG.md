@@ -4,6 +4,16 @@ Newest first. Each entry is `version: title, subtitle`, as on its commit.
 
 <!-- NEW: the next entry goes here, above the last -->
 
+## 4.10.1: a proper fire engine, and vehicle damage on or off
+
+- **The fire brigade's engine** (`games/pigeoncity/elements.js`) is the photographed one of the streets' own cars (Comrade1280, CC BY 4.0,
+  already credited) in place of a box on wheels: cab, glass, lockers, ladder rack, wheels that turn and lights that flash. It is one of the
+  road's vehicles now, so traffic waits behind it and it can be run into; if it is wrecked, another is sent. The water leaves from its
+  deck. The drawn one stands in until the cars' pictures have been read.
+- **Vehicle damage: on or off**, in Pigeon City's menu, and remembered on the device. Off, what you drive neither dents nor slows for what
+  it has hit, and a mechanic has nothing to do; on again, it is as you left it. Other people's cars are harmed either way.
+- On a phone held sideways, LIGHT no longer lies over the dice.
+
 ## 4.10.0: gardens, sidewalks, mechanics, rooms with room in them, and a roof for every roof line
 
 - **Roof anatomy for every roof line** (`roofkit.js`, new; `osm.js`, `buildforms.js`). A roof now says what its edges are (an eave, a

@@ -350,6 +350,7 @@ body{overflow:hidden;-webkit-tap-highlight-color:transparent}
 .pc-fire[hidden]{display:none}.pc-fire svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}.pc-fire:active{background:#ffb35c;color:#0a1c22}
 :is(.talking,.racing,.pc-paused) :is(.pc-fire,.pc-wx){visibility:hidden}
 @media(pointer:fine){.is-trip .pc-fire{right:calc(var(--r) + 176px);bottom:28px}}
+@media(max-height:510px) and (pointer:coarse){.is-trip .pc-fire{right:calc(max(18px,env(safe-area-inset-right)) + 262px)}}
 @media(max-height:510px){.is-trip .pc-fire{bottom:16px;width:56px;height:56px}.is-trip .pc-wx{top:50px}}
 /* ------------------------------------------------------------------------------------------- 4.7: a skateboard (skate.js) */
 .is-trip .pc-sk{position:absolute;z-index:3;display:grid;place-items:center;padding:0;width:64px;height:64px;border:2px solid var(--edge);border-radius:50%;background:#0a1c22d9;color:var(--edge);font:italic 700 13px/1 Oswald,sans-serif;text-transform:uppercase;cursor:pointer;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}

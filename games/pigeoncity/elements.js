@@ -47,7 +47,8 @@
 
   /* ------------------------------------------------------------------------------------------------ what is seen of it */
   const once = (f) => { let v = null; return () => v || (v = f()); };
-  /** The fire brigade's engine: 8 m of it, its front to +z. */
+  const ENGINE = 17, DECK = [-.6, 3.25]; // cityactivity.js CARS: the fire engine; where on it the water comes from: along it, and how high
+  /** The fire brigade's engine where the photographed ones (carpack.js) have not been read: 8 m of it, its front to +z. */
   const engine = () => { const M = WK.maker(), red = [.74, .05, .04], dark = [.07, .07, .075], white = [.93, .93, .9], steel = [.7, .71, .74]; M.at(0, 0, 0, 0);
     M.box(-1.15, 1.15, .42, .95, -4, 4, dark, K.steel, [0, .3, 1], true); M.box(-1.25, 1.25, .95, 3, -4, 1.2, red, K.paint, [0, .7, 1]); M.box(-1.25, 1.25, .95, 2.62, 1.2, 4, red, K.paint, [0, .7, 1]);
     M.box(-1.27, 1.27, 1.38, 1.56, -4.02, 4.02, white, K.paint, [0, .5, 1]); M.box(-1.1, 1.1, 1.72, 2.42, 4, 4.03, [.1, .14, .18], K.glass); for (const x of [-1, 1]) { M.box(x * 1.255 - .01, x * 1.255 + .01, 1.72, 2.4, 1.5, 3.7, [.1, .14, .18], K.glass); for (const z of [-3, -1.7, -.4]) M.box(x * 1.26 - .01, x * 1.26 + .01, 1.7, 2.8, z - .5, z + .5, steel, K.corrugated, [0, .4, 1]); for (const z of [-2.7, 2.75]) M.box(x * 1.02 - .16, x * 1.02 + .16, 0, 1, z - .5, z + .5, [.035, .035, .04], K.paint, [0, .1, 1]); }
@@ -177,11 +178,14 @@
     }
     /** The engine, where the crew of fire.js is. */
     function crewTick(dt) {
-      const C = fire.crew; V.hose = null; if (!C || !path) { if (truck) { drop(truck); truck = null; } return; }
-      if (!truck) truck = add({ mesh: MESH.engine(), x: 0, y: 0, z: 0, yaw: 0, clean: true });
+      const C = fire.crew; V.hose = null; const cars = o.engines, out = () => { if (truck) { drop(truck); const i = cars ? cars.indexOf(truck) : -1; if (i >= 0) cars.splice(i, 1); } truck = null; }; if (!C || !path) { out(); return; }
+      // (4.10.1) The engine of the streets' own cars, driven from here (cityactivity.js sent): its lights flash, its wheels turn, traffic waits for it. Once it is
+      // knocked off the road it is a wreck like any other, and the next one comes.
+      if (truck && truck.sent && !cars.includes(truck)) { truck = null; if (C.state !== 'going') note('That was the fire engine. They are sending another.'); fire.crew = null; return; }
+      const P = cars && o.render && o.render.pack, rides = !!(P && P.on && P.cars.length > ENGINE); if (truck && rides && !truck.sent) out(); /* they have been read since */ if (!truck) { truck = rides ? { sent: true, x: 0, z: 0, h: 0, v: 0, spin: 0, model: ENGINE, variant: Math.floor(rnd() * 3) } : add({ mesh: MESH.engine(), x: 0, y: 0, z: 0, yaw: 0, clean: true }); if (rides) truck.fresh = true; }
       let sAt = path.to; if (C.state === 'coming') { const u = clamp(C.t / C.eta, 0, 1); sAt = lerp(path.from, path.to, 1 - (1 - u) * (1 - u)); } else if (C.state === 'going') sAt = path.to + path.dir * Math.min(Math.abs(path.end - path.to), 1.1 * C.t * C.t);
-      const p = path.at(sAt); truck.x = p[0]; truck.z = p[1]; truck.yaw = p[2]; truck.y = o.y(p[0], p[1]); truck.hidden = C.state === 'going' && Math.abs(sAt - path.end) < .5 && C.t > 4;
-      if (C.state === 'hose' && C.at) { HOSE.from[0] = truck.x + Math.sin(truck.yaw) * 1.5; HOSE.from[1] = truck.y + 3.6; HOSE.from[2] = truck.z - Math.cos(truck.yaw) * 1.5; HOSE.to[0] = C.at.x; HOSE.to[1] = (C.at.y || truck.y) + .4; HOSE.to[2] = C.at.z; V.hose = HOSE; if (rnd() < dt * 3) sound('sizzle'); }
+      const p = path.at(sAt), base = o.y(p[0], p[1]); if (truck.sent) { const went = truck.fresh ? 0 : Math.hypot(p[0] - truck.x, p[1] - truck.z); truck.v = dt > 0 ? Math.min(30, went / dt) : 0; truck.spin = (truck.spin + went / .5) % TAU; truck.h = p[2] - Math.PI / 2; if (truck.fresh) { truck.fresh = false; cars.push(truck); } } else truck.y = base; truck.x = p[0]; truck.z = p[1]; truck.yaw = p[2]; truck.hidden = C.state === 'going' && Math.abs(sAt - path.end) < .5 && C.t > 4; if (truck.sent && truck.hidden) { const i = cars.indexOf(truck); if (i >= 0) cars.splice(i, 1); }
+      if (C.state === 'hose' && C.at) { const k = truck.sent ? DECK : [1.5, 3.6]; HOSE.from[0] = truck.x + Math.sin(truck.yaw) * k[0]; HOSE.from[1] = base + k[1]; HOSE.from[2] = truck.z - Math.cos(truck.yaw) * k[0]; HOSE.to[0] = C.at.x; HOSE.to[1] = (C.at.y || base) + .4; HOSE.to[2] = C.at.z; V.hose = HOSE; if (rnd() < dt * 3) sound('sizzle'); }
     }
     /** People do not walk into a fire: who comes toward one turns and runs. */
     function fleeTick(dt) {

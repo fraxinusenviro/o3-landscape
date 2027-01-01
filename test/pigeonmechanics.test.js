@@ -33,3 +33,12 @@ test('what was spent is kept with the game, and a game from before has spent not
   const S = Score.create(); S.award(900, 'x', 'mayhem'); assert.ok(S.spend(400, 'mayhem')); assert.ok(!S.spend(600, 'mayhem')); assert.ok(!S.spend(1, 'lore')); const T = Score.create(); T.unpack(JSON.parse(JSON.stringify(S.pack()))); assert.equal(T.balance('mayhem'), 500); const old = S.pack(); delete old.spent; const U = Score.create(); U.unpack(old); assert.equal(U.balance('mayhem'), 900); S.fine(1e6); assert.ok(S.balance('mayhem') >= 0);
 });
 test('every letter the sign painter needs is there, and the file is on the page and kept', () => { for (const c of 'MECHANICFIXCARSTIRESDENTSGLASS') assert.ok(M.ABC[c], c); for (const k in M.ABC) for (const s of M.ABC[k].split(' ')) assert.match(s, /^[0-4][0-6][0-4][0-6]$/, k); const p = read('games/pigeoncity/index.html'); assert.ok(p.indexOf('pigeoncity/mechanics.js') > 0 && p.indexOf('pigeoncity/mechanics.js') < p.indexOf('pigeoncity/play.js')); assert.ok(read('sw.js').includes("'./games/pigeoncity/mechanics.js'")); });
+
+test('with vehicle damage off there is nothing to mend; on again, it is as it was left (4.10.1)', () => {
+  const harm = { owned: new Map([['r', wreck()]]), on: false }, X = M.create({ L: [{ kind: 'garage', x: 0, z: 0, r: 9, name: 'N' }], s: { mode: 'drive', x: 0, z: 0, speed: 0, vehicleId: 'r', vehicle: {} }, render: { harm } });
+  assert.equal(X.damage, null); assert.equal(X.near().label, 'Talk to the mechanic'); assert.ok(X.pack().r, 'and still saved'); harm.on = true; assert.ok(X.damage.hits); assert.equal(X.near().label, 'Have it mended');
+  const F = read('islandflight.js'); assert.ok(F.includes('!harm.on||s.vehicle.walker') && F.includes('showHarm(harm.on?') && F.includes('D=harm.on&&owned'));
+});
+test('the brigade drives the streets\u2019 own fire engine (4.10.1)', () => {
+  const E = read('games/pigeoncity/elements.js'), n = +/ENGINE = (\d+)/.exec(E)[1]; assert.equal(require('../cityactivity.js').CARS[n][0], 8.72); assert.ok(read('games/pigeoncity/play.js').includes('share(engines)'));
+});

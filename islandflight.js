@@ -1393,7 +1393,8 @@
      * so has each vehicle the visitor has driven (owned, by its id). harmed() reads what collide(), cascade() and burst() say was hit, where and
      * how hard; a wreck that comes down on its roof or goes into a wall says so itself (b.bumps), and two wrecks that meet (loose.o.clashed).
      * The shader is given a car's dents only while that car is drawn: a car that was never hit costs nothing. */
-    const harmU=DMG?DMG.uniforms():null,owned=new Map(),steam=[];let shapesIn=false;
+    const harmU=DMG?DMG.uniforms():null,owned=new Map(),harm={owned,dent,dentOwn,on:true},steam=[]; // on (4.10.1): whether what the visitor drives is harmed at all
+    let shapesIn=false;
     const shapeFor=b=>pack&&pack.shapes?pack.shapes[Math.min(pack.shapes.length-1,Math.floor((b.variant||0)/8))]:null;
     function showHarm(D,seed,own){
       if(!D||!D.hits||!DMG.pack(D,harmU,seed))return false;
@@ -1418,7 +1419,7 @@
     }
     /** The same for the vehicle that is driven: struck at (x, z) the way (nx, nz). Its shape is the box it drives as. */
     function dentOwn(s,x,z,nx,nz,dv){
-      if(!DMG||s.vehicle.walker||!(dv>DMG.FELT))return;
+      if(!DMG||!harm.on||s.vehicle.walker||!(dv>DMG.FELT))return;
       let D=owned.get(s.vehicleId);if(!D)owned.set(s.vehicleId,D=DMG.fresh());
       const fx_=Math.sin(s.yaw),fz_=-Math.cos(s.yaw),rx=Math.cos(s.yaw),rz=Math.sin(s.yaw),dx=x-s.x,dz=z-s.z,V=s.vehicle,S={len:V.half[1],wide:V.half[0],tall:Math.max(1.1,V.eye[1]+.2)};
       DMG.hit(D,S,[dx*fx_+dz*fz_,null,dx*rx+dz*rz],[nx*fx_+nz*fz_,0,nx*rx+nz*rz],dv);
@@ -1469,7 +1470,7 @@
           const x=s.x+fx_*A*end+Math.cos(s.yaw)*s.vehicle.half[0]*b,z=s.z+fz_*A*end+Math.sin(s.yaw)*s.vehicle.half[0]*b;
           dentOwn(s,x,z,-fx_*end-Math.cos(s.yaw)*b*(end?.3:1),-fz_*end-Math.sin(s.yaw)*b*(end?.3:1),e.speed*(e.type==='guardrail'?.7:1.2));
         }
-        const D=owned.get(s.vehicleId);
+        const D=harm.on&&owned.get(s.vehicleId);
         if(D&&D.hits){
           DMG.tick(D,dt);const E=DMG.drive(D),v=Math.abs(s.speed),cap=(s.felt?.top||60)*E.top;
           if(!s.fall&&v>1)s.yaw+=E.pull*s.speed*dt; // it pulls to the side that was hit
@@ -1783,7 +1784,7 @@
         F.skin(W,[[C.idle,0,1-G.amp],[C.walk,G.phase*C.walk.dur,G.amp]]);
         drawSkinned(W,B,origin,RIG.walkerPlace(W));
       }else{
-        const hurt=showHarm(owned.get(s.vehicleId),7,true); // (4.7) what it has run into shows on it
+        const hurt=showHarm(harm.on?owned.get(s.vehicleId):null,7,true); // (4.7) what it has run into shows on it
         partAt(B,origin,SOLID);gl.bindVertexArray(vehicle.body.vao);gl.drawArrays(gl.TRIANGLES,0,vehicle.body.vertices);if(hurt)hideHarm();
         vehicle.wheels.forEach((w,i)=>{
           if(!w.vertices)return;
@@ -2419,7 +2420,7 @@
     let hands=null;
     const PROJ=new Float32Array(16);PROJ[11]=-1; // the vertex shader's lens as a projection matrix, for the post kit's depth
     render.wild=wild;
-    render.harm={owned,dent,dentOwn};render.vehicleMesh=vehicleMesh;render.poseWalker=poseWalker;render.stats=stats;render.collide=collide;render.loose=loose;render.strike=strike;render.throw=(v,by)=>throwWalker(playerNow,v,by);render.hitBy=(x,z,y)=>PH?PH.standing(x,z,y,.36,round,loose.bodies):null;render.take=broken;render.air=air0;render.life=life;render.crowd=crowd;render.kit=kit;render.trail=treads;render.track=rut;render.fx=fx;render.flock=flock;render.works=works;render.relay=relay;
+    render.pack=pack;render.harm=harm;render.vehicleMesh=vehicleMesh;render.poseWalker=poseWalker;render.stats=stats;render.collide=collide;render.loose=loose;render.strike=strike;render.throw=(v,by)=>throwWalker(playerNow,v,by);render.hitBy=(x,z,y)=>PH?PH.standing(x,z,y,.36,round,loose.bodies):null;render.take=broken;render.air=air0;render.life=life;render.crowd=crowd;render.kit=kit;render.trail=treads;render.track=rut;render.fx=fx;render.flock=flock;render.works=works;render.relay=relay;
     return render;
   }
   let activeDialog=null;

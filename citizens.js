@@ -2,6 +2,8 @@
  * From "Citizen NPC Pack 1 Character Lowpoly Mobile" by 00amza, and "Characters_Extras_01" and "Characters_ Extras" by Elbolillo
  * (Sketchfab, all CC BY 4.0). They came as standing figures; tools/pack-people.py gives each a skeleton of twelve bones and leaves
  * library/people.bin (three levels of detail), people_0.jpg and people_1.jpg (their pictures) and people_f.jpg (their faces).
+ * (4.12) Three more follow them, who are only ever played: the walking figures that were given a skeleton here (figure.js: a woman in
+ * denim, a man in a T-shirt and a skeleton), folded into the same twelve bones by tools/pack-people-extra.py; people_2.jpg is theirs.
  * cityactivity.js gives everyone on the street one of them, islandflight.js draws them; until they are read, or where they cannot be,
  * the drawn person of cityactivity.js stands in.
  *   OzoneCitizens.CAST                      who there is, in the file's order: { sex, colour (of the clothes), kind, name }
@@ -16,11 +18,12 @@
  *   OzoneCitizens.decode(buffer), load(gl, make), GLSL (the vertex shader's skeleton), body(person) → its uBody, palm(person) → where its hand is, face(canvas, k) */
 (function (root, factory) { const api = factory(root); if (typeof module === 'object' && module.exports) module.exports = api; else root.OzoneCitizens = api; })(typeof self === 'object' ? self : this, function (root) {
   'use strict';
-  const VERTEX = 13, PART = 30, GUEST = 70; // the guest (3.5): after everybody in the file, one more whom a game has dressed itself (dress()); nobody on the street is given it
-  // sex (which first names suit; - either), the clothes' colour, kind: '' anyone, r dressed for outdoors, b no shirt on, l a sheriff, or an odd one's name
+  const VERTEX = 13, PART = 30; // GUEST, the guest (3.5), is defined below, after CAST: after everybody in the file, one more whom a game has dressed itself (dress()); nobody on the street is given it
+  // sex (which first names suit; - either), the clothes' colour, kind: '' anyone, r dressed for outdoors, b no shirt on, l a sheriff, p only ever played (4.12: nobody on the street is one), or an odd one's name
   const CAST = ('m grey|f white|m navy|m black|f grey|m red|f white|m navy|f orange|m green|m blue|m navy|f cream|f cream|f black|m khaki|m grey|m blue|m cream|m green|m navy r|f green|f grey|m red|m white|f white|f black|m navy|m black|f black|' +
     'f grey|f pink|f black|m khaki b|m blue r|m grey r|m green r|m green|m white|- blue|m grey r|m navy|m blue|m navy|m green|f green|f black|f blue|f green|f grey|f green|f blue|f green|m black r|m green r|m green r|f brown r|f black|f green r|' +
-    'm green swamp|m brown rat|m green butcher|m black tall|m brown bear|m brown bear|m black ape|m khaki l|m khaki l|f purple|m brown').split('|').map((s) => { const [sex, colour, kind = ''] = s.split(' '); return { sex: sex === '-' ? '' : sex, colour, kind }; });
+    'm green swamp|m brown rat|m green butcher|m black tall|m brown bear|m brown bear|m black ape|m khaki l|m khaki l|f purple|m brown|' +
+    'f black p|m grey p|- cream p').split('|').map((s) => { const [sex, colour, kind = ''] = s.split(' '); return { sex: sex === '-' ? '' : sex, colour, kind }; });
   /* The odd ones: from what mayhem on, how common among them, what they are called, what they do, how they carry themselves (GLSL
    * style: 1 arms out before them, 2 arms wide), and the one thing they say. */
   const ODD = {
@@ -31,10 +34,11 @@
     tall: { from: 58, w: 1, called: 'tall stranger', names: ['Tall Dennis', 'The Night Clerk', 'Skull Kevin'], trade: ['night shift', 'haunting, part-time', 'stands in doorways'], say: ['I’m told it’s the skull. I had assumed it was the height.', 'I stood at the end of your bed once. Wrong house. Very embarrassing for both of us.', 'Everyone screams. Nobody asks how the weather is. It’s mild.', 'I’m not menacing you. I’m waiting for the bus.'] },
     ape: { from: 62, w: .8, called: 'sasquatch', style: 2, names: ['Definitely Doug', 'Mossy', 'Unconfirmed'], trade: ['unconfirmed', 'alleged', 'blurry in photographs'], say: ['No pictures. They only ever come out blurry, and then I get letters.', 'I moved downtown for the privacy.', 'Size twenty-six. Do you know what they charge for a size twenty-six?', '…  (It looks at you, then at the bus stop, then sighs.)'] }
   };
-  CAST.forEach((c) => { c.odd = ODD[c.kind] || null; });
+  CAST.forEach((c) => { c.odd = ODD[c.kind] || null; c.own = c.kind === 'p'; });
+  const GUEST = CAST.length;
   const fract = (x) => x - Math.floor(x), mixed = (u, n) => fract(Math.sin(u * 12.9898 + n * 78.233) * 43758.5453);
   const share = (mayhem) => .25 * Math.max(0, (mayhem || 0) - 34) / 100; // how many of those about are odd ones: one in fifteen at 60, one in six at 100
-  const anyone = CAST.map((c, i) => i).filter((i) => !CAST[i].odd && !/[bl]/.test(CAST[i].kind)), rough = CAST.map((c, i) => i).filter((i) => CAST[i].kind === 'r'), law = CAST.map((c, i) => i).filter((i) => CAST[i].kind === 'l'), bare = CAST.findIndex((c) => c.kind === 'b');
+  const anyone = CAST.map((c, i) => i).filter((i) => !CAST[i].odd && !/[blp]/.test(CAST[i].kind)), rough = CAST.map((c, i) => i).filter((i) => CAST[i].kind === 'r'), law = CAST.map((c, i) => i).filter((i) => CAST[i].kind === 'l'), bare = CAST.findIndex((c) => c.kind === 'b');
   function cast(u, o) {
     const m = (o && o.mayhem) || 0, a = mixed(u, 1), b = mixed(u, 2), of = (L) => L[Math.min(L.length - 1, Math.floor(b * L.length))];
     if (o && o.role) return a < .72 ? of(rough) : of(anyone);

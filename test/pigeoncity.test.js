@@ -30,8 +30,8 @@ test('who one is leans the points, and the rank follows what was done', () => {
   const S = Score.create(); assert.equal(S.rank(), 'Just Visiting'); S.state.mayhem = 3000; assert.equal(S.rank(), Score.RANKS.mayhem[1]); S.state.intel = 3000; assert.equal(S.rank(), Score.RANKS.both[1]); S.state.mayhem = 0; S.state.intel = 40000; assert.equal(S.rank(), Score.RANKS.intel[3]);
 });
 test('every character is one of the city\'s own people, and every vehicle can be driven', () => {
-  assert.equal(City.PEOPLE.length, 6); assert.equal(new Set(City.PEOPLE.map((p) => p.id)).size, 6); assert.equal(new Set(City.PEOPLE.map((p) => p.who)).size, 6); for (const id of ['mechanic', 'nonna', 'rat', 'own']) assert.ok(City.PEOPLE.some((p) => p.id === id), id);
-  for (const p of City.PEOPLE) { const c = CZ.CAST[p.who]; assert.ok(c, p.id); assert.equal(!!c.odd, !!p.odd, p.id + ': odd'); assert.ok(p.name && p.say); }
+  assert.equal(City.PEOPLE.length, 9); assert.equal(new Set(City.PEOPLE.map((p) => p.id)).size, 9); assert.equal(new Set(City.PEOPLE.map((p) => p.who)).size, 9); assert.equal(City.PEOPLE[8].id, 'own'); for (const id of ['mechanic', 'nonna', 'rat', 'denim', 'tee', 'bones', 'own']) assert.ok(City.PEOPLE.some((p) => p.id === id), id);
+  for (const p of City.PEOPLE) { const c = CZ.CAST[p.who]; assert.ok(c, p.id); assert.equal(!!c.odd, !!p.odd, p.id + ': odd'); assert.ok(p.name && p.say); assert.equal(c.own, ['denim', 'tee', 'bones'].includes(p.id), p.id + ': those who are only played (4.12) are the three added'); }
   const drive = read('planetdrive.js') + read('drive.js'); assert.deepEqual(City.RIDES.map((r) => r.id), ['raptor', 'wrx', 'atv']); for (const r of City.RIDES) assert.ok(drive.includes(r.id), r.id);
 });
 test('the sky goes with the dial, and is one the atmosphere has', () => {

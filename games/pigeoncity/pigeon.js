@@ -8,13 +8,17 @@
 (function (root, factory) { const api = factory(root); if (typeof module === 'object' && module.exports) module.exports = api; else { root.PigeonCity = api; api.start(); } })(typeof self === 'object' ? self : this, function (root) {
   'use strict';
   /* Who one can be: three of the city's ordinary people, who are told more, two of its odd ones, who do more damage, and one whom one makes oneself
-   * (workshop.js). who: citizens.js CAST. (3.5: six, who can each be dressed as one likes, where there were twelve who could not.) */
+   * (workshop.js). who: citizens.js CAST. (3.5: six, who can each be dressed as one likes, where there were twelve who could not. 4.12: three more,
+   * who are nobody on the street: the woman in denim, the man in a T-shirt and the skeleton of the walking figures.) */
   const PEOPLE = [
     { id: 'mechanic', who: 17, name: 'Winston Baptiste', say: 'Mechanic. Can hear what is wrong with you.' },
     { id: 'nonna', who: 26, name: 'Nonna Graziella', say: 'Retired. Knows everyone, forgives a few.' },
     { id: 'rat', who: 60, name: 'Nibs', odd: true, say: 'The mask is on loan. The whiskers are not.' },
     { id: 'realtor', who: 47, name: 'Simone Achterberg', say: 'Realtor. Has shown this street to eleven couples and will show it to you.' },
     { id: 'bear', who: 63, name: 'Gerald', odd: true, say: 'A bear, or a man fully committed to being one.' },
+    { id: 'denim', who: 70, name: 'Margot Delacroix', say: 'Between castings. Walks everywhere as though it were one.' },
+    { id: 'tee', who: 71, name: 'Marcus Oyelaran', say: 'Off shift. Came out for milk two hours ago.' },
+    { id: 'bones', who: 72, name: 'Mr. Bones', say: 'Lost the weight. Kept the smile.' },
     { id: 'own', who: 44, name: 'Your own', say: 'Nobody yet. Start from any face in the city, and dress it.' },
   ];
   const RIDES = [

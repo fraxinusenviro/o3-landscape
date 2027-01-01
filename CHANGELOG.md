@@ -4,6 +4,27 @@ Newest first. Each entry is `version: title, subtitle`, as on its commit.
 
 <!-- NEW: the next entry goes here, above the last -->
 
+## 4.12.0: the woman in denim, the man in a T-shirt and the skeleton can be played in Pigeon City
+
+- **Three more to be** under *Who are you?* in Pigeon City, nine where there were six: **Margot Delacroix** (the woman in denim),
+  **Marcus Oyelaran** (the man in a T-shirt) and **Mr. Bones** (the skeleton), the walking figures of 4.11. Each can be dressed under
+  *Change the looks* as the others can, and has a face for its card. Nobody on the street is one of them: they are only ever played
+  (`CAST` kind `p`, left out of whom `cast()` gives a street, a camp or a case).
+- The city's people are not the Figure menu's figures: each is a mesh of twelve bones moved in the shader (`citizens.js`), with one
+  512 × 512 picture. `tools/pack-people-extra.py` (new) makes such a person of a figure rigged here: it stands it as its Idle does,
+  turns it to the people's axes, folds its twenty-one joints into the twelve bones (a vertex keeps its two strongest), thins it to three
+  levels of detail and draws its face, then adds it to `library/people.bin` after the seventy who came in packs (`people_2.jpg` is new;
+  `people_1.jpg` and `people_f.jpg` have the new cells). It can be run again: whatever followed the seventy is replaced.
+- The woman's and the man's pictures are cut into more pieces than a thinned mesh can keep, so each is **painted afresh as seen from
+  the front, the back and each side**, the four side by side in the cell, every triangle taking the view that faces it and sees it
+  (`…v` after the triangle count). The woman's cell is then taken from a picture drawn over those four views
+  (`tools/rigs/denim_woman_picture.jpg`, `…v:<picture>`). The skeleton keeps its one plain colour and more triangles (16,000), being
+  all small bones.
+- A leg stood perfectly straight, as `pack-walker.py --stand` leaves the woman's, gave the shader's leg nothing to bend and the knee
+  flew up: the tool sets such a knee 5 mm before the line from hip to ankle.
+- The man's teeth and gums, behind his closed mouth, are left out of his skin (`tools/rigs/adult_male.json`), which also takes them
+  out of `figures/adult_male.glb`.
+
 ## 4.11.0: three more to walk as: a woman in denim, a man in a T-shirt, and a skeleton
 
 - **Three new figures** on every Figure menu (the Studio's Move tab, the globe, the islands), each walking, running, standing and riding

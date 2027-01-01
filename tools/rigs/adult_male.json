@@ -1,5 +1,5 @@
 {
- "about": "\"Mixed Adult Male\" (Sketchfab, iDuntthinkso, CC BY 4.0): a man in a T-shirt, jeans and trainers, in twelve separate pieces with no skeleton, standing with his arms held out and down. Joint positions read off the mesh by slicing it by height. Scene coordinates (Y up, the model facing +z, +x its left), as the file's root matrix places the mesh, about 8.77 units tall. The eyelash and tear cards are left out.",
+ "about": "\"Mixed Adult Male\" (Sketchfab, iDuntthinkso, CC BY 4.0): a man in a T-shirt, jeans and trainers, in twelve separate pieces with no skeleton, standing with his arms held out and down. Joint positions read off the mesh by slicing it by height. Scene coordinates (Y up, the model facing +z, +x its left), as the file's root matrix places the mesh, about 8.77 units tall. The eyelash and tear cards, and the teeth and gums behind the closed mouth, are left out.",
  "metric": "surface",
  "blend": 0.2,
  "component": 0.5,
@@ -7,7 +7,8 @@
  "skip_materials": [
   "Body",
   "Material.001",
-  "challenger_eye_wetness"
+  "challenger_eye_wetness",
+  "GumsMaterial"
  ],
  "joints": [
   {

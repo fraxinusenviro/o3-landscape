@@ -1429,7 +1429,7 @@
   const FOLD_ORDER = [0, 1, 4, 0, 4, 3, 1, 2, 5, 1, 5, 4];
   const outOf = (sk, p) => { const c = sk.crownCentre, x = p[0] - c[0], y = (p[1] - c[1]) * 0.7 + 0.15, z = p[2] - c[2], l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l]; };
 
-  /** The leaves of a broadleaf at the hero level: { leaves: [{ o, A, X, N, L (m), sprig, node, side }], sprigs: [{ a, b, twig }],
+  /** The leaves of a broadleaf at the hero level: { leaves: [{ o, A, X, N, L (m), sprig, node, side }], sprigs: [{ a, b, path, twig }],
    * leafM, gap (m between leafy shoots along a twig), opposite, compound }, or null for a species without single-leaf pictures.
    * `node` counts from the shoot's base (its end leaf is node −1); `side` is −1 / +1 across the shoot (0 for the end leaf). */
   function heroLeafLayout(sk, quality = 1) {
@@ -1450,20 +1450,31 @@
     // every twig's own leading shoot comes first (fewer of them, where a crown has more twigs than the budget has shoots)
     const lead = clamp(target * 0.7 / (twigs.length * perSprig), 0, 1);
     const gap = clamp(Ltot / Math.max(1, target / perSprig - lead * twigs.length), leafM * 0.45, 8), big = clamp(Math.sqrt(gap / Math.max(0.1, leafM * 1.2)), 1, 2) * 1.15; // (a big crown's leaves a little over life size: twenty thousand cards for a quarter of a million leaves)
+    // Sparse, small-leaved crowns can exhaust the leaf budget even with closely spaced
+    // shoots. Keep projected leaf area in proportion to crown area, within the same size limit.
+    const spread = H * P.crown.width;
+    const scale = Math.max(big, clamp(spread / (leafM * Math.sqrt(Math.max(1, target))) * 1.65, 1, 2.3));
     const leaves = [], sprigs = [], UPV = [0, 1, 0];
     const sprig = (p, d, twig, lead) => {
       const Ls = leafM * rng.range(2.0, 3.4) * (1 + 3.2 * pend) * (lead ? 0.8 : 1), n = Math.min(14, Math.round((info.compound ? rng.int(2, 3) : rng.int(3, 5)) * (1 + 1.6 * pend))), sag = 0.12 + 0.95 * pend, id = sprigs.length;
       const at = (s) => [p[0] + (d[0] * s * Ls) * unit, p[1] + (d[1] * s * Ls - sag * s * s * Ls) * unit, p[2] + (d[2] * s * Ls) * unit];
-      sprigs.push({ a: p, b: at(1), twig });
+      // Share the bent centreline with the ribbon. Long, hanging shoots need more bends.
+      const steps = pend > 0.5 ? 4 : 2, path = [p];
+      for (let j = 1; j <= steps; j++) path.push(at(j / steps));
+      sprigs.push({ a: p, b: path[steps], path, twig });
       for (let i = 0; i <= n; i++) {
-        const end = i === n, s = end ? 1 : (i + 0.6) / (n + 0.3), q = at(s), dt = V.norm([d[0], d[1] - 2 * sag * s, d[2]]);
+        const end = i === n, s = end ? 1 : (i + 0.6) / (n + 0.3), j = Math.min(steps - 1, Math.floor(s * steps));
+        const q = V.lerp(path[j], path[j + 1], s * steps - j), dt = V.norm(V.sub(path[j + 1], path[j]));
         let w = V.cross(UPV, dt); w = V.len(w) < 1e-3 ? V.perp(dt) : V.norm(w); let nrm = V.cross(dt, w); if (nrm[1] < 0) nrm = V.mul(nrm, -1);
+        // Opposite leaf pairs cross the preceding pair (maples). The blades turn
+        // back towards the sky even when the petioles emerge almost vertically.
+        if (opposite && !info.compound && i % 2) w = V.rot(w, dt, 1.18);
         for (const side of end ? [0] : opposite && !info.compound ? [-1, 1] : [i % 2 ? 1 : -1]) {
           const b = end ? rng.range(-0.25, 0.25) : rng.range(48, 72) * DEG, lf = rng.range(-0.3, 0.16) - 0.5 * pend;
           const A = V.norm(V.add(V.add(V.mul(dt, Math.cos(b)), V.mul(w, (side || 1) * Math.sin(b))), V.mul(nrm, lf)));
           let X = V.cross(A, nrm); X = V.len(X) < 1e-3 ? V.perp(A) : V.norm(X); X = V.rot(X, A, rng.range(-0.55, 0.55));
           let N = V.cross(X, A); if (N[1] < 0) { N = V.mul(N, -1); X = V.mul(X, -1); }
-          leaves.push({ o: q, A, X, N, L: leafM * big * rng.range(0.74, 1.14) * (0.82 + 0.18 * s), sprig: id, node: end ? -1 : i, side });
+          leaves.push({ o: q, A, X, N, L: leafM * scale * rng.range(0.74, 1.14) * (0.82 + 0.18 * s), sprig: id, node: end ? -1 : i, side });
         }
       }
     };
@@ -1545,20 +1556,45 @@
     }
     const L = heroLeafLayout(sk, quality);
     if (!L) { for (const c of cards) drawCard(M, sk, c, regions, 1, true); sk.heroCount = cards.length; return; }
+    // Keep the long curtains that define a weeper at the other levels. Individual
+    // shoots alone end well above the bottom of the strands.
+    for (const c of cards) if (c.narrow) drawCard(M, sk, c, regions, 1, true);
+    // Budget whole shoots, including their ribbons. Distribute omissions through
+    // a crowded crown so the last limbs in traversal order stay leafy too.
     const regs = L.info.regions, blade = L.info.blade, aspect = L.info.aspect, aoS = new Float32Array(L.sprigs.length);
+    const cost = new Uint16Array(L.sprigs.length);
+    for (const f of L.leaves) cost[f.sprig] += 4;
+    let total = 0;
+    for (let i = 0; i < cost.length; i++) {
+      cost[i] += 2 * (L.sprigs[i].path.length - 1);
+      total += cost[i];
+    }
+    const fraction = Math.min(1, (190000 - M.n / 3) / Math.max(1, total));
+    let credit = 0;
     for (let i = 0; i < L.sprigs.length; i++) {
+      credit += fraction * cost[i];
+      if (credit < cost[i]) continue;
+      credit -= cost[i];
       const s = L.sprigs[i], ao = (aoS[i] = aoAt(s.b)), d = V.sub(s.b, s.a), dl = V.len(d); if (dl < 1e-7) continue;
       // the shoot itself: a ribbon a few millimetres wide (a tube would cost six times the triangles for a line on the screen)
       let w = V.cross(d, [0, 1, 0]); w = V.len(w) < 1e-9 ? [1, 0, 0] : V.norm(w); const hw = 0.0028 * unit, n = V.norm(V.cross(w, d)), nn = n[1] < 0 ? V.mul(n, -1) : n;
       const vq = (p, sx, v) => ({ p: V.add(p, V.mul(w, sx * hw)), n: nn, u: sx > 0 ? 0.08 : 0, v, part: PART.BARK, ao: 0.5 + 0.4 * ao });
-      M.quad(vq(s.a, -1, 0), vq(s.a, 1, 0), vq(s.b, 0.5, dl * 40), vq(s.b, -0.5, dl * 40));
+      let left = vq(s.a, -1, 0), right = vq(s.a, 1, 0), v = 0;
+      for (let j = 1; j < s.path.length; j++) {
+        const p = s.path[j], width = 1 - 0.6 * j / (s.path.length - 1);
+        v += V.len(V.sub(p, s.path[j - 1])) * 40;
+        const nextL = vq(p, -width, v), nextR = vq(p, width, v);
+        M.quad(left, right, nextR, nextL);
+        left = nextL; right = nextR;
+      }
     }
     for (const f of L.leaves) {
+      if (!aoS[f.sprig]) continue;
+      sk.heroCount++;
       const Hc = f.L / blade * unit, ao = clamp(aoS[f.sprig] * rng.range(0.9, 1.08), 0.12, 1), o = outOf(sk, f.o);
       const nOut = V.norm([f.N[0] * 0.55 + o[0] * 0.62, f.N[1] * 0.55 + o[1] * 0.62 + 0.08, f.N[2] * 0.55 + o[2] * 0.62]);
       foldCard(M, f.o, f.A, f.X, f.N, Hc, Hc * aspect, regs[(rng.next() * regs.length) | 0], false, rng.range(0.12, 0.38), rng.range(0.04, 0.22), nOut, PART.CARD + 0.45 * clamp(rng.next() * 0.3 + (1 - ao) * 0.3, 0, 1), ao * 0.94, ao, rng.next() < 0.5);
     }
-    sk.heroCount = L.leaves.length;
   }
 
   /* ================================================================ MESHING */

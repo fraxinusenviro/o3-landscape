@@ -129,3 +129,17 @@ test('scaffold limbs: as many as asked, between the crown base and the fork; lif
   const W = Object.values(T.WORLD_PRESETS).filter((p) => p.type === 'broadleaf' && !p.palm && !p.cactus); assert.ok(W.length > 100);
   for (const p of W) { const s = p.branching.scaffold; assert.ok(s && s.limbs >= 5 && s.limbs <= 16 && s.lift >= 0.1 && s.lift <= 1, p.name); assert.ok(p.crown.base < p.branching.forkHeight, p.name); }
 });
+
+test('individual leaves attach to the bent stem, including the hanging shoots of a willow', () => {
+  for (const id of ['smaple', 'weeping_willow']) {
+    const { leaves, sprigs } = T.heroLeafLayout(skel(id));
+    for (const f of leaves) {
+      const path = sprigs[f.sprig].path;
+      assert.ok(path.length >= (id === 'smaple' ? 3 : 5));
+      assert.ok(path.slice(1).some((b, i) => {
+        const a = path[i], ab = V.sub(b, a), t = V.dot(V.sub(f.o, a), ab) / V.dot(ab, ab);
+        return t >= -1e-8 && t <= 1 + 1e-8 && V.len(V.sub(f.o, V.lerp(a, b, t))) < 1e-8;
+      }));
+    }
+  }
+});

@@ -79,3 +79,13 @@ test('shaders: a leaf card seen from behind is lit through, in Studio and on the
   assert.match(p, /bool back=leaf&&dot\(n,V\)<0\.&&vPart>2\.5;if\(back\)n=-n;/);
   assert.match(p, /float ndl=dot\(n,uSunDir\),diff=[^\n]*;if\(back\)diff=max\(diff,\.78\*clamp\(\(\.45-ndl\)\/1\.45,0\.,1\.\)\);/);
 });
+
+test('Pigeon City keeps close trees at canopy height and respects the mobile budget', () => {
+  const city = H.flightBudget('pigeoncity', false), phone = H.flightBudget('pigeoncity', true);
+  assert.ok(city.canopy && city.n === 6 && city.cap >= 6 * 190000 * 120);
+  assert.ok(phone.canopy && phone.n === 2 && phone.cap === H.CAP_BYTES);
+  assert.deepEqual(H.flightBudget('deadfall', false), H.budget({preset:'quality'}));
+  const distances = [H.treeDistance(3, -17, 4, 21), H.treeDistance(3, -32, 4, 20), H.treeDistance(3, 12, 4, 20), H.treeDistance(0, -60, 0, 10)];
+  assert.deepEqual(distances, [5, 13, 13, 50]);
+  assert.deepEqual([...H.select(distances.map((dist, key) => ({ key, dist, inView: true })), null, city)], [0, 1, 2]);
+});

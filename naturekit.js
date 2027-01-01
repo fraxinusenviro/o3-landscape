@@ -576,8 +576,20 @@ uniform vec4 uFog;vec3 airMix(vec3 c,float d){return mix(c,uFog.rgb,hazeAt(d,uFo
     const heroKey = (x, z) => Math.round(x * 4) + ',' + Math.round(z * 4);
     function pickHeroes() {
       if (!HERO) return; const now = performance.now(), e = F.eye; if (gone) pace += (Math.hypot(e[0] - gone[0], e[2] - gone[2]) / Math.max(0.004, F.dt / 1000) - pace) * 0.15; gone = e.slice();
-      const cands = [], of = new Map(); if (F.agl < 15 && K.ready) for (let k = 0; k < near.length; k += 3) { if (near[k + 2]) continue; const D = near[k], q = near[k + 1], x = D[q] - e[0], z = D[q + 2] - e[2], dist = Math.hypot(x, z), kind = Math.floor(D[q + 6]); if (dist > HERO.range + 4 || !protos[kind].tall) continue;
-        const h = D[q + 3], key = heroKey(D[q], D[q + 2]); of.set(key, modelOf(kind, D[q + 7])); cands.push({ key, dist, inView: F.see(x, D[q + 1] - e[1] + h * 0.5, z, h * 0.75 + 0.5) }); }
+      const cands = [], of = new Map();
+      if (K.ready && (HERO.canopy || F.agl < 15)) for (let k = 0; k < near.length; k += 3) {
+        if (near[k + 2]) continue;
+        const D = near[k], q = near[k + 1], kind = Math.floor(D[q + 6]);
+        if (!protos[kind].tall) continue;
+        const x = D[q] - e[0], z = D[q + 2] - e[2], h = D[q + 3], y = D[q + 1] - e[1];
+        // A pigeon can be beside the upper branches even high above street level.
+        // Measure to the tree's vertical extent so distant trees below fall away.
+        const dist = HERO.canopy ? HT.treeDistance(x, y, z, h) : Math.hypot(x, z);
+        if (dist > HERO.range + HT.MARGIN) continue;
+        const key = heroKey(D[q], D[q + 2]);
+        of.set(key, modelOf(kind, D[q + 7]));
+        cands.push({ key, dist, inView: F.see(x, y + h * 0.5, z, h * 0.75 + 0.5) });
+      }
       heroes = HT.select(cands, heroes, { n: HERO.n, range: HERO.range });
       for (const key of heroes) { const M = of.get(key); if (!M) continue; M.used = now; if (M.hero || asking || pace > 9 || M.heroNot > now) continue; asking = true;
         grow(N.VT, { ...M.desc, detail: 'hero' }, (T, err) => { asking = false; if (dead || gl.isContextLost()) return; if (!T || !T.hero) { M.heroNot = Infinity; console.warn('[plants] no hero ' + M.desc.species + ': ' + err); return; }
@@ -590,7 +602,9 @@ uniform vec4 uFog;vec3 airMix(vec3 c,float d){return mix(c,uFog.rgb,hazeAt(d,uFo
       const by = new Map(), e = F.eye, best = sort && heroes.size; pooled = 0;
       for (let k = 0; k < near.length; k += 3) { const D = near[k], q = near[k + 1], low = near[k + 2]; if (!low && !K.ready) continue; const h = D[q + 3], x = D[q] - e[0], y = D[q + 1] - e[1], z = D[q + 2] - e[2]; if (!see(x, y + h * 0.5, z, h * 0.75 + 0.5)) continue;
         const kind = Math.floor(D[q + 6]), r = D[q + 7], M = low ? covers[kind][Math.floor(fr(r * 57.3) * covers[kind].length)] : modelOf(kind, r); if (!M) continue;
-        const d = Math.hypot(x, y, z), lod = Math.min(M.lods.length - 1, low ? Math.max(coarse, d < 24 ? 0 : 1) : Math.max(0, Math.max(coarse, d < 20 ? 0 : d < 44 ? 1 : 2) - COARSE));
+        const street = HERO && HERO.canopy && !O.low && !low && protos[kind].tall;
+        const d = street ? HT.treeDistance(x, y, z, h) : Math.hypot(x, y, z);
+        const lod = Math.min(M.lods.length - 1, low ? Math.max(coarse, d < 24 ? 0 : 1) : Math.max(0, Math.max(coarse, d < (street ? 34 : 20) ? 0 : d < (street ? 68 : 44) ? 1 : 2) - COARSE));
         let g = by.get(M); if (!g) by.set(M, g = [[], [], [], []]); g = g[best && !low && M.hero && heroes.has(heroKey(D[q], D[q + 2])) ? 3 : lod]; g.push(D[q], D[q + 1], D[q + 2], h, D[q + 4], D[q + 5], 2 * fr(D[q + 6]), r); }
       const out = []; for (const [M, L] of by) L.forEach((a, lod) => { if (!a.length) return; const p = pool[sort]; let buf = p[pooled]; if (!buf) buf = p[pooled] = gl.createBuffer(); pooled++; gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(a), gl.DYNAMIC_DRAW); out.push([M, lod, buf, a.length / 8, covers.some((c) => c.includes(M)), lod === 3 ? M.hero : M.lods[lod]]); });
       return out;

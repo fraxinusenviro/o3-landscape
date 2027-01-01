@@ -5,7 +5,7 @@
   python3 -I tools/pack-people-extra.py library <rigged.glb> <figures/x.glb> <height m> <lod 0 triangles>[v] [<rigged.glb> …]
 
   python3 -I tools/pack-people-extra.py library /tmp/denim_rigged.glb figures/denim_woman.glb 1.68 7000v:tools/rigs/denim_woman_picture.jpg \\
-      /tmp/male_rigged.glb figures/adult_male.glb 1.8 7000  /tmp/skeleton_rigged.glb figures/skeleton.glb 1.75 16000
+      /tmp/male_rigged.glb figures/adult_male.glb 1.8 7000v:tools/rigs/adult_male_picture.jpg  /tmp/skeleton_rigged.glb figures/skeleton.glb 1.75 16000
 
 <rigged.glb> is what rig-rigid.py left (the skin, still with its pictures), thinned with --cell or not; figures/x.glb is what
 pack-walker.py made of it, from which only the standing pose is taken (the first key of its Idle), so a figure that came in
@@ -113,12 +113,13 @@ def views(P, Nn, UV, F, pics, H):
     cell[:, x0:] = mean; return Image.fromarray(cell.clip(0, 255).astype('uint8')), out
 
 
-def seen(P, Nn, T, V):
-    """For each triangle, the view to take its colours from (the one it faces most that sees it), and its corners' places in the cell."""
+def seen(P, Nn, T, V, head=None):
+    """For each triangle, the view to take its colours from (the one it faces most that sees it; the head's from the front or
+    the back wherever they see it at all, a face being drawn to be seen from the front), and its corners' places in the cell."""
     fn = np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]]); fn /= np.linalg.norm(fn, axis=1, keepdims=True) + 1e-12; fn = np.where((fn * Nn[T].sum(1)).sum(1, keepdims=True) < 0, -fn, fn); c = P[T].mean(1); score = np.zeros((len(T), 4))
     for i, ((ax, sg, ac, su), (x0, ww, k, Z)) in enumerate(zip(VIEWS, V)):
         u = np.clip((ww / 2 + c[:, ac] * su * k).astype(int), 0, ww - 1); v = np.clip((CELL - 1 - c[:, 1] * k).astype(int), 0, CELL - 1)
-        score[:, i] = fn[:, ax] * sg * (1.15 if ax == 0 else 1) - 2 * (Z[v, u] - c[:, ax] * sg > .025)
+        score[:, i] = fn[:, ax] * sg * (np.where(head[T[:, 0]], 2.6, 1.15) if ax == 0 else 1) - 2 * (Z[v, u] - c[:, ax] * sg > .025)
     pick = score.argmax(1); uv = np.zeros((len(T), 3, 2))
     for i, ((ax, sg, ac, su), (x0, ww, k, Z)) in enumerate(zip(VIEWS, V)):
         m = pick == i; q = P[T[m]]; uv[m, :, 0] = (x0 + np.clip(ww / 2 + q[:, :, ac] * su * k, .5, ww - .5)) / CELL; uv[m, :, 1] = np.clip(CELL - .5 - q[:, :, 1] * k, .5, CELL - .5) / CELL
@@ -167,7 +168,7 @@ def one(rigged, figure, height, goal):
         if given: im = Image.open(given).convert('RGB').resize((CELL, CELL), Image.LANCZOS)
         first, T, p0 = thin_to(P, np.column_stack([A]).astype(np.int64), F, goal * 3); n0, a0, b0, w0 = Nn[first], A[first], B[first], W2[first]; levels = []; T0 = T
         for g in (goal, 460, 150):
-            T0 = PP.simplify(p0, T0, None, g); pick, uv = seen(p0, n0, T0, V); key = np.column_stack([T0.ravel(), np.repeat(pick, 3)]); _, f1, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); src = T0.ravel()[f1]
+            T0 = PP.simplify(p0, T0, None, g); pick, uv = seen(p0, n0, T0, V, a0 == 1); key = np.column_stack([T0.ravel(), np.repeat(pick, 3)]); _, f1, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); src = T0.ravel()[f1]
             v = np.zeros(len(f1), dtype=[('p', '<i2', 3), ('n', 'i1', 3), ('b', 'u1'), ('uv', '<u2', 2), ('w', 'u1'), ('x', 'u1')]); assert len(f1) < 65536
             v['p'] = np.round(p0[src] * 1000); v['n'] = np.round(n0[src] * 127); v['b'] = a0[src] * 16 + b0[src]; v['uv'] = np.round(uv.reshape(-1, 2)[f1] * 65535); v['w'] = np.round(w0[src] * 255); levels.append((v, inv.reshape(-1, 3)))
             if g == goal: fp, fn_, fuv, ft = p0[src], n0[src], uv.reshape(-1, 2)[f1], inv.reshape(-1, 3)

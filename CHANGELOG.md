@@ -17,8 +17,9 @@ Newest first. Each entry is `version: title, subtitle`, as on its commit.
   `people_1.jpg` and `people_f.jpg` have the new cells). It can be run again: whatever followed the seventy is replaced.
 - The woman's and the man's pictures are cut into more pieces than a thinned mesh can keep, so each is **painted afresh as seen from
   the front, the back and each side**, the four side by side in the cell, every triangle taking the view that faces it and sees it
-  (`…v` after the triangle count). The woman's cell is then taken from a picture drawn over those four views
-  (`tools/rigs/denim_woman_picture.jpg`, `…v:<picture>`). The skeleton keeps its one plain colour and more triangles (16,000), being
+  (`…v` after the triangle count). The woman's and the man's cells are then taken from pictures drawn over those four views
+  (`tools/rigs/denim_woman_picture.jpg`, `adult_male_picture.jpg`; `…v:<picture>`), and a head takes the front or the back view
+  wherever they see it, a face being drawn to be seen from the front. The skeleton keeps its one plain colour and more triangles (16,000), being
   all small bones.
 - A leg stood perfectly straight, as `pack-walker.py --stand` leaves the woman's, gave the shader's leg nothing to bend and the knee
   flew up: the tool sets such a knee 5 mm before the line from hip to ankle.

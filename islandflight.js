@@ -1091,7 +1091,7 @@
     let kit=null,ground=null,caster=null;
     const lowPower=!!root.OzoneQuality?.profile().lowPower;
     if(NK&&surface.standBlock)try{
-      kit=NK.flatWorld(gl,{kinds:T.PLANTS,wanted:surface.plants,coverKinds:T.COVER_KINDS,low:lowPower,heroes:root.OzoneHero?.budget({preset:'quality',lowPower}),trees:surface.standBlock,cover:surface.coverBlock,turf:surface.turf,bare:(x,z)=>surface.blocked(x,z,.12)});
+      kit=NK.flatWorld(gl,{kinds:T.PLANTS,wanted:surface.plants,coverKinds:T.COVER_KINDS,low:lowPower,heroes:root.OzoneHero?.flightBudget(root.OZONE_GAME,lowPower),trees:surface.standBlock,cover:surface.coverBlock,turf:surface.turf,bare:(x,z)=>surface.blocked(x,z,.12)});
       if(kit){
         ground=NK.ground(gl);
         const p=link(casting,`#version 300 es

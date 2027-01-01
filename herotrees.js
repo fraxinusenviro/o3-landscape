@@ -40,6 +40,23 @@
     return { n, range, cap: scene && !o.lowPower ? SCENE_CAP : CAP_BYTES };
   }
 
+  // Pigeon City sees many distinct street species at once. Reserve space for
+  // six different full meshes (190k triangles × 3 vertices × 40 bytes each).
+  function flightBudget(game, lowPower) {
+    const b = budget({ preset: 'quality', lowPower });
+    if (game === 'pigeoncity') {
+      b.canopy = true;
+      if (!lowPower) b.cap = b.n * 190000 * 3 * 40;
+    }
+    return b;
+  }
+
+  // Coordinates of the foot relative to the eye. Beside the crown only the
+  // horizontal separation counts, above or below it the nearest end counts.
+  function treeDistance(x, y, z, height) {
+    return Math.hypot(x, Math.max(0, y, -y - height), z);
+  }
+
   function sceneLod(lim, o) {
     if (!o || !o.scene || !lim || lim.length !== 3) return lim;
     const near = Math.max(lim[0], o.lowPower ? SCENE_NEAR_TOUCH : SCENE_NEAR), mid = Math.max(lim[1], near * 4);
@@ -68,5 +85,5 @@
   /** The description to build a group's hero model from (veg/engine.js buildPlant). */
   function heroDesc(g) { const d = g.pv ? g.desc : g.veg; return d ? Object.assign({}, d, { detail: 'hero' }) : null; }
 
-  return { PER_PRESET, RANGE, MARGIN, CAP_BYTES, SCENE_PER_PRESET, SCENE_RANGE, SCENE_CAP, SCENE_TOUCH, SCENE_NEAR, SCENE_NEAR_TOUCH, budget, sceneLod, select, eligible, heroDesc };
+  return { PER_PRESET, RANGE, MARGIN, CAP_BYTES, SCENE_PER_PRESET, SCENE_RANGE, SCENE_CAP, SCENE_TOUCH, SCENE_NEAR, SCENE_NEAR_TOUCH, budget, flightBudget, treeDistance, sceneLod, select, eligible, heroDesc };
 });

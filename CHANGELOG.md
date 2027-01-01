@@ -4,6 +4,15 @@ Newest first. Each entry is `version: title, subtitle`, as on its commit.
 
 <!-- NEW: the next entry goes here, above the last -->
 
+## 4.13.0: the six who are played in Pigeon City are painted afresh
+
+- **Winston Baptiste, Nonna Graziella, Nibs, Simone Achterberg, Gerald and "Your own"** each have a new picture, drawn over the four
+  views (front, back, right, left) of the picture they came with (`tools/rigs/people_<n>_*_picture.jpg`), and a new face for the card.
+  They are the same six people on the street (17, 26, 60, 47, 63 and 44 of the cast), so those are seen so there too.
+- `tools/pack-people-extra.py --repaint <n>:<picture> …` does it: the views are laid out from the person's own mesh, its triangles at
+  every level of detail take the view that faces them and sees them (a vertex that two views share becomes two), and the cells of
+  `people_0.jpg`, `people_1.jpg` and `people_f.jpg` are replaced. The meshes are otherwise as they were.
+
 ## 4.12.0: the woman in denim, the man in a T-shirt and the skeleton can be played in Pigeon City
 
 - **Three more to be** under *Who are you?* in Pigeon City, nine where there were six: **Margot Delacroix** (the woman in denim),

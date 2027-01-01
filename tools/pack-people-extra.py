@@ -16,6 +16,13 @@ is drawn for the conversation card. A `v` after the triangles is for a figure wh
 thinned mesh can keep (a generated one, a patch to a triangle): it is painted afresh as it is seen from the front, the back and each
 side, the four set side by side in the cell, and every triangle is given the view that faces it and sees it. `v:<picture>` takes
 the cell from a picture instead (the four views as this tool lays them out, drawn over by hand or otherwise: tools/rigs/denim_woman_picture.jpg). BASE people are kept as they are, and whatever followed them is replaced, so it can be run again.
+
+  python3 -I tools/pack-people-extra.py library --repaint 17:tools/rigs/people_17_mechanic_picture.jpg 26:… 44:… 47:… 60:… 63:…
+
+--repaint gives one of the seventy a picture of those four views in place of the pieces it came with (4.13: the six who are played in
+Pigeon City): its triangles, at every level, are given the views as above, a vertex that two views share becoming two, and its face is
+drawn again. The views are laid out from its own mesh, so a picture drawn over what this made of it (the cell as it was, painted so)
+fits. Run it after the figures are added, and on people not yet repainted.
 Needs numpy and Pillow."""
 import importlib.util, io, json, struct, sys
 from pathlib import Path
@@ -190,7 +197,38 @@ def one(rigged, figure, height, goal):
     return Path(figure).stem, J, levels, im, face
 
 
+VTX = [('p', '<i2', 3), ('n', 'i1', 3), ('b', 'u1'), ('uv', '<u2', 2), ('w', 'u1'), ('x', 'u1')]
+def repaint(lib, pairs):
+    lib = Path(lib); b = (lib / 'people.bin').read_bytes(); n, = struct.unpack('<I', b[:4]); H = json.loads(b[4:4 + n]); at = 4 + n; cells = {}; faces = {}
+    L = [[(np.frombuffer(b, VTX, l['verts'], at + l['at']).copy(), np.frombuffer(b, '<u2', l['tris'] * 3, at + l['at'] + l['verts'] * 16).reshape(-1, 3).astype(int)) for l in p['lods']] for p in H['people']]
+    for pair in pairs:
+        k, pic = pair.split(':'); k = int(k); p = H['people'][k]; v, G = L[k][0]; P = v['p'] / 1000.; T = np.concatenate([P[G], (v['uv'] / 65535.)[G]], 2); top = float(P[:, 1].max())
+        for _ in range(3):  # split three times, so that every pixel of a view is covered by what is nearest
+            a_, b_, c_ = T[:, 0], T[:, 1], T[:, 2]; ab, bc, ca = (a_ + b_) / 2, (b_ + c_) / 2, (c_ + a_) / 2; T = np.concatenate([np.stack(t, 1) for t in ((a_, ab, ca), (ab, b_, bc), (ca, bc, c_), (ab, bc, ca))])
+        V2 = T.reshape(-1, 5); F2 = np.arange(len(V2)).reshape(-1, 3); q = k % SHEET; old = Image.open(lib / f'people_{k // SHEET}.jpg').crop((q % ACROSS * CELL, q // ACROSS * CELL, q % ACROSS * CELL + CELL, q // ACROSS * CELL + CELL))
+        _, V = views(V2[:, :3], None, V2[:, 3:], F2, [(len(F2), old)], top); im = Image.open(pic).convert('RGB').resize((CELL, CELL), Image.LANCZOS); cells[k] = im
+        for i, (v, G) in enumerate(L[k]):
+            P = v['p'] / 1000.; N = v['n'] / 127.; bone = np.where(v['w'] > 127, v['b'] % 16, v['b'] // 16); pick, uv = seen(P, N, G, V, bone == 1)
+            _, f1, inv = np.unique(np.column_stack([G.ravel(), np.repeat(pick, 3)]), axis=0, return_index=True, return_inverse=True); w = v[G.ravel()[f1]].copy(); w['uv'] = np.round(uv.reshape(-1, 2)[f1] * 65535); assert len(w) < 65536
+            L[k][i] = (w, inv.reshape(-1, 3))
+            if not i: faces[k] = PP.face(w['p'] / 1000., w['n'] / 127., w['uv'] / 65535., inv.reshape(-1, 3), im, p['height'], min(p['height'], 2.1))
+        print(k, p['name'], [(len(v), len(G)) for v, G in L[k]], flush=True)
+    blob = bytearray()
+    for p, lods in zip(H['people'], L):
+        for l, (v, G) in zip(p['lods'], lods): l.update(at=len(blob), verts=len(v), tris=len(G)); blob += v.tobytes() + G.astype('<u2').tobytes(); blob += b'\0' * (-len(blob) % 4)
+    h = json.dumps(H, separators=(',', ':')).encode(); h += b' ' * (-len(h) % 4); (lib / 'people.bin').write_bytes(struct.pack('<I', len(h)) + h + bytes(blob))
+    for s in {k // SHEET for k in cells}:
+        f = lib / f'people_{s}.jpg'; im = Image.open(f).convert('RGB')
+        for k, c in cells.items():
+            if k // SHEET == s: im.paste(c, (k % SHEET % ACROSS * CELL, k % SHEET // ACROSS * CELL))
+        im.save(f, quality=82, optimize=True)
+    im = Image.open(lib / 'people_f.jpg').convert('RGB')
+    for k, c in faces.items(): im.paste(c, (k % 10 * FACE, k // 10 * FACE))
+    im.save(lib / 'people_f.jpg', quality=86, optimize=True)
+
+
 def main(lib, *a):
+    if a and a[0] == '--repaint': return repaint(lib, a[1:])
     lib = Path(lib); b = (lib / 'people.bin').read_bytes(); n, = struct.unpack('<I', b[:4]); H = json.loads(b[4:4 + n]); blob = bytearray(b[4 + n:])
     if len(H['people']) > BASE: del blob[H['people'][BASE]['lods'][0]['at']:]; H['people'] = H['people'][:BASE]
     pics, faces = [], []

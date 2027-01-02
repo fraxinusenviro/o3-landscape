@@ -22,6 +22,15 @@ What a place is: a real-terrain square, a generated island, a planet, a city and
 | `citywear.js` | A CITY'S WEAR (2.4): what use and neglect leave on its streets, and who has to live out on them. Litter in the gutters, bags beside the bins, things dumped in the lanes; graffiti; empty buildings with |
 | `cityfurnish.js` | WHAT STANDS ABOUT, AND WHAT IS HEAPED UP (4.7) |
 | `cityworks.js` | STREET FURNITURE AND WORKS (2.3) |
+| `coastkit.js` | OZONE Coastal Systems |
+| `coastwaves.js` | OZONE Coastal Systems |
+| `coastgeology.js` | OZONE Coastal Systems |
+| `coastforms.js` | OZONE Coastal Systems |
+| `coasttide.js` | OZONE Coastal Systems |
+| `coaststorm.js` | OZONE Coastal Systems |
+| `coast.js` | OZONE Coastal Systems |
+| `coastread.js` | OZONE Coastal Systems |
+| `coastworker.js` | The Coastal Lab's worker (coastlab.js) |
 | `erosion.js` | OZONE erosion: landscape evolution on a square grid of heights in metres (1.93). One call, erode(H, n, cell, opts), wears down the land of a heightmap in place, in three passes: STREAM POWER rivers cu |
 | `freeway.js` | THE FREEWAY (3.1): a ring road round the middle of a city, four lanes and two shoulders each way, a concrete barrier down its median and steel guardrails along its edges; over the streets on viaducts, |
 | `freewaykit.js` | THE FREEWAY'S SHAPES (3.1) |
@@ -106,6 +115,7 @@ What happens in a world: water, plants, roads, traffic, people, animals, vehicle
 | `trees.js` | understorey shrubs, ground plants, deadwood and rocks |
 | `veg/atlas.js` | the foliage atlas (VegAtlas) |
 | `veg/core.js` | core utilities (VegCore) |
+| `veg/garden.js` | Grow the city's own kitchen and ornamental plants in the Vegetation Lab |
 | `veg/ecology.js` | ecology (VegEcology). Three questions, kept apart: 1. WHAT IS THE SITE LIKE? TerrainSampler → an environment record per point: elevation, slope, aspect, topographic position, and whatever optional lay |
 | `veg/engine.js` | the engine (VegEngine) |
 | `veg/ferns.js` | fern generator (VegFerns) |
@@ -246,6 +256,8 @@ Where reusable resources are made and managed.
 | `assetlib.js` | the Asset Library (1.79) |
 | `assetview.js` | the asset viewer (assetview.js; classic script, before assetlib.js) |
 | `terrainlab.js` | OZONE Terrain Lab (1.94; glacial till 1.97) |
+| `coastlab.js` | OZONE Coastal Lab (coastlab.js) |
+| `coastview.js` | OZONE Coastal Lab's view (coastview.js) |
 | `buildlab.js` | OZONE Building Lab (4.8) |
 | `vegapp.js` | Procedural Vegetation Engine integration |
 | `veglab.js` | the Vegetation Lab's workbench, the parts that need no page (veglab.js) |

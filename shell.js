@@ -384,7 +384,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     const items = ['Design environment', ...SH.DESIGN_ENVS.map((e) => (e.id === 'all' ? ['-', { label: e.name, state: DE.id === e.id ? 'now' : '', act: () => setDesignEnv(e.id) }] : [{ label: e.name + (e.id === 'explore' ? '   `' : ''), state: DE.id === e.id ? 'now' : '', act: () => setDesignEnv(e.id) }])).flat(), '-', { label: 'Choose with descriptions…', act: () => chooser(true) },
       ...(window.OzoneAssetsUI ? ['Resources', { label: 'Asset Library…', act: () => OzoneAssetsUI.open('studio') }, { label: 'Vegetation Lab…', act: () => OzoneAssetsUI.openLab() }] : []),
       ...(window.OzoneSceneEditor ? [{ label: 'Scene Editor', act: () => OzoneSceneEditor.enter() }] : []),
-      ...(window.OzoneBuildLab ? [{ label: 'Building Lab…', act: () => OzoneBuildLab.open() }] : [])];
+      ...(window.OzoneBuildLab ? [{ label: 'Building Lab…', act: () => OzoneBuildLab.open() }] : []),
+      ...(window.OzoneCoastLab ? [{ label: 'Coastal Lab…', act: () => OzoneCoastLab.open() }] : [])];
     // A project cut from an island or a planet can go back to the place (extract.js). The project stays as it is.
     const sw = PJ() && PJ().current && PJ().current() ? PJ().current().sourceWorld : null, back = sw && window.OzoneExtract && OzoneExtract.returnLabel ? OzoneExtract.returnLabel(sw) : '';
     if (back) items.push('Source world', { label: back, act: () => OzoneExtract.returnToSource(sw) });

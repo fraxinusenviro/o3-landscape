@@ -30,7 +30,7 @@
   ];
   const HABITAT = ['None', 'Kelp', 'Eelgrass', 'Low marsh', 'High marsh', 'Dune', 'Fresh wetland'];
   const habitat = (R, k) => (R.kelp[k] > 70 ? 1 : R.eel[k] > 70 ? 2 : R.ground[k] === g_.LOW ? 3 : R.ground[k] === g_.HIGH ? 4 : R.ground[k] === g_.DUNE ? 5 : R.ground[k] === g_.FRESH ? 6 : 0);
-  const at = (E, R, k) => { if (!E) return 0; const i = clamp(Math.round((k % R.n) / (R.n - 1) * (E.n - 1)), 0, E.n - 1), j = clamp(Math.round(((k / R.n) | 0) / (R.n - 1) * (E.n - 1)), 0, E.n - 1); return E.v[j * E.n + i]; };
+  const at = (E, R, k) => { if (!E || R.H[k] > 0) return 0; const q = (E.n - 1) / (R.n - 1), x = Math.min(E.n - 1.001, (k % R.n) * q), y = Math.min(E.n - 1.001, ((k / R.n) | 0) * q), i = x | 0, j = y | 0, m = j * E.n + i; let t = 0, s = 0; for (const [e, w] of [[m, (1 - x + i) * (1 - y + j)], [m + 1, (x - i) * (1 - y + j)], [m + E.n, (1 - x + i) * (y - j)], [m + E.n + 1, (x - i) * (y - j)]]) if (E.v[e] > 0) { t += w; s += w * E.v[e]; } return t > .01 ? s / t : 0; };
 
   /** Fetch over the map, in km, on a grid of `m` nodes a side: the sixteen directions weighted by how near each is to the waves'. */
   function exposed(R, m) {

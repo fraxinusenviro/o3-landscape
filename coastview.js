@@ -63,7 +63,7 @@ float crest(float p){return cos(p)+.22*cos(2.*p)-.1;}
   const SEAV = HEAD + GROUND + NOISE + LEVEL + `in vec2 aP; uniform mat4 uM; out vec3 vP; out vec2 vG,vQ; out float vL;
 void main(){vQ=aP;vG=aP*uMs;ivec2 c=ivec2(min(vG+.5,vec2(uN-1.)));vec4 j=texelFetch(uJ,c,0);float e=(uEta-uRate*j.a)*j.b,l=level(j);if(l<-90.)l=e;vL=l;
  vec4 w=texelFetch(uW,ivec2(aP),0);float h=texelFetch(uH,c,0).r,d=l-h,y=l;
- if(j.r<=e&&d>.1){float p=w.x-uTime*uOmega;y+=.5*w.y*crest(p)*smoothstep(1.,4.5,d)*(.55+.9*vn(vec2(floor(p/6.2832+.5)*3.1,aP.x*.11)));}
+ if(j.r<=e&&d>.1){float p=w.x-uTime*uOmega;y+=.5*w.y*crest(p)*smoothstep(1.,4.5,d)*(.55+.9*vn((vG-(uN-1.)*.5)*uCell*.007+floor(p/6.2832+.5)*3.1));}
  vP=vec3((vG.x-(uN-1.)*.5)*uCell,y*uEx,(vG.y-(uN-1.)*.5)*uCell);gl_Position=uM*vec4(vP,1.);}`;
   const SEAF = HEAD + GROUND + NOISE + LEVEL + AIR + `in vec3 vP; in vec2 vG,vQ; in float vL; uniform float uM2,uMud,uWind,uPlain; uniform vec2 uWd; out vec4 o;
 vec4 WB(vec2 p){p=clamp(p,vec2(0.),vec2(uM2-1.001));ivec2 c=ivec2(p);vec2 f=p-vec2(c);return mix(mix(texelFetch(uW,c,0),texelFetch(uW,c+ivec2(1,0),0),f.x),mix(texelFetch(uW,c+ivec2(0,1),0),texelFetch(uW,c+ivec2(1,1),0),f.x),f.y);}
@@ -72,7 +72,7 @@ void main(){
  for(int i=0;i<4;i++){ivec2 a=ivec2(i&1,i>>1);vec4 j=texelFetch(uJ,c+a,0);float w=(a.x==1?f.x:1.-f.x)*(a.y==1?f.y:1.-f.y)+1e-4,e=(uEta-uRate*j.a)*j.b,y=level(j);if(y<-90.)continue;if(j.r<=e)open+=w;s+=w;l+=w*y;}
  if(s<.0005)discard;l/=s;open/=s;float d=l-h;if(d<=0.)discard;
  vec4 w=WB(vQ);vec2 x=vP.xz;float far=length(fwidth(x)),p=w.x-uTime*uOmega,om=uOmega,kh=om*om*max(d,.3)/9.81,k=om*om/9.81/sqrt(tanh(kh));vec2 dir=vec2(sin(w.w),-cos(w.w));
- float id=floor(p/6.2832+.5),along=dot(x,vec2(dir.y,-dir.x)),amp=open*w.y*(.55+.9*vn(vec2(id*3.1,along*.006+3.)));
+ float id=floor(p/6.2832+.5),amp=open*w.y*(.55+.9*vn(x*.007+id*3.1));
  vec2 g=dir*(-.5*amp*k*(sin(p)+.44*sin(2.*p)))*-1.*(1.-smoothstep(20.,60.,far));
  // The wind's own small waves, and smaller in shelter.
  float sh=mix(.25,1.,smoothstep(.05,.6,w.y)*open)*uWind;vec2 r=vec2(0.);float a1=1.-smoothstep(1.2,7.,far),a2=1.-smoothstep(5.,26.,far);
@@ -82,7 +82,7 @@ void main(){
  float body=1.-exp(-d*mix(.34,1.3,mud));vec3 col=mix(shoal,deep,1.-exp(-d*.16));col*=.55+.6*max(uSun.y,.1);
  vec3 rf=reflect(-v,n);rf.y=abs(rf.y);float glint=pow(max(dot(rf,uSun),0.),180.)*1.6*(1.-smoothstep(8.,40.,far));
  // White water: thrown up where the wave field says energy is being lost, and left trailing behind the crest that lost it.
- float near=1.-smoothstep(1.5,9.,far),lace=vn(x*.22+dir*uTime*.3)*.55+vn(x*.75)*.3+.15*vn(x*2.6),ragged=(vn(x*.05)-.5)*1.1+(vn(x*.21)-.5)*.6,tr=mod(-p-ragged,6.2832),br=smoothstep(3.,42.,w.z)*open;float foam=br*(exp(-tr*.95)*1.2*smoothstep(mix(.1,.22,near),mix(.35,.62,near),lace+.42*exp(-tr*1.7))+.42*exp(-tr*.28)*smoothstep(.46,.66,lace));
+ float near=1.-smoothstep(1.5,9.,far),lace=vn(x*.22+dir*uTime*.3)*.55+vn(x*.75)*.3+.15*vn(x*2.6),ragged=(vn(x*.05)-.5)*1.1+(vn(x*.21)-.5)*.6,tr=mod(-p-ragged,6.2832),br=smoothstep(3.,42.,w.z*(.35+1.3*vn(x*.023+id*1.7)))*open;float foam=br*(exp(-tr*.95)*1.2*smoothstep(mix(.1,.22,near),mix(.35,.62,near),lace+.42*exp(-tr*1.7))+.42*exp(-tr*.28)*smoothstep(.46,.66,lace));
  float caps=open*smoothstep(1.9,3.6,amp)*exp(-tr*2.5)*smoothstep(.55,.8,lace)*.8;
  float edge=open*smoothstep(.1,.5,w.y+.3)*(1.-smoothstep(.0,.16+.12*sin(p*.5+lace*3.),d))*smoothstep(.3,.6,lace+.2);foam=clamp(max(foam,max(caps,edge*.75)),0.,1.);
  float al=clamp(max(body,fr)+.12,0.,1.)*smoothstep(0.,.07,d);vec3 c2=mix(col,sky(rf),fr)+vec3(1.,.9,.7)*glint;
@@ -130,7 +130,7 @@ void main(){vec3 q=aV*aS.xyz;float c=cos(aS.w),s=sin(aS.w);q=vec3(q.x*c+q.z*s,q.
     /** The waves over the depth there is now: worked out again when the sea has moved 12 cm or the waves have changed. */
     function waves() {
       const w = L.waves; if (!w || !HM) return; const key = `${Math.round(L.eta / .12)}|${w.height}|${w.period}|${w.from}`; if (key === waveKey) return; waveKey = key;
-      const M = W.march(HM, m, cellM, L.eta, w), D = new Float32Array(m * m * 4); for (let k = 0; k < m * m; k++) { D[k * 4] = M.phase[k]; D[k * 4 + 1] = M.hs[k]; D[k * 4 + 2] = M.loss[k]; D[k * 4 + 3] = M.th[k]; } seaAt = M; omega = M.omega; load('W', m, m, gl.RGBA32F, gl.RGBA, gl.FLOAT, D);
+      const M = W.march(HM, m, cellM, L.eta, w), loss = K.blur(M.loss, m, 1, 2), D = new Float32Array(m * m * 4); for (let k = 0; k < m * m; k++) { D[k * 4] = M.phase[k]; D[k * 4 + 1] = M.hs[k]; D[k * 4 + 2] = loss[k]; D[k * 4 + 3] = M.th[k]; } seaAt = M; omega = M.omega; load('W', m, m, gl.RGBA32F, gl.RGBA, gl.FLOAT, D);
     }
     /** Things set about: [{ kind, list: [{ x, y, z, sx, sy, sz, yaw, col: [r, g, b] }] }] */
     function place(list) { for (const t of things) { gl.deleteVertexArray(t.vao); t.bufs.forEach((b) => gl.deleteBuffer(b)); } things = list.filter((t) => t.list.length).map((t) => { const v = mesh(t.kind), vao = gl.createVertexArray(), D = new Float32Array(t.list.length * 11); t.list.forEach((e, i) => D.set([e.x, e.y, e.z, 1, e.sx, e.sy, e.sz, e.yaw || 0, ...e.col], i * 11)); gl.bindVertexArray(vao); const a = buf(v); ptr(0, 3, 6, 0); ptr(1, 3, 6, 3); const b = buf(D); ptr(2, 4, 11, 0, 1); ptr(3, 4, 11, 4, 1); ptr(4, 3, 11, 8, 1); return { vao, count: v.length / 6, n: t.list.length, bufs: [a, b] }; }); }

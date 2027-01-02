@@ -55,13 +55,16 @@
   /** What a place is made of (R.ground) and the words for it. */
   const GROUND = ['Soil', 'Bedrock', 'Boulders', 'Cobble and gravel', 'Sand', 'Mud', 'Low marsh', 'High marsh', 'Dune', 'Till bluff', 'Fresh wetland'], g_ = { SOIL: 0, ROCK: 1, BOULDER: 2, COBBLE: 3, SAND: 4, MUD: 5, LOW: 6, HIGH: 7, DUNE: 8, TILL: 9, FRESH: 10 };
 
+  /** opts: progress(message); bare: stop at the heights, before the storms and the tide; keep(ground), ground: the ground the ice left, given out
+   *  and taken back, for one coast made at several ages. */
   function generate(o, opts) {
     const s = settings(o), say = (opts && opts.progress) || (() => {}), t0 = now(), P = PRESETS[s.preset], ms = {}, n = s.grid; let t = t0; const lap = (k) => { ms[k] = Math.round(now() - t); t = now(); };
     const full = { ...s, slots: P.slots, shore: P.shore == null ? .02 : P.shore, lowstand: P.set.lowstand || 16, isles: P.isles || 0 }, T = Tide.of(s), trains = W.climate({ from: s.from, spread: s.spread, height: s.hs, period: s.period });
-    say('The ground the ice left…'); const L = Geo.inherit(full, n); lap('inherit');  const first = L.H.slice();
+    say('The ground the ice left…'); const old = opts && opts.ground, L = old ? structuredClone(old) : Geo.inherit(full, n); lap('inherit'); if (opts && opts.keep) opts.keep(structuredClone(L));  const first = L.H.slice();
     say(`${s.years} years of the sea…`); const E = Geo.erode(full, L, 0, trains); lap('erode'); const worn = L.H.slice();
     say('Sharing out the sand…'); const B = Forms.build(full, L, E, T, trains); lap('build'); if (!B) throw new Error('These settings leave no coast on the map');
     const R = { s, n, cell: L.G.cell, size: s.size, G: L.G, T, trains, H: L.H, first, worn, rock: L.rock, till: L.till, hard: L.hard, gran: L.gran, lag: E.lag, retreat: E.retreat, B, L, ms, storms: [], budget: { cut: E.cut, freed: E.sand.reduce((a, b) => a + b, 0), stones: E.stone.reduce((a, b) => a + b, 0), mud: E.mud, built: B.built } };
+    if (opts && opts.bare) return R;
     weather(R, s.storms, say); lap('weather'); ms.total = Math.round(now() - t0); return R;
   }
   /** Storms put through a coast, one after another, and the coast finished again. On one already finished it goes on from the ground
@@ -110,7 +113,7 @@
       else if (fresh[k] && pond[k] !== pond[k]) m = g_.FRESH;
       else if (loose > .12) m = peat[k] > sand[k] || muddy[k] > .5 ? g_.MUD : coarse[k] > .48 ? g_.COBBLE : g_.SAND;
       else if (R.lag[k] > .3) m = g_.BOULDER; else if (till[k] > .5 && h > T.mlw) m = R.lag[k] > .08 ? g_.BOULDER : g_.COBBLE;
-      else if (R.hard[k] > .42 && sharp(k) > -.25 - (R.gran[k] > .5 ? .9 : 0)) m = g_.ROCK; else if (h < -26 || F.hs[k] < .12) m = g_.MUD; else m = h > -5 && R.hard[k] > .5 ? g_.BOULDER : g_.SAND;
+      else if (R.hard[k] > .42 && sharp(k) > -.25 - (R.gran[k] > .5 ? .9 : 0)) m = g_.ROCK; else if (h < -26 || F.hs[k] < .12) m = g_.MUD; else m = h > -5 && R.hard[k] > .5 ? g_.BOULDER : s.mud > .2 && s.mud + .45 * ready(R).veg(x / 210 + 40, z / 210) > .62 ? g_.MUD : g_.SAND;
       ground[k] = m;
       const dp = T.mlw - h; if (dp > -.4 && dp < 13 && (m === g_.ROCK || m === g_.BOULDER) && F.hs[k] > .25 * hsMax * .8) kelp[k] = Math.round(255 * sm(-.4, 1, dp) * (1 - sm(8, 13, dp)) * clamp(.75 + .6 * Math.sin(x / 31 + 2 * Math.sin(z / 47)) * Math.sin(z / 27), 0, 1));
       if (dp > -.15 && dp < 2.8 && (m === g_.SAND || m === g_.MUD) && F.hs[k] < .3 && in_) eel[k] = Math.round(255 * sm(-.15, .35, dp) * (1 - sm(1.8, 2.8, dp)) * clamp(.6 + .9 * Math.sin(x / 53 + 3 * Math.sin(z / 61)) * Math.cos(z / 39), 0, 1));

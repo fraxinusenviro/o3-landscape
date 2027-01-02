@@ -156,7 +156,7 @@ What a person does. These are peers.
 - **Studio**: the workspace, plan view, view tabs, projects, the design studios (earthworks, watercourse, road,
   waterbody, water, geology, atmosphere), painting, data layers, layout sheets, the Scene Editor and Wetland Scene.
 - **Island** and **Planet**: mostly their renderers, which carry their own panes; what is separable is listed.
-- **Labs and the Asset Library**: the Vegetation Lab, the Terrain Lab, the asset catalogue and viewer.
+- **Labs and the Asset Library**: the Vegetation Lab, the Terrain Lab, the Coastal Lab, the asset catalogue and viewer.
 - **Games**: `games/<id>/`, one folder each, and the kit they share (below).
 - **The Wind Farm Simulator**: `windsim/`, a page of its own.
 

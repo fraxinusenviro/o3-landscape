@@ -4,6 +4,18 @@ Newest first. Each entry is `version: title, subtitle`, as on its commit.
 
 <!-- NEW: the next entry goes here, above the last -->
 
+## 4.14.0: the Coastal Lab, a shore grown from its history
+
+- **Coastal Lab** (Home, and the menu): a stretch of glaciated Atlantic shore made in the order it would have happened. The ice leaves rock,
+  till and drumlins; the sea comes up over them; waves bend in over the bed, cut the headlands back, and carry what they free
+  into beaches, spits, barriers, dunes, inlets, lagoons and creeked marsh. Each beach is held to the sand it was given.
+- Eight kinds of shore, each from a seed; fourteen layers, among them the **bare ground**; a section across the shore where it is
+  clicked; a running tide of 0 to 16 m that wets only what it can reach; **storms** that cut, overwash and breach, and stay; and
+  *Watch it form*, the same ground at a run of ages.
+- **Walk, Fly, Drive** open it in the islands' renderer and **Open in Studio** takes a square of it as a project.
+- What it does not do is listed in [docs/guide/coastal.md](docs/guide/coastal.md). Its numbers are not calibrated to any real shore.
+- `veg/garden` is given its layer in `architecture.json`, which it lacked.
+
 ## 4.13.0: the six who are played in Pigeon City are painted afresh
 
 - **Winston Baptiste, Nonna Graziella, Nibs, Simone Achterberg, Gerald and "Your own"** each have a new picture, drawn over the four

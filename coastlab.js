@@ -100,7 +100,7 @@
     if (job) { job.cancel(); job = null; } const id = ++serial, entry = {};
     entry.promise = new Promise((resolve, reject) => {
       const fail = (e) => { if (worker) { worker.terminate(); worker = null; } reject(e); }; entry.cancel = () => fail(Object.assign(new Error('Settings changed'), { cancelled: true }));
-      const here = () => { try { if (msg.ages) { for (const years of msg.ages) { const r = C.generate({ ...msg.settings, years, storms: [] }); on({ type: 'age', years, n: r.n, H: r.H }); } resolve(null); } else resolve(C.light(C.generate(msg.settings, {}))); } catch (e) { reject(e); } }; // no worker to be had: on the page, slowly
+      const here = () => { try { if (msg.ages) { for (const years of msg.ages) { const r = C.generate({ ...msg.settings, years, storms: [] }, { bare: true }); on({ type: 'age', years, n: r.n, H: r.H }); } resolve(null); } else resolve(C.light(C.generate(msg.settings, {}))); } catch (e) { reject(e); } }; // no worker to be had: on the page, slowly
       try { if (!worker) worker = new Worker('coastworker.js'); worker.onmessage = ({ data: m }) => { if (m.id !== id) return; if (m.type === 'error') reject(new Error(m.msg)); else if (m.type === done) resolve(m.R || null); else on(m); }; worker.onerror = (e) => { e.preventDefault(); worker = null; here(); }; worker.postMessage({ ...msg, id }); } catch (e) { here(); } });
     job = entry; const over = () => { if (job === entry) job = null; }; entry.promise.then(over, over); return entry.promise;
   }

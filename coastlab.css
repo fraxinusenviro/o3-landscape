@@ -44,11 +44,11 @@
 .cl-key i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
 .cl-foot { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
 .cl-foot > * { pointer-events: auto; }
-.cl-tide { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; background: rgba(20,23,26,.88); border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; font-size: 12px; color: var(--dim); }
+.cl-tide { display: flex; flex-wrap: wrap; gap: 6px 11px; align-items: center; background: rgba(20,23,26,.88); border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; font-size: 12px; color: var(--dim); }
 .cl-tide[hidden] { display: none; }
 .cl-tide label { display: flex; align-items: center; gap: 6px; }
 .cl-tide input[type=range] { width: 84px; accent-color: var(--go); }
-.cl-tide #clHour { width: 170px; }
+.cl-tide #clHour { width: 100px; }
 .cl-tide output { color: var(--ink); font-variant-numeric: tabular-nums; min-width: 34px; }
 .cl-tide #clLevel { min-width: 96px; }
 .cl-tide #clAge { width: 320px; }

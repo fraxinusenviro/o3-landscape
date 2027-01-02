@@ -9,7 +9,7 @@ onmessage = ({ data }) => {
   const C = OzoneCoast, { id } = data, progress = (msg) => postMessage({ id, type: 'progress', msg });
   try {
     const s = C.settings(data.settings);
-    if (data.ages) { for (const years of data.ages) { progress(`${years} years…`); const R = C.generate({ ...s, years, storms: [] }); postMessage({ id, type: 'age', years, n: R.n, H: R.H }); } postMessage({ id, type: 'aged' }); return; }
+    if (data.ages) { let ground = null; for (const years of data.ages) { progress(`${years} years…`); const R = C.generate({ ...s, years, storms: [] }, { bare: true, ground, keep: ground ? null : (g) => { ground = g; } }); postMessage({ id, type: 'age', years, n: R.n, H: R.H }); } postMessage({ id, type: 'aged' }); return; }
     const t = Date.now(), bare = C.encode({ ...s, storms: [] }), had = kept ? kept.s.storms.map((x) => JSON.stringify(x)) : []; // the same coast with more storms than it had: only the new ones are run
     if (kept && C.encode({ ...kept.s, storms: [] }) === bare && had.length < s.storms.length && had.every((x, i) => x === JSON.stringify(s.storms[i]))) { C.weather(kept, s.storms.slice(had.length), progress); kept.ms.total = Date.now() - t; }
     else { kept = null; kept = C.generate(s, { progress }); }

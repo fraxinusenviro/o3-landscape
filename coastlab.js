@@ -69,7 +69,7 @@
           <div class="cl-tide" id="clTideBar"><button type="button" class="cl-btn" id="clPlay" title="Run or hold the tide">❚❚</button>
             <label>Tide <input id="clHour" type="range" min="0" max="360" step="0.1"></label><output id="clLevel"></output><button type="button" class="cl-btn" id="clLow">Low</button><button type="button" class="cl-btn" id="clHigh">High</button>
             <label>Waves <input id="clHs" type="range" min="0.1" max="8" step="0.1"></label><output id="clHsOut"></output>
-            <label>Sun <input id="clSun" type="range" min="6" max="20" step="0.25" aria-label="Time of day"></label><label title="Heights drawn this many times as high">Heights × <input id="clEx" type="range" min="1" max="6" step="0.5"></label><output id="clExOut"></output></div>
+            <label>Sun <input id="clSun" type="range" min="6" max="20" step="0.25" aria-label="Time of day"></label><label title="Heights drawn this many times as high">Heights × <input id="clEx" type="range" min="1" max="6" step="0.5"><output id="clExOut"></output></label></div>
         </div>
       </main>`;
     document.body.append(box);

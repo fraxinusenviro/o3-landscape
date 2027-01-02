@@ -344,6 +344,7 @@
   uniform float ruin; // 0 to 1: a town let go for years (a game's ruin): moss and grass on its paving, rust on its cars, stains on its walls
   // THE WEATHER AND FIRE (4.7, weather.js and fire.js): how wet the ground is, how much water stands on it, how much snow lies, how hard it rains;
   // and the three fires that light this place most: where each is, and how strong.
+  uniform vec2 uTide; // (4.15) a live sea's level, and 1; what it has lately left is dark with wet
   uniform vec4 uWx;
   uniform vec4 uFire[3];
   uniform sampler2D cityLight;
@@ -500,7 +501,7 @@
           if(weights.w>.001)soil+=material(u,dx*.29,dy*.29,4.,mask)*weights.w;
           c=mix(c,soil*(.62+c*.83),near*.91);
         }
-        float damp=max(weights.w,marine*weights.z)*(1.-smoothstep(.05,.58,-data.x));
+        float damp=uTide.y>.5?max(weights.w,weights.z)*(1.-smoothstep(.1,1.1,p.y-uTide.x-.4*noise(p.xz*.12)))*1.35:max(weights.w,marine*weights.z)*(1.-smoothstep(.05,.58,-data.x));
         c*=1.-.24*damp;
         c=mgCover(c,p,fp,vec4(grass,weights.y,weights.z*.5,weights.x),1.,nature>.5?near*.35:near,nature>.5?mix(1.,det,.35):det);
         if(kind==0){ // as on a planet and in the Studio (midground.js): the gullies' darker beds, heath, sand and open peat near the eye
@@ -1064,7 +1065,7 @@
     if(g.city){gl.uniform1i(gl.getUniformLocation(prog,'city'),1);gl.uniform3fv(gl.getUniformLocation(prog,'cityBox'),cityBox(g));}
     const NAMES=['eye','carPose','carSize','rot','lens','lensK','kind','clock','uSea','keyLight','skyTop','horizon','sceneLight','daylight','vehicleOrigin','vehicleAxes','night','cityLighting','commerce','tilt','moved','morph','nature','detailed','sunView',
       'uSunDir','uSunCol','uAmbC','uNightA','uFogC','uExpo','uShM','uShP','uTexOn','uBody','uTalk','uHold','uBend','uGait','ruin','blast'];
-    NAMES.push('uYardBox','uWx','uFire'); // the weather on the ground, and the fires' light (4.7)
+    NAMES.push('uYardBox','uWx','uTide','uFire'); // the weather on the ground, and the fires' light (4.7)
     NAMES.push('uDent','uDentP','uGlassH','uHarm'); // (4.7) a hit car's dents and glass (cardamage.js)
     const uniforms=prog=>{const U={};for(const name of NAMES)U[name]=gl.getUniformLocation(prog,name);return U;};
     let U=uniforms(prog); // the program being drawn with: the picture's, or while the shadows are made the casters'
@@ -1535,7 +1536,7 @@
     // WATER, FIRE, SMOKE AND BIRDS (2.4, cityfx.js); and what of the street furniture has been knocked away (cityworks.js).
     const FX=root.OzoneCityFx||null;let fx=null,flock=null,airAt=-9,startle=0;
     if(FX&&g.city)try{fx=FX.create(gl);}catch(e){console.warn('Water, smoke and birds are not drawn',e);}
-    const NOFIRE=new Float32Array(12);let wfx=null;if(root.OzoneWeatherFx&&g.city)try{wfx=root.OzoneWeatherFx.create(gl);}catch(e){console.warn('Rain and fire are not drawn',e);} // 4.7 (weatherfx.js)
+    const NOFIRE=new Float32Array(12);let wfx=null;if(root.OzoneWeatherFx&&(g.city||g.coast?.live))try{wfx=root.OzoneWeatherFx.create(gl);}catch(e){console.warn('Rain and fire are not drawn',e);} // 4.7 (weatherfx.js)
     const groundY=(x,z)=>surface.sample(x,z).y;
     if(fx){
       const near=(L,x,z,r)=>L.filter(q=>Math.hypot(q.x-x,q.z-z)<r); // `works` is laid out below, before the first frame
@@ -2340,7 +2341,7 @@
       bindYard(s);
       if(render.ruin!==render.ruinSet){render.ruinSet=render.ruin;gl.uniform1f(U.ruin,render.ruin||0);} /* a game's town let go (games/deadfall/) */
       gl.uniform1f(U.blast,render.blast||0);
-      {const W=render.weather;gl.uniform4f(U.uWx,W?W.wet:0,W?W.puddle:0,W?W.snow:0,W?W.raining:0);gl.uniform4fv(U.uFire,W&&W.lights||NOFIRE);} /* the weather on the ground, the fires' light (4.7) */
+      {const W=render.weather;gl.uniform4f(U.uWx,W?W.wet:0,W?W.puddle:0,W?W.snow:0,W?W.raining:0);gl.uniform4fv(U.uFire,W&&W.lights||NOFIRE);const t=surface.tide;gl.uniform2f(U.uTide,t?t.level():0,t?1:0);} /* the weather on the ground, the fires' light (4.7) */
       if(render.lampsAt!=null){gl.uniform1f(U.cityLighting,lampLight&&life?life.lighting*render.lampsAt:0);if(render.lampsAt===1)render.lampsAt=null;} /* a game may dim the town's lamps */
       {const day=sky?.day??1,t=Math.min(1,Math.max(0,(day-.45)/.35));gl.uniform1f(U.night,1-t*t*(3-2*t));}
       // Travel writes directly to an sRGB canvas. Lift the shadows with
@@ -2406,6 +2407,7 @@
         const day=sky?.day??1,wd=(sky?.windDir??240)*Math.PI/180,ws=render.weather?.blow??1.1; // blown from windDir, as the clouds are
         if(fx.draw({VP,eye:[ex,ey,ez],time:time*.001,aspect:asp,light:sky?sky.amb.map((v,i)=>Math.min(1.2,Math.sqrt(Math.max(.001,v*.66+sky.sunTint[i]*sky.power*.48)))):[1,1,1],sun:sky?.keyDir||[-.5,.8,.33],haze:sky?.fog||[.77,.845,.87],night:1-day,wind:[-Math.sin(wd)*ws,Math.cos(wd)*ws],birds:s.agl<300?flock.birds:[]}))gl.useProgram(prog);
       }
+      if(render.sea&&!surface.inside&&render.sea.draw({gl,VP,eye:[ex,ey,ez],sky,far:farZ,agl:s.agl}))gl.useProgram(prog); // the live sea and what grows in it (4.15, coastsea.js)
       if(wfx&&full&&render.weather){render.wfx=wfx;if(wfx.draw({VP,eye:[ex,ey,ez],time:time*.001,aspect:asp,px:1/h,sky,W:render.weather}))gl.useProgram(prog);} // rain, snow and fire (4.7, weatherfx.js)
       if(wild&&wildFx&&full&&s.agl<300&&!surface.inside&&wildFx.draw({VP,eye:[ex,ey,ez],time:time*.001,aspect:asp,sky,life:wild}))gl.useProgram(prog); // the wild animals (4.7)
       if(render.hands?.length&&s.mode==='walk'&&!s.seeWalker&&nature&&root.OzoneHands){ // what a game holds up before the eye (hands.js)
@@ -2561,6 +2563,7 @@
     activeDialog=d;root.dispatchEvent?.(new Event('ozone-env'));
     const $=sel=>d.querySelector(sel),canvas=$('.scene'),chart=$('.chart'),ctx=chart.getContext('2d');
     const gl=canvas.getContext('webgl2',{antialias:false,alpha:false});
+    if(g.coast)g.coast.live=!!root.OzoneCoastPlay?.of(g,play); // (4.15) a made coast's own sea: its tide and waves (coastplay.js), in place of the still one
     const keys=new Set(),surface=T.surface(g,p,{boulders:root.OzoneBoulders?root.OzoneBoulders.amount():0,ruin:play?.ruin||0}),ctl=T.controller(surface,...OzoneIsland.origin(g,p)),s=ctl.s;
     /** A road under one's feet, or wheels, has been laid again (roadworks.js): one goes with it. The ground first, then what is drawn, then who drives there. */
     function relay(change){
@@ -2625,7 +2628,7 @@
     // island and city creators, there is no Studio work under it, so Home rather than the demonstration terrain behind.
     $('.close').onclick=()=>{d.close();if(!start&&root.OzoneShell?.home)root.OzoneShell.home();};
     if(!start&&root.OzoneShell?.home)$('.close').title='Close, back to Home';
-    let render;
+    let render;if(g.coast)root.OzoneCoastRock?.dress(g,T.PROP_STRIDE); // stacks, arches and sea caves (coastrock.js)
     try{if(!gl)throw Error('WebGL2 is unavailable');render=renderer(gl,g,surface);d.travel.loose=render.loose;d.travel.life=render.life;d.travel.crowd=render.crowd;d.travel.nature=render.kit;d.travel.stats=render.stats;d.travel.fx=render.fx;d.travel.flock=render.flock;d.travel.trail=render.trail;d.travel.track=()=>render.trail&&render.track(s);}
     catch(e){
       d.close();
@@ -2635,6 +2638,8 @@
       return false;
     }
     d.travel.wild=render.wild;
+    if(g.coast)root.OzoneCoastRock?.stand(surface,g);
+    const shore=g.coast?.live?root.OzoneCoastPlay.open({g,surface,s,d:play?null:d,render:()=>render,mode:m=>{ctl.mode(m);sync();}}):null;if(shore){d.travel.shore=shore;shore.frame(0,0);} // the tide, the weather, the boat
     // Choose a look for the trip without changing the saved editing square.
     const AM=root.OzoneAtmosphere,skySelect=$('.sky-select');
     if(AM){
@@ -2827,7 +2832,7 @@
         for(const q of g.city?.sights||[])if(q.site&&q.site.r)heard.site=Math.max(heard.site,1-Math.hypot(q.x-s.x,q.z-s.z)/(q.site.r+26));
         { // running water, and the nearest lake and sea on rings round one (surface.sample() looks no further than 6 m)
           const {n,cell,span}=g,h=span/2;let run=Infinity,lake=Infinity,sea=Infinity;for(const k of g.streams||[])run=Math.min(run,Math.hypot(k%n*cell-h-s.x,Math.floor(k/n)*cell-h-s.z));
-          for(const r of [0,7,15,27,43,64])for(let i=r?0:7;i<8;i++){const X=s.x+Math.cos(i*.785+r)*r,Z=s.z+Math.sin(i*.785+r)*r,u=Math.round((X+h)/cell),v=Math.round((Z+h)/cell),k=v*n+u;if(u<0||v<0||u>=n||v>=n)sea=Math.min(sea,r);else if(g.lake[k]>0)lake=Math.min(lake,r);else if(surface.height(X,Z)<0)sea=Math.min(sea,r);}
+          for(const r of [0,7,15,27,43,64])for(let i=r?0:7;i<8;i++){const X=s.x+Math.cos(i*.785+r)*r,Z=s.z+Math.sin(i*.785+r)*r,u=Math.round((X+h)/cell),v=Math.round((Z+h)/cell),k=v*n+u;if(u<0||v<0||u>=n||v>=n)sea=Math.min(sea,r);else if(g.lake[k]>0)lake=Math.min(lake,r);else if(surface.height(X,Z)<(surface.tide?.level()||0))sea=Math.min(sea,r);}
           const by=(d,far)=>Math.max(0,1-d/far)**1.5,town=heard.urban>.4;heard.stream=by(Math.max(0,run-cell/2),46);heard.surf=town?0:by(sea,80);heard.lake=Math.max(by(lake,60),town?by(sea,70):0); // a harbour laps
         }
         if(F){near_=Infinity;for(let i=0;i<F.n;i+=5)near_=Math.min(near_,Math.hypot(F.line[i][0]-s.x,F.line[i][1]-s.z));}heard.freeway=near_;
@@ -3132,6 +3137,7 @@
       const jump=leap>0;leap=Math.max(0,leap-dt);
       const moving=forward||side||push||lift||jump||keys.size||(gp&&(gp.forward||gp.side||gp.lift||gp.brake));
       if(glide&&moving)glide=null; // a hand on the controls takes over from a bookmark being gone to
+      shore?.frame(dt,time);
       if(glide){
         const q=glide.step(dt),end=glide.done;
         if(end){glide=null;arrive(q);sync();}else setPose(q);

@@ -338,16 +338,16 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
     }
     function sample(x,z,o={}){ // o.res: the spacing of what is being made of it (m), where that is coarse
       const k=key(x,z);let h=world.height(x,z,o.res);
-      o.biome=cover(x,z,k);
+      o.biome=cover(x,z,k);const bare=!!g.coast?.live;if(bare&&!o.biome)o.biome=g.coast.bed[k]; // (4.15) under a live sea (coastsea.js) the ground is drawn as it is, without water
       o.paved=false;o.kerbed=false;
       o.road=edge(roads,x,z,o);
       if(g.hydro&&HY&&o.road>3.5){const c=HY.calm(g.hydro,x,z);if(c<.35)h+=.11*(1-c/.35)*Math.min(1,(o.road-3.5)/3)*(offset(x/3.7,z/3.7)+.5*offset(x/1.3+9,z/1.3));} // (4.7) a pond's shore is not drawn with a ruler from one point of the grid to the next
       o.river=edge(streams,x,z);
-      o.water=Math.max(0,g.lake[k]);
+      o.water=bare&&!g.lake[k]?Math.min(h-.3,-.3):Math.max(0,g.lake[k]);
       // Lower the visible stream surface slightly below the adjacent bank.
       o.deck=deckAt(x,z);
       const stream=o.river<0&&h>0&&(o.road>.1||o.deck>-Infinity)&&!g.hydro; // (4.7) a city's stream is drawn where it is cut, and nowhere else
-      o.marine=!stream&&!g.lake[k]&&h<.6?swell(x,z):0;
+      o.marine=!stream&&!bare&&!g.lake[k]&&h<.6?swell(x,z):0;
       o.lake=!!g.lake[k]&&!(g.hydro&&g.lake[k]<h-.02); // (4.7) a pond's level is kept a cell beyond its water: dry ground there is no lake
       o.flow=null;
       const cut=rock&&!o.lake&&h>.05&&o.river<7.5?rock.dig(x,z,h,openAt(x,z,o.road,o.deck)):null;
@@ -370,6 +370,9 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
       o.kerb=o.kerbed&&o.deck===-Infinity&&o.water<=h?kerbLift(o.road):0;
       o.y+=o.kerb;
       o.wadeDepth=o.deck>=o.y?0:o.depth;
+      if(bare&&S.tide&&!o.lake&&o.res===undefined&&!o.cut&&o.deck<o.y){ // what stands over it now: waded in, and out of one's depth swum in, the feet hanging
+        const t=S.tide.top(x,z,h);o.wadeDepth=t?S.tide.still(x,z)-h:-.3;if(t)o.y=Math.max(o.y,t.y-(S.tide.swims?NAV.EYE-.34:0));
+      }
       // The freeway (3.1, freeway.js): only for one who says how high they are (o.from: what they stand on): it goes over whoever does not.
       o.free=null;
       if(o.from!==undefined&&g.freeway){const q=g.freeway.deck(x,z,o.from);if(q&&q.y>o.y-1){o.free=q.part;o.deck=o.y=q.y;o.kerb=0;o.kerbed=false;o.paved=true;o.road=-3;o.wadeDepth=0;}}
@@ -1111,7 +1114,7 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
     function groundCheck(x,z,drive,moving=false){
       const a=look(x,z);
       if(a.free||s.fall&&!(s.fall.hop&&s.fall.h-a.y<3)||s.aloft&&a.y<stands()-.6)return ''; // up on the freeway there is only what stands on it (knock, around)
-      if((a.wadeDepth??a.depth)>(drive?(s.vehicle.wade??.35):.55))return 'Deep water';
+      if((a.wadeDepth??a.depth)>(drive?(s.vehicle.wade??.35):surface.tide&&!a.lake?1e3:.55))return 'Deep water';
       if(moving&&drive&&surface.wallHit)return ''; // walls and stems are knocks (knock) while driving
       if(surface.blocked(x,z,drive?s.vehicle.half[0]+.17:.42,drive?undefined:s.fall?.hop?stands()-a.y:0))return 'Building';
       if(surface.trunk(x,z,drive?s.vehicle.half[0]+.04:.37))return 'Tree';
@@ -1308,6 +1311,7 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
       s.pitch=clamp(s.pitch+axis('pitch')*dt,-1.53,1.42);
       let max=drive||s.still?0:s.pace?s.pace(!!input.fast,!!(forward||side),forward):(input.fast?NAV.RUN:NAV.WALK); // s.pace: a game's own word on how fast one goes on foot (m/s)
       if(max&&!s.fall&&surface.hydro){const w=at().wadeDepth||0;if(w>.08)max*=1-.55*Math.min(1,(w-.08)/.38);} // (4.7) wading is slow: to half one's pace where the water is to the knee
+      if(max&&surface.tide){const w=at().wadeDepth||0;s.swims=w>1.36&&!s.fall&&!s.afloat;if(w>.15)max=s.swims?Math.min(max,NAV.SWIM*(input.fast?1.5:.8)):max*(1-.62*Math.min(1,(w-.15)/1.1));} // (4.15) and swum
       const rode=!drive&&!!s.ride&&!s.still&&(s.ride(input,dt,look),true); // (4.7) on a board (skate.js): it says how fast one goes and which way, and when one leaves the ground
       if(!drive&&input.jump&&!s.fall&&!s.still&&(at().wadeDepth??at().depth??0)<=.55){const h=s.y-EYE;s.fall={h,v:NAV.JUMP,from:h,hop:true};s.events.push({type:'jump',x:s.x,z:s.z});}
       if(rode){}else
@@ -1321,7 +1325,7 @@ coconut_palm 7 14 3|canary_island_date_palm 6 12 2|california_fan_palm 9 17 2|cu
         const goal=input.brake?0:forward*max;
         s.speed+=clamp(goal-s.speed,-max*8*dt,max*8*dt);if(s.still)s.speed=0; // s.still: a game, or a fall, has their feet
       }
-      const strafe=drive?s.slip:rode?0:side*max,cs=Math.cos(s.yaw),sn=Math.sin(s.yaw);
+      const strafe=drive?s.slip:rode?s.rideSlip||0:side*max,cs=Math.cos(s.yaw),sn=Math.sin(s.yaw);
       const dx=(s.speed*sn+strafe*cs)*dt,dz=(-s.speed*cs+strafe*sn)*dt;
       const distance=Math.hypot(dx,dz),steps=Math.max(1,Math.ceil(distance/.36));
       if(distance>0){

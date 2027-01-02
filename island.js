@@ -90,6 +90,12 @@
     const G = TGen(), r = Math.abs(((+seed | 0) * 1009 + o.townSeed) % 999999) + 1;
     return G.encode({ seed: r, grid: 256, extent: 12, relief: 600, shape: 'open', ridge: .4, warp: .5, valley: 1.5, scale: 2.4, stream: 45, drops: 1.2, till: 0 });
   }
+  /* A SHORE (4.15): `shore` is a Coastal Lab coast's code (coast.js encode). The whole of the ground, sea and beaches come from that coast, with the
+   * mainland behind it, and the lakes, streams, woods, villages and roads follow here as they do on an island. A city is laid out on it where a
+   * town would stand (coast.js townSite). It takes the place of `lab` and of the island's own ground. */
+  const COAST = () => (typeof OzoneCoast !== 'undefined' ? OzoneCoast : typeof require === 'function' ? (() => { try { return require('./coast.js'); } catch (e) { return null; } })() : null);
+  const SHORE = /^[a-z]+-sd\d+(-[a-z]{2}n?\d+|-x[a-z]{2}\d[a-z0-9]*)*$/;
+  const shoreOf = (code) => { const C = COAST(); if (!C) throw new Error('The coast scripts (coast.js) are not loaded here'); return C.shore(code); };
   function settings(o = {}) {
     const num = (v, a, b, d) => Number.isFinite(+v) ? clamp(Math.round(+v), a, b) : d;
     // A city: City Creator 2.0 (`v: 2` or a preset) or Atlantic Harbour 1.0 ({arch, density}).
@@ -98,9 +104,9 @@
       coast: num(o.coast, 0, 100, 65), forestCover: num(o.forestCover, 0, 100, 75),
       settlement: num(o.settlement, 0, 3, 2), townSeed: num(o.townSeed, 1, 999999, 42),
       x: num(o.x, -40000, 40000, 0), z: num(o.z, -40000, 40000, 0), auto: o.auto === false ? false : true,
-      erosion: LAB.test(o.lab||'')&&!city ? 0 : num(o.erosion, 0, 100, 0), // a Terrain Lab landscape is worn already
+      erosion: (LAB.test(o.lab||'')||SHORE.test(o.shore||''))&&!city ? 0 : num(o.erosion, 0, 100, 0), // a Terrain Lab landscape is worn already
       ...(num(o.gully,0,100,0)?{gully:num(o.gully,0,100,0)}:{}), ...(num(o.peat,0,100,0)?{peat:num(o.peat,0,100,0)}:{}),
-      ...(LAB.test(o.lab||'')?{lab:o.lab}:{}),
+      ...(SHORE.test(o.shore||'')?{shore:o.shore}:LAB.test(o.lab||'')?{lab:o.lab}:{}),
       ...(+o.g===2?{g:2}:{}), ...(+o.g===2&&!city&&cleanTune(o.tune)?{tune:cleanTune(o.tune)}:{}),
       // The biome mix (procworld.js MIX): [[biome, percent of the land]], or null for the biomes as the site makes them.
       mix: city?null:PW.MIX.normalizeMix(o.mix, PW.BIOMES) };
@@ -109,16 +115,16 @@
   // always had. Erosion is left out of a city's id: a city's ground is not eroded.
   function encode(p) {
     const o = settings(p);
-    return [o.diameter,o.type,o.coast,o.forestCover,o.settlement,o.townSeed,o.x,o.z,+o.auto].join(':')+(o.city?':'+(o.city.v===2?City.encode2(o.city):'c1-'+o.city.arch+'-'+o.city.density):'')+(o.mix?':'+PW.MIX.encodeMix(o.mix):'')+(o.erosion&&!o.city?':e'+o.erosion:'')+(o.gully?':u'+o.gully:'')+(o.peat?':w'+o.peat:'')+(o.lab?':tl'+o.lab:'')+(o.g===2?':g2':'')+(o.tune?':to'+tuneCode(o.tune):'');
+    return [o.diameter,o.type,o.coast,o.forestCover,o.settlement,o.townSeed,o.x,o.z,+o.auto].join(':')+(o.city?':'+(o.city.v===2?City.encode2(o.city):'c1-'+o.city.arch+'-'+o.city.density):'')+(o.mix?':'+PW.MIX.encodeMix(o.mix):'')+(o.erosion&&!o.city?':e'+o.erosion:'')+(o.gully?':u'+o.gully:'')+(o.peat?':w'+o.peat:'')+(o.shore?':cs'+o.shore:'')+(o.lab?':tl'+o.lab:'')+(o.g===2?':g2':'')+(o.tune?':to'+tuneCode(o.tune):'');
   }
   // The Terrain section's changes, in the lab's own field codes ("rg80-tl12").
   const tuneCode = (t) => { const G = TGen(); return G.FIELDS.filter(f => t[f[0]] != null).map(([k, c, a, , , step]) => c + (Array.isArray(a) ? a.indexOf(t[k]) : Math.round(t[k] / step))).join('-'); };
   function decode(s) {
     const [diameter,type,coast,forestCover,settlement,townSeed,x,z,auto,...rest] = s.split(':');
-    let c=null,c2=null,mix=null,erosion=0,lab=null,g=0,tune=null,gully=0,peat=0;
-    for(const t of rest){const e=/^e(\d+)$/.exec(t),gu=/^u(\d+)$/.exec(t),pe=/^w(\d+)$/.exec(t),m=/^c1-(\d+)-(\d+)$/.exec(t),l=/^tl(sd.+)$/.exec(t),tu=/^to([a-z]{2}\d.*)$/.exec(t);
-      if(l)lab=l[1];else if(gu)gully=+gu[1];else if(pe)peat=+pe[1];else if(t==='g2')g=2;else if(tu){const G=TGen(),d=G?G.decode(tu[1]):null;tune={};if(d)for(const q of tu[1].split('-')){const f=G.FIELDS.find(f=>f[1]===q.slice(0,2));if(f)tune[f[0]]=d[f[0]];}}else if(e)erosion=+e[1];else if(m)c=m;else if(/^c2-/.test(t))c2=City.decode2(t);else if(t)mix=t;}
-    return settings({city:c2||c&&{arch:c[1],density:c[2]},diameter,type,coast,forestCover,settlement,townSeed,x,z,auto:auto==='1',mix:c||c2?null:mix,erosion,lab,g,tune,gully,peat});
+    let c=null,c2=null,mix=null,erosion=0,lab=null,g=0,tune=null,gully=0,peat=0,shore=null;
+    for(const t of rest){const e=/^e(\d+)$/.exec(t),gu=/^u(\d+)$/.exec(t),pe=/^w(\d+)$/.exec(t),m=/^c1-(\d+)-(\d+)$/.exec(t),l=/^tl(sd.+)$/.exec(t),cs=/^cs([a-z]+-sd\d.*)$/.exec(t),tu=/^to([a-z]{2}\d.*)$/.exec(t);
+      if(cs)shore=cs[1];else if(l)lab=l[1];else if(gu)gully=+gu[1];else if(pe)peat=+pe[1];else if(t==='g2')g=2;else if(tu){const G=TGen(),d=G?G.decode(tu[1]):null;tune={};if(d)for(const q of tu[1].split('-')){const f=G.FIELDS.find(f=>f[1]===q.slice(0,2));if(f)tune[f[0]]=d[f[0]];}}else if(e)erosion=+e[1];else if(m)c=m;else if(/^c2-/.test(t))c2=City.decode2(t);else if(t)mix=t;}
+    return settings({city:c2||c&&{arch:c[1],density:c[2]},diameter,type,coast,forestCover,settlement,townSeed,x,z,auto:auto==='1',mix:c||c2?null:mix,erosion,lab,shore,g,tune,gully,peat});
   }
   // Direction-independent exposure to swell: trace eight rays through
   // ocean-connected cells only. A single opening into a cove counts less
@@ -142,9 +148,10 @@
   function generate(p) {
     const o = settings(p.island || p);
     // A city on a lab hand-off takes its hills whole; a v2 city's lab relief stands in for the noise, at the noise's height.
+    if(o.city&&o.shore){const R=shoreOf(o.shore),L={};const g=City.generate(p,{...o,lab:null,city:{...o.city,setting:'coastal',orient:180},shoreField:(n,span,r)=>{const [x,z]=COAST().townSite(R,r);return L.F=COAST().field(R,n,span,names,{x,z,ease:24});}},names);if(L.F)g.coast=L.F.coast;return g;}
     if(o.city){const c=o.lab||(o.g===2&&TGen()?cityLab(o,p.seed):null);return City.generate(p,c?{...o,labField:labField(c),labSoft:!o.lab}:o,names);}
-    const lab = labCode(o, p.seed, p.relief), D = lab ? labLand(lab).size/1.8 : o.diameter, span = D * 1.8;
-    const n = lab ? Math.min(1025, Math.max(513, labLand(lab).n)) : D <= 5000 ? 513 : D <= 14000 ? 769 : 1025, cell = span/(n-1), count = n*n;
+    const shore = o.shore ? shoreOf(o.shore) : null, lab = shore ? null : labCode(o, p.seed, p.relief), D = shore ? shore.s.size*1.5/1.8 : lab ? labLand(lab).size/1.8 : o.diameter, span = D * 1.8;
+    const n = shore ? 1025 : lab ? Math.min(1025, Math.max(513, labLand(lab).n)) : D <= 5000 ? 513 : D <= 14000 ? 769 : 1025, cell = span/(n-1), count = n*n;
     const H = new Float32Array(count), sea = new Uint8Array(count), biome = new Uint8Array(count);
     const noise = PW.makeNoise(p.seed), ice = PW.makeNoise(p.seed+2741), soil = PW.makeNoise(p.seed+478);
     const angle = 3.14 * noise(.47,.28), ca = Math.cos(angle), sa = Math.sin(angle);
@@ -153,7 +160,7 @@
     const target = Math.PI*(D/2/cell)**2;
     const X = i => i*cell-span/2;
     // Warped structural spine, drowned side valleys and elongated glacial relief.
-    for(let j=0,k=0;j<n;j++) for(let i=0;i<n;i++,k++) {
+    if(!shore)for(let j=0,k=0;j<n;j++) for(let i=0;i<n;i++,k++) {
       const x=X(i), z=X(j), u=(x*ca+z*sa)/D, v=(z*ca-x*sa)/D;
       const a=u+.075*noise(4*u,4*v), b=v+.095*Math.sin(8*u+angle);
       const coast=PW.fbm(noise,4*u+18,4*v,5)*(.16+.006*o.coast);
@@ -180,14 +187,14 @@
       return end;
     }
     let lo=-.17,hi=.34,cut=0,best=Infinity;
-    for(let pass=0;pass<16;pass++){
+    if(!shore)for(let pass=0;pass<16;pass++){
       const t=(lo+hi)/2, size=flood(mid,true,t,seen);
       if(Math.abs(size-target)<best){best=Math.abs(size-target);cut=t;}
       if(size>target) lo=t; else hi=t;
     }
-    let area=flood(mid,true,cut,seen)*cell*cell/1e6;
-    flood(0,false,cut,sea);
-    for(let k=0;k<count;k++) {
+    let area=shore?0:flood(mid,true,cut,seen)*cell*cell/1e6;
+    if(!shore)flood(0,false,cut,sea);
+    if(!shore)for(let k=0;k<count;k++) {
       const h=H[k]-cut;
       H[k]=h<0 ? Math.max(-95,h*peak*.65) : peak*(high?Math.tanh(h*1.9):h)*(.64+.36*Math.min(1,h*5));
     }
@@ -195,10 +202,14 @@
     if(lab){const g=labGround(lab,n,span);H.set(g.H);sea.set(g.sea);let land=0,hi=0;
       for(let k=0;k<count;k++){seen[k]=sea[k]?0:1;if(!sea[k]){land++;hi=Math.max(hi,H[k]);}}
       area=land*cell*cell/1e6;peak=Math.max(20,hi*.9);}
+    const F=shore?COAST().field(shore,n,span,names,{ease:20}):null;
+    if(F){H.set(F.H);sea.set(F.sea);let land=0,hi=0;for(let k=0;k<count;k++){seen[k]=sea[k]?0:1;if(!sea[k]){land++;hi=Math.max(hi,H[k]);}}area=land*cell*cell/1e6;peak=Math.max(20,hi*.9);}
     // EROSION (erosion.js): rivers cut their valleys, rain carves gullies and fills the valley floors, steep ground slumps.
     // The sea is the base level and the coast stays where it is; the lakes, streams and biomes below follow the worn land.
-    const eroded=o.erosion&&Ero&&!lab?Ero.erode(H,n,cell,{strength:o.erosion/100,fixed:sea,seed:p.seed+911}):null;
+    const eroded=o.erosion&&Ero&&!lab&&!shore?Ero.erode(H,n,cell,{strength:o.erosion/100,fixed:sea,seed:p.seed+911}):null;
     const {filled,order}=Hydro.priorityFlood(H,n);
+    // On a shore's ground (which is scoured rock, all hollows) a shallow hollow is a bog and not a lake: filled to its lip.
+    if(F){const id=new Uint8Array(count),stack=new Int32Array(count);for(let k=0;k<count;k++){if(id[k]||sea[k]||filled[k]-H[k]<=.05)continue;let end=1,deep=0;stack[0]=k;id[k]=1;for(let t=0;t<end;t++){const c=stack[t];deep=Math.max(deep,filled[c]-H[c]);for(const d of nb){const r=c+d;if(r>=0&&r<count&&!id[r]&&!sea[r]&&filled[r]-H[r]>.05){id[r]=1;stack[end++]=r;}}}if(deep<2.6)for(let t=0;t<end;t++)if(!F.own[stack[t]])H[stack[t]]=filled[stack[t]];}}
     const lake=new Float32Array(count), flow=new Float32Array(count), next=new Int32Array(count).fill(-1);
     const coastDist=new Float32Array(count).fill(1e6);
     let top=0;
@@ -220,6 +231,7 @@
     }
     for(const step of [1,-1])for(let i=0;i<count;i++){
       const k=step===1?i:count-1-i;
+      if(shore&&(k<n||k>=count-n||k%n===0||k%n===n-1))continue; // a shore's land reaches the sides of the map
       if(!sea[k])coastDist[k]=Math.min(coastDist[k],cell+Math.min(coastDist[k-step],coastDist[k-step*n]),
         1.414*cell+Math.min(coastDist[k-step*n-1],coastDist[k-step*n+1]));
     }
@@ -229,14 +241,14 @@
       exposure[k]=Math.round(255*(H[k]<-20?1:fetchAt(sea,n,cell,k)));
     }
     const slope=new Float32Array(count), candidates=[], share={};
-    const threshold=Math.max(65000,Math.min(300000,D*17));
+    const i_=k=>k%n,threshold=Math.max(65000,Math.min(300000,D*17));
     const streams=[];
     for(let k=0;k<count;k++){
       if(sea[k]||lake[k])continue;
       const x=X(k%n),z=X(Math.floor(k/n)),h=H[k],d=coastDist[k];
-      const s=slope[k]=Math.hypot(H[k+1]-H[k-1],H[k+n]-H[k-n])/(2*cell);
+      const s=slope[k]=shore&&(k<n||k>=count-n)?0:Math.hypot(H[k+1]-H[k-1],H[k+n]-H[k-n])/(2*cell);
       const dry=soil(x/510,z/510),stand=ice(x/270,z/270),wind=sea[k-Math.min(k%n,Math.ceil(350/cell))];
-      const wet=flow[k]/(cell*cell),cold=h/peak+.25*(H[k+n]-H[k-n])/cell;
+      const wet=flow[k]/(cell*cell)/(F?9:1),cold=h/peak+(shore&&(k<n||k>=count-n)?0:.25*(H[k+n]-H[k-n])/cell);
       const edge=nb.some(r=>lake[k+r]>0);
       let b;
       if(d<=cell*1.5 && h<Math.max(5,cell*.24) && exposure[k]>=130 &&
@@ -254,10 +266,11 @@
       else if(wet>6&&s>.13)b='hemlock';
       else if(stand<-.48)b='birch';
       else b=cold+.35*stand+(p.forest==='conifer'?.38:p.forest==='hardwood'?-.38:0)>.48?'sprucefir':cold<.23?'hardwood':'mixedwood';
+      if(F&&F.own[k])b=names[F.bed[k]]||b; // the shore's own ground: beach, dune, marsh, ledge (coast.js)
       if(!o.forestCover&&PW.BIOMES[b][1])b='meadow';
       biome[k]=code(b);share[b]=(share[b]||0)+1;
       if(flow[k]>=threshold&&next[k]>=0)streams.push(k);
-      if(seen[k]&&s<.105&&d>65&&h>4&&wet<5&&!edge&&!['bog','marsh','saltmarsh','swamp','fen'].includes(b))
+      if(seen[k]&&s<.105&&d>65&&h>4&&wet<5&&!edge&&!['bog','marsh','saltmarsh','swamp','fen'].includes(b)&&!(F&&Math.min(i_(k),n-1-i_(k),Math.floor(k/n),n-1-Math.floor(k/n))<n*.06))
         candidates.push({k,x,z,score:s*100+Math.abs(d-145)/42+wind*6+4*soil(x/600+o.townSeed,z/600)});
     }
     // THE BIOME MIX: each biome's share of the land as asked, the site's own biome kept wherever it can be.
@@ -297,7 +310,7 @@
       for(let t=0;t<end;t++){lakeArea[q[t]]=cell*cell*end;lake[q[t]]=level;}
     }
     const data={n,span,cell,H,sea,exposure,lake,lakeArea,biome,flow,next,streams,threshold,area,top,share,natural:natural||share,roads:[],buildings:[],centres:[],
-      erosion:eroded?eroded.stats:null,wear:eroded?eroded.change:null};
+      erosion:eroded?eroded.stats:null,wear:eroded?eroded.change:null,...(F?{coast:F.coast}:{})};
     if(o.settlement)settle(data,candidates,slope,o);
     if(data.centres.length>1)linkVillages(data);
     return data;
@@ -330,10 +343,10 @@
         !['marsh','saltmarsh','bog','fen','swamp','floodplain'].includes(names[g.biome[k]]);
     };
     candidates.sort((a,b)=>a.score-b.score);
-    const total=Math.min(16,Math.max(1,Math.round(o.diameter**2/48e6)));
+    const total=Math.min(16,Math.max(1,Math.round(g.coast?g.span/2200:o.diameter**2/48e6)));
     for(const c of candidates){
       if(centres.length>=total)break;
-      if(centres.some(a=>dist(a,c)<o.diameter*.22)||![0,1,2,3].every(i=>good(c.x+30*Math.cos(i*1.57),c.z+30*Math.sin(i*1.57))))continue;
+      if(centres.some(a=>dist(a,c)<(g.coast?g.span*.16:o.diameter*.22))||![0,1,2,3].every(i=>good(c.x+30*Math.cos(i*1.57),c.z+30*Math.sin(i*1.57))))continue;
       const base=centres.length, start=buildings.length, firstRoad=roads.length;
       const angle=Math.atan2(g.H[c.k+1]-g.H[c.k-1],g.H[c.k-g.n]-g.H[c.k+g.n]);
       for(let arm=0;arm<(o.settlement===1?2:4);arm++){
@@ -427,7 +440,7 @@
       if(cost[k]<d)continue;
       pending.delete(k);
       for(let i=0;i<8;i++){
-        const r=k+nb[i];if(!biome[r]||cost[r]<=d)continue;
+        const r=k+nb[i];if(!biome[r]||cost[r]<=d||Math.abs(r%n-k%n)>1)continue;
         const len=i<4?1:Math.SQRT2,grade=Math.abs(H[k]-H[r])/(len*cell);
         if(grade>.24)continue;
         if(i>=4&&(!biome[k+Math.sign(nb[i])*n]||!biome[r-Math.sign(nb[i])*n]))continue;
@@ -583,5 +596,5 @@
   }
   // How urban a point is (0–1): City 2.0's mask, Atlantic Harbour's town box, 0 off a city.
   const urbanAt=(g,x,z)=>City.urbanAt(g,x,z);
-  return {types,names,EROSION_DEFAULT,GULLY_DEFAULT,PEAT_DEFAULT,NEW:{erosion:EROSION_DEFAULT,gully:GULLY_DEFAULT,peat:PEAT_DEFAULT,g:2},TUNE,PRESETS,labPreset,labCode,cityLab,fetchAt,settings,encode,decode,generate,sampler,origin,windowFor,urbanAt};
+  return {SHORE,types,names,EROSION_DEFAULT,GULLY_DEFAULT,PEAT_DEFAULT,NEW:{erosion:EROSION_DEFAULT,gully:GULLY_DEFAULT,peat:PEAT_DEFAULT,g:2},TUNE,PRESETS,labPreset,labCode,cityLab,fetchAt,settings,encode,decode,generate,sampler,origin,windowFor,urbanAt};
 });

@@ -28,6 +28,7 @@ What a place is: a real-terrain square, a generated island, a planet, a city and
 | `coastforms.js` | OZONE Coastal Systems |
 | `coasttide.js` | OZONE Coastal Systems |
 | `coaststorm.js` | OZONE Coastal Systems |
+| `coastrock.js` | ROCK THE SEA HAS CUT THROUGH (coastrock.js) |
 | `coast.js` | OZONE Coastal Systems |
 | `coastread.js` | OZONE Coastal Systems |
 | `coastworker.js` | The Coastal Lab's worker (coastlab.js) |
@@ -152,6 +153,8 @@ How a world is drawn, heard and moved through: the three renderers and what they
 | `groundcover.js` | the forest floor |
 | `hands.js` | what is held up in front of the eye |
 | `hud.js` | one exploration HUD, in Studio's Explore, on an Island and on a Planet (1.80) |
+| `coastplay.js` | A COAST TO BE IN (coastplay.js) |
+| `coastsea.js` | THE LIVE SEA (coastsea.js) |
 | `islandflight.js` | Island's renderer: an island or a city walked, driven and flown through, and the play hooks a game is put into it by |
 | `library.js` | the plant library |
 | `midground.js` | the MID-GROUND: what open ground looks like between where the blades of grass stop being drawn (some tens of metres) and where the land is only its broad colour (a kilometre or more). Near the eye the |

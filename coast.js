@@ -13,7 +13,7 @@
  *
  * Heights are metres from mean sea level; x east, z south, the open sea to the south. world() is a square of it as Studio takes one,
  * region() the whole of it as the Island renderer does. No DOM; runs in coastworker.js. */
-(function (root, factory) { if (typeof module === 'object' && module.exports) module.exports = factory(require('./coastkit'), require('./coastwaves'), require('./coastgeology'), require('./coastforms'), require('./coasttide'), require('./coaststorm')); else root.OzoneCoast = factory(root.OzoneCoastKit, root.OzoneCoastWaves, root.OzoneCoastGeology, root.OzoneCoastForms, root.OzoneCoastTide, root.OzoneCoastStorm); })(typeof self !== 'undefined' ? self : this, function (K, W, Geo, Forms, Tide, Storm) {
+(function (root, factory) { if (typeof module === 'object' && module.exports) module.exports = factory(require('./coastkit'), require('./coastwaves'), require('./coastgeology'), require('./coastforms'), require('./coasttide'), require('./coaststorm'), require('./coastrock')); else root.OzoneCoast = factory(root.OzoneCoastKit, root.OzoneCoastWaves, root.OzoneCoastGeology, root.OzoneCoastForms, root.OzoneCoastTide, root.OzoneCoastStorm, root.OzoneCoastRock); })(typeof self !== 'undefined' ? self : this, function (K, W, Geo, Forms, Tide, Storm, Rock) {
   'use strict';
   const { clamp, lerp, sm } = K;
   /* The settings: [key, code, least, most, as it comes, step]; a list in place of least: a choice. */
@@ -119,7 +119,7 @@
       if (dp > -.15 && dp < 2.8 && (m === g_.SAND || m === g_.MUD) && F.hs[k] < .3 && in_) eel[k] = Math.round(255 * sm(-.15, .35, dp) * (1 - sm(1.8, 2.8, dp)) * clamp(.6 + .9 * Math.sin(x / 53 + 3 * Math.sin(z / 61)) * Math.cos(z / 39), 0, 1));
       let sl = in_ || h < T.hat && B.y[k] < 0 ? 31 : 0; if (sl && B.back[k]) { let r = 0; for (const q of rv) r = Math.max(r, Math.exp(-Math.hypot(x - q.x, z - q.head) / 700)); sl *= (1 - .75 * r) * (.55 + .45 * a); } else if (pond[k] > h) sl = lip[g.id[k]] && B.back[k] ? 4 : sl && lip[g.id[k]] <= T.hat ? 30 : .5; salt[k] = sl;
     }
-    Object.assign(R, { join, pond, att, lagT: lag, wet, ground, salt, kelp, eel, hs: F.hs, th: F.th, power: F.power, gw, fresh, sharp: null });
+    R.rocks = null; Object.assign(R, { join, pond, att, lagT: lag, wet, ground, salt, kelp, eel, hs: F.hs, th: F.th, power: F.power, gw, fresh, sharp: null });
     R.line = B.line.map((p) => ({ x: p.x, z: p.z, nx: p.nx, nz: p.nz, a: p.a, drift: p.drift, hs: p.hs, b: p.b, grain: p.grain })); return R;
   }
 
@@ -158,20 +158,51 @@
   }
 
   /* -------------------------------------------------------------------------------- the whole of it for the Island renderer */
-  /** The coast as a region islandflight.js opens (see explore.js), the sea standing at `eta`: the country goes on inland, the shelf out to
-   *  sea, and the shore either way as its own mirror image. → { g, p, lift } */
-  function region(R, names, eta) {
-    ready(R); const e0 = eta || 0, { G, s, T } = R, size = s.size, hs = size / 2, span = Math.round(size * 1.5), n = 1025, cell = span / (n - 1), N = n * n, h = fine(R), code = (b) => Math.max(0, names.indexOf(b)), hill = K.noise2(s.seed + 600);
-    const fold = (x) => { const m = hs - 1; return x > m ? 2 * m - x : x < -m ? -2 * m - x : x; }, key = (x, z) => clamp(Math.round((z + hs) / R.cell), 0, R.n - 1) * R.n + clamp(Math.round((fold(x) + hs) / R.cell), 0, R.n - 1);
-    const height = (x, z) => { const X = fold(x), q = clamp(z, -hs, hs); let y = h(X, q) - e0; if (z < -hs) { const d = -hs - z; y = lerp(y, 12 + s.relief * (.6 + .5 * hill(x / 900, z / 900)), sm(0, 1100, d)); } else if (z > hs) y -= (z - hs) * s.shelf * .0011; return y; };
-    const H = new Float32Array(N), sea = new Uint8Array(N), lake = new Float32Array(N), biome = new Uint8Array(N), exposure = new Uint8Array(N); let top = -1e9;
-    for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k++) { const x = i * cell - span / 2, z = j * cell - span / 2, y = height(x, z), q = key(x, z), out = Math.abs(z) > hs; H[k] = y; top = Math.max(top, y); const in_ = out ? z > 0 : e0 >= R.join[q];
-      if (y < 0 && in_) { sea[k] = 1; } else if (!out && R.pond[q] > R.H[q] && R.pond[q] - e0 > y + .02 && R.pond[q] - e0 > 0) lake[k] = R.pond[q] - e0; else if (y < 0 && !out) { /* low ground the tide is shut out of: dry, and the renderer has no dry ground below its sea */ H[k] = .05; }
-      exposure[k] = Math.round(255 * clamp(out ? (z > 0 ? 1 : 0) : Math.max(R.hs[q], R.hs[Math.min(R.H.length - 1, q + R.n)]) / Math.max(.3, s.hs) * 1.15, 0, 1)); biome[k] = y < 0 && in_ ? 0 : code(out && z < 0 ? (hill(x / 300, z / 300) > .25 ? 'mixedwood' : 'sprucefir') : biomeAt(R, q)); }
+  /** A coast read onto a grid of n × n nodes `span` m across about (at.x, at.z) on it, the sea standing at at.eta: what island.js and city.js lay
+   *  their country and towns on, and what region() hands the Island renderer. Past the coast's own sides its shore goes on as its mirror image, as
+   *  often as it takes; inland the country rises to hills, and out to sea the shelf goes on down.
+   *  → { n, span, cell, height(x, z), H, sea, lake, biome (0 in the sea), bed (everywhere), own (1: the shore has made this ground), exposure,
+   *      coast: what the live sea goes by (coastsea.js): { level, join, pond, att, lag, … }, top } */
+  function field(R, n, span, names, at) {
+    ready(R); const e0 = at && at.eta || 0, ox = at && at.x || 0, oz = at && at.z || 0, { s, T } = R, size = s.size, hs = size / 2, m = hs - 1, cell = span / (n - 1), N = n * n, h = fine(R), code = (b) => Math.max(0, names.indexOf(b)), hill = K.noise2(s.seed + 600), wood = code('mixedwood'), fir = code('sprucefir');
+    const fold = (x) => { let q = (x + m) % (4 * m); if (q < 0) q += 4 * m; return (q > 2 * m ? 4 * m - q : q) - m; }, key = (x, z) => clamp(Math.round((z + hs) / R.cell), 0, R.n - 1) * R.n + clamp(Math.round((fold(x) + hs) / R.cell), 0, R.n - 1);
+    const height = (X, Z) => { const x = X + ox, z = Z + oz, q = z < -hs ? Math.min(0, -2 * hs - z) : Math.min(z, hs); let y = h(fold(x), q) - e0; if (z < -hs) { const d = -hs - z; y = lerp(y, 12 + s.relief * (.6 + .5 * hill(x / 900, z / 900)), sm(0, 1100, d)); } else if (z > hs) y -= (z - hs) * s.shelf * .0011; return y; };
+    const f32 = () => new Float32Array(N), u8 = () => new Uint8Array(N), H = f32(), sea = u8(), lake = f32(), biome = u8(), bed = u8(), own = u8(), exposure = u8(), join = f32(), pond = f32(), att = f32(), lag = f32(), kelp = u8(), eel = u8(), low = u8(); let top = -1e9;
+    for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k++) { const x = i * cell - span / 2, z = j * cell - span / 2, y = height(x, z), q = key(x + ox, z + oz), south = z + oz > hs, out = south || z + oz < -hs, in_ = out ? south : e0 >= R.join[q]; H[k] = y; top = Math.max(top, y);
+      join[k] = south ? Math.min(y, -1) : out ? 1e6 : Math.min(R.join[q], 1e6) - e0; att[k] = out ? 1 : R.att[q]; lag[k] = out ? 0 : R.lagT[q]; const stands = !out && R.pond[q] > R.H[q], fresh = stands && R.join[q] > T.hat; pond[k] = stands && !fresh ? R.pond[q] - e0 : -99;
+      if (y < 0 && in_) sea[k] = 1; else if (stands && R.pond[q] - e0 > y + .02 && (fresh || R.pond[q] > e0)) lake[k] = R.pond[q] - e0;
+      if (!out) { kelp[k] = R.kelp[q]; eel[k] = R.eel[q]; low[k] = R.ground[q] === g_.LOW ? 255 : R.ground[q] === g_.HIGH ? 60 : 0; }
+      own[k] = !out && (R.ground[q] !== g_.SOIL || Math.abs(R.B.y[q]) < 130) ? 1 : 0; bed[k] = code(out && !south ? (hill((x + ox) / 300, (z + oz) / 300) > .25 ? 'mixedwood' : 'sprucefir') : biomeAt(R, q)); biome[k] = sea[k] ? 0 : bed[k];
+      exposure[k] = Math.round(255 * clamp(out ? (south ? 1 : 0) : Math.max(R.hs[q], R.hs[Math.min(R.H.length - 1, q + R.n)]) / Math.max(.3, s.hs) * 1.15, 0, 1)); }
+    // For building on: the ground that is not the shore's own, eased over at.ease metres (a town's streets are not laid on every ledge).
+    if (at && at.ease) { const w = Math.max(1, Math.round(at.ease / cell)), E = K.blur(H, n, w, 2), D = new Float32Array(N).fill(1); for (let k = 0; k < N; k++) if (sea[k] || lake[k] || own[k] && H[k] < 3) D[k] = 0; const q = K.blur(D, n, Math.max(1, Math.round(22 / cell)), 2); for (let k = 0; k < N; k++) if (D[k]) H[k] = Math.max(.4, lerp(H[k], E[k], sm(.55, .98, q[k]))); }
+    const rocks_ = rocks(R).filter((e) => Math.max(Math.abs(e.x - ox), Math.abs(e.z - oz)) < span / 2 - 40).map((e) => ({ ...e, x: e.x - ox, z: e.z - oz, foot: e.foot - e0, bed: e.bed - e0, top: e.top - e0, notch: e.notch - e0, hat: e.hat - e0 }));
+    return { n, span, cell, height, key, H, sea, lake, biome, bed, own, exposure, top, woods: [wood, fir], coast: { level: e0, code: encode(s), at: [ox, oz], n, span, join, pond, att, lag, bed, kelp, eel, low, rocks: rocks_, tide: s.tide, regime: s.regime, hs: s.hs, period: s.period, from: s.from, mud: s.mud, hat: T.hat, lat: T.lat } };
+  }
+  /** The stacks, arches and caves the sea has cut in it (coastrock.js). */
+  const rocks = (R) => R.rocks || (R.rocks = Rock.sites(ready(R)));
+  /** Where on a coast a town of radius r m would be put: some way in from the water, on dry ground that is not steep, where the sea is
+   *  quiet. → [x, z], the middle of its map. */
+  function townSite(R, r) {
+    const { n, cell, H, G, pond } = R, half = G.half, P = R.B.line, at = (x, z) => clamp(Math.round((z + half) / cell), 0, n - 1) * n + clamp(Math.round((x + half) / cell), 0, n - 1); let best = null, top = -1e9;
+    for (let i = 0; i < P.length; i += Math.max(1, P.length >> 6)) for (const back of [.2, .45, .75, 1.1]) { const p = P[i], x = p.x - p.nx * r * back, z = p.z - p.nz * r * back; if (Math.abs(x) > half - Math.min(half * .6, r * .7) || z < -half + Math.min(half * .5, r * .6)) continue; let dry = 0, wet = 0, q = 0;
+      for (let a = -7; a <= 7; a++) for (let b = -7; b <= 7; b++) { if (a * a + b * b > 50) continue; q++; const X = x + a * r / 7, Z = z + b * r / 7, k = at(X, Z), h = H[k]; if (Math.abs(X) > half || Math.abs(Z) > half) continue; if (h < .5 || pond[k] > h) { wet++; continue; } const d = Math.max(3, Math.round(30 / cell)), e = clamp(k + d, 0, H.length - 1), f = clamp(k + d * n, 0, H.length - 1); if (Math.hypot(H[e] - h, H[f] - h) / (d * cell) < .11 && h > 2.2 && h < 45) dry++; }
+      const v = dry / q - Math.abs(wet / q - .28) * .5 - .22 * clamp((p.hs || 0) / Math.max(.3, R.s.hs), 0, 1) - .1 * Math.abs(x) / half; if (v > top) { top = v; best = [Math.round(x), Math.round(z)]; } }
+    return best || [0, 0];
+  }
+  /* The code of a coast as an island's settings carry it (island.js `shore`), and the coast it stands for, made once and kept for the next to ask. */
+  const SHORE = /^[a-z]+-sd\d+(-[a-z]{2}n?\d+|-x[a-z]{2}\d[a-z0-9]*)*$/; let land = { code: null, R: null };
+  function shore(code) { const s = decode(code); if (!s) throw new Error('No coast has the code ' + code); const c = encode(s); if (land.code !== c) land = { code: c, R: generate(s) }; return land.R; }
+
+  /** The coast as a region islandflight.js opens (see explore.js), the sea standing at `eta`. o.live: for the live sea (coastsea.js), the ground as
+   *  it is under it. → { g, p, lift } */
+  function region(R, names, eta, o) {
+    const live = !!(o && o.live), { s } = R, size = s.size, span = Math.round(size * 1.5), n = 1025, N = n * n, F = field(R, n, span, names, { eta: live ? 0 : eta || 0 }), e0 = F.coast.level, { cell, H, sea, lake, height, key } = F, hs = size / 2;
+    for (let k = 0; k < N; k++) if (!live && H[k] < 0 && !sea[k] && !lake[k]) H[k] = .05; // low ground the tide is shut out of: dry, and the renderer has no dry ground below a still sea
     const lakeArea = new Float32Array(N); { const wet = new Uint8Array(N); for (let k = 0; k < N; k++) wet[k] = lake[k] ? 1 : 0; const g = K.groups(wet, n); for (let k = 0; k < N; k++) if (wet[k]) lakeArea[k] = g.size[g.id[k]] * cell * cell; }
-    const exact = { height(x, z) { const y = height(x, z); if (y >= .04 || Math.abs(z) > hs) return y; const q = key(x, z); return e0 >= R.join[q] || R.pond[q] > R.H[q] ? y : Math.max(y, .05); } };
+    const exact = { height: live ? height : (x, z) => { const y = height(x, z); if (y >= .04 || Math.abs(z) > hs) return y; const q = key(x, z); return e0 >= R.join[q] || R.pond[q] > R.H[q] ? y : Math.max(y, .05); } };
     const next = new Int32Array(N); for (let k = 0; k < N; k++) next[k] = k;
-    const g = { n, span, cell, H, sea, exposure, lake, lakeArea, biome, flow: new Float32Array(N), next, streams: [], threshold: Infinity, area: 0, top, share: {}, natural: {}, roads: [], buildings: [], centres: [], erosion: null, wear: null, exact, explore: { width: size, depth: size, lift: -e0, side: size, forest: code('sprucefir') }, coast: { level: e0 } };
+    const g = { n, span, cell, H, sea, exposure: F.exposure, lake, lakeArea, biome: F.biome, flow: new Float32Array(N), next, streams: [], threshold: Infinity, area: 0, top: F.top, share: {}, natural: {}, roads: [], buildings: [], centres: [], erosion: null, wear: null, exact, explore: { width: size, depth: size, lift: -e0, side: size, forest: F.woods[1] }, coast: F.coast };
     const p = { seed: s.seed, size: 2000, island: { diameter: span, type: 'maritime', coast: 0, forestCover: 60, settlement: 0, townSeed: 1, x: 0, z: 0, auto: false, erosion: 0, mix: null, explore: true } };
     return { g, p, lift: -e0, side: size };
   }
@@ -179,5 +210,5 @@
   /** Somewhere worth standing: on the crest of the longest beach, looking along it. */
   function lookout(R) { const q = R.B.spans.filter((e) => e.kind !== 'pocket').sort((a, b) => b.len - a.len)[0], P = R.B.line, i = q ? Math.round(lerp(q.a, q.b, q.dir > 0 ? .25 : .75)) : P.length >> 1, p = P[i], f = P[clamp(i + 12 * (R.B.dir || 1), 0, P.length - 1)], up = 38, x = p.x - p.nx * up, z = p.z - p.nz * up; return { x, z, yaw: Math.atan2(f.x - p.x, -(f.z - p.z)) }; }
 
-  return { FIELDS, FIELD, PRESETS, PRESET_IDS, GROUND, g_, settings, encode, decode, sourceId, parseSource, placeOf, generate, weather, light, finish, shoreline, summary, biomeAt, ready, fine, world, region, lookout };
+  return { FIELDS, FIELD, PRESETS, PRESET_IDS, GROUND, g_, settings, encode, decode, sourceId, parseSource, placeOf, generate, weather, light, finish, shoreline, summary, biomeAt, ready, fine, world, field, rocks, townSite, SHORE, shore, region, lookout };
 });

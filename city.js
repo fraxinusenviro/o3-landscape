@@ -242,13 +242,17 @@
     const n=span<=4500?769:1025,cell=span/(n-1),N=n*n;
     const H=new Float32Array(N),sea=new Uint8Array(N),lake=new Float32Array(N),exposure=new Uint8Array(N),biome=new Uint8Array(N);
     const noise=PW.makeNoise(seed),n2=PW.makeNoise(seed+17),n3=PW.makeNoise(seed+29),r0=random(seed*7+3);
+    // A shore (4.15): a Coastal Lab coast under the town (island.js shoreField), its heights, water, beaches and marsh.
+    const F=o.shoreField?o.shoreField(n,span,Rk):null;
     const th=C.orient>=360?r0()*2*Math.PI:C.orient*Math.PI/180,ux=Math.sin(th),uz=-Math.cos(th); // toward the water (a bearing: 0 north, 90 east)
     const U=(x,z)=>x*ux+z*uz,W=(x,z)=>-x*uz+z*ux,at=(u,w)=>[u*ux-w*uz,u*uz+w*ux];
     const ph=r0()*6.283,ph2=r0()*6.283,rel=C.relief/100,set=C.setting;
     const coastLike=set==='coastal'||set==='estuary'||set==='lake'||!!isle,riverLike=set==='valley'||set==='mountain'||set==='inland'||set==='estuary';
     const L0=set==='lake'?35:0;
     // The shore (seaward distance u of the water's edge at w) and the river (its line, width and level).
-    const shoreU=w=>.32*Rk+.09*Rk*Math.sin(w/(.9*Rk)+ph)+.06*Rk*noise(w/(.5*Rk),3.1)-(set==='lake'?0:.16*Rk*Math.exp(-(((w-.05*Rk)/(.32*Rk))**2)));
+    // Where the sea is from the middle of a shore's town, by how far along; the same smoothed, for a Linear city's streets.
+    const edgeU=F?(()=>{const e=new Float32Array(n);for(let i=0;i<n;i++){let j=n>>1;if(F.sea[j*n+i]){while(j>0&&F.sea[j*n+i])j--;}else while(j<n-1&&!F.sea[j*n+i])j++;e[i]=j*cell-span/2;}const w=Math.max(2,Math.round(120/cell)),s=new Float32Array(n);for(let i=0;i<n;i++){let t=0;for(let a=-w;a<=w;a++)t+=e[Math.min(n-1,Math.max(0,i+a))];s[i]=t/(2*w+1);}return s;})():null;
+    const shoreU=F?w=>edgeU[Math.min(n-1,Math.max(0,Math.round((-w+span/2)/cell)))]:w=>.32*Rk+.09*Rk*Math.sin(w/(.9*Rk)+ph)+.06*Rk*noise(w/(.5*Rk),3.1)-(set==='lake'?0:.16*Rk*Math.exp(-(((w-.05*Rk)/(.32*Rk))**2)));
     const river=set==='estuary'?{line:u=>.1*Rk*Math.sin(u/(.7*Rk)+ph2)+.05*Rk*noise(u/(.45*Rk),7.7)-.02*Rk,width:u=>14+(50+.06*Rk)*Math.min(1,Math.max(0,(u+1.1*Rk)/(1.1*Rk+shoreU(0))))}
       :set==='valley'?{line:w=>.14*Rk*Math.sin(w/(.85*Rk)+ph2)+.05*Rk*noise(w/(.5*Rk),5.3)+.2*Rk,width:()=>26+.012*Rk,level:w=>8+.0012*(span/2-w),plain:.18*Rk+200,rise:.045*(.4+rel)}
       :set==='mountain'?{line:w=>.08*Rk*Math.sin(w/(.8*Rk)+ph2)+.04*Rk*noise(w/(.5*Rk),5.3),width:()=>20+.008*Rk,level:w=>140+.004*(span/2-w),plain:.22*Rk+160,rise:.2*(.4+rel)}
@@ -259,6 +263,12 @@
       return isle*(1+.09*Math.sin(2*a+ph)+.06*Math.sin(3*a+ph2)+.13*noise(c*1.7+9,s*1.7+4)+k*k*(.06*n2(c*5+3,s*5+7)+.022*n3(c*15,s*15)-.3*Math.exp(-((turn(a,bay)/.3)**2))));}:null;
     const seaward=isle?(x,z)=>{const q=Math.hypot(x,z);return (out(round(x,z),Math.min(1,q/isle))-q)*.93;} /* the small bays are felt at the shore, not in the middle */ :(x,z)=>shoreU(W(x,z))-U(x,z); // how far inland (m); below 0, how far out
     let top=0,landCells=0;
+    if(F)for(let j=0,k=0;j<n;j++)for(let i=0;i<n;i++,k++){
+      const x=i*cell-span/2,z=j*cell-span/2,own=F.own[k],h=F.H[k];if(F.sea[k]){sea[k]=1;H[k]=Math.max(-42,Math.min(-.02,h));}else{H[k]=Math.max(.05,h);if(F.lake[k]>H[k]+.05)lake[k]=F.lake[k];}
+      exposure[k]=F.exposure[k];if(sea[k]||lake[k])continue;top=Math.max(top,H[k]);landCells++;
+      const v=noise(x/290+9,z/290),f=n2(x/147,z/147);biome[k]=own?F.bed[k]:codes[n3(x/700,z/700)<-.5&&v<-.2?'bog':f<o.forestCover/65-.8?(v>.15?'mixedwood':'sprucefir'):v>.3?'pasture':'meadow'];
+    }
+    else
     for(let j=0,k=0;j<n;j++){
       const z=j*cell-span/2;
       for(let i=0;i<n;i++,k++){

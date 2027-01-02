@@ -3,7 +3,7 @@
  * It keeps the coast it made last, so a storm added to that coast is run on it in a fraction of the time a new one takes. Messages
  * in: { id, settings } for a coast, { id, ages: [years…], settings } for the heights of one coast at several ages. Out: { id, type:
  * 'progress', msg }, then { type: 'done', R }, or { type: 'age', years, n, H } for each age and { type: 'aged' } at the end. */
-importScripts('coastkit.js', 'coastwaves.js', 'erosion.js', 'coastgeology.js', 'coastforms.js', 'coasttide.js', 'coaststorm.js', 'coast.js');
+importScripts('coastkit.js', 'coastwaves.js', 'erosion.js', 'coastgeology.js', 'coastforms.js', 'coasttide.js', 'coaststorm.js', 'coastrock.js', 'coast.js');
 let kept = null;
 onmessage = ({ data }) => {
   const C = OzoneCoast, { id } = data, progress = (msg) => postMessage({ id, type: 'progress', msg });

@@ -113,7 +113,7 @@
   }
   function take(r) {
     R = C.ready(r); R.fetch = null; if (!start()) { stats(); return; } V.set(R); const l = Q.litter(R, 1400), wood = (e) => [.46 + .12 * Math.sin(e.x * 7), .42 + .11 * Math.sin(e.x * 7), .37 + .09 * Math.sin(e.x * 7)], root = l.logs.filter((e) => e.root), log = l.logs.filter((e) => !e.root), put = (e) => ({ x: e.x, y: e.y, z: e.z, sx: e.r, sy: e.r, sz: e.len, yaw: e.yaw, col: wood(e) });
-    V.place([{ kind: 'log', list: log.map(put) }, { kind: 'root', list: root.map(put) }, { kind: 'rock', list: l.rocks.map((e) => ({ x: e.x, y: e.y, z: e.z, sx: e.r, sy: e.r * .8, sz: e.r, yaw: e.yaw, col: [.47, .46, .44] })) }, { kind: 'tree', list: Q.trees(R, 15000).map((e) => ({ x: e.x, y: e.y - .3, z: e.z, sx: e.h * .95, sy: e.h, sz: e.h * .95, col: [.13 + .07 * e.leaf, .24 + .09 * e.leaf, .15 + .03 * e.leaf] })) }]);
+    V.place([{ kind: 'log', list: log.map(put) }, { kind: 'root', list: root.map(put) }, { kind: 'rock', list: l.rocks.map((e) => ({ x: e.x, y: e.y, z: e.z, sx: e.r, sy: e.r * .8, sz: e.r, yaw: e.yaw, col: [.47, .46, .44] })) }, { kind: 'tree', list: Q.trees(R, 15000).map((e) => ({ x: e.x, y: e.y - .3, z: e.z, sx: e.h * .95, sy: e.h, sz: e.h * .95, col: [.13 + .07 * e.leaf, .24 + .09 * e.leaf, .15 + .03 * e.leaf] })) }, ...C.rocks(R).map((e) => ({ solid: OzoneCoastRock.mesh(e).v, list: [{ x: e.x, y: 0, z: e.z, sx: 1, sy: 1, sz: 1, yaw: 0, col: [1, 1, 1] }] }))]);
     const T = R.T; V.look({ wrack: [T.mhw + .42, T.hat + .32, R.reach ? Math.min(R.reach, T.hat + 2.4) : -99], mud: clamp(R.s.mud * .9, 0, .8), wind: .5 + .5 * R.s.wind }); sea.wetAt = -99; paint(); arrows(); section(); stats(); tideNow();
   }
   function said(x) {
@@ -250,11 +250,11 @@
     const l = Q.litter(R, 1400), near = (a, n) => a.map((e) => [e, (e.x - x) ** 2 + (e.z - z) ** 2]).sort((p, q) => p[1] - q[1]).slice(0, n).map((e) => e[0]), unit = { log: VW.mesh('log'), root: VW.mesh('root'), rock: VW.mesh('rock') }, form = (u, sx, sy, sz, c) => { const o = new Float32Array(u.length / 6 * 9); for (let i = 0, j = 0; i < u.length; i += 6, j += 9) { o[j] = u[i] * sx; o[j + 1] = u[i + 1] * sy; o[j + 2] = u[i + 2] * sz; const n = [u[i + 3] / sx, u[i + 4] / sy, u[i + 5] / sz], m = Math.hypot(...n) || 1; o[j + 3] = n[0] / m; o[j + 4] = n[1] / m; o[j + 5] = n[2] / m; o[j + 6] = c[0]; o[j + 7] = c[1]; o[j + 8] = c[2]; } return o; };
     const fine = C.fine(R); return [...near(l.logs, 500).map((e) => ({ x: e.x, y: fine(e.x, e.z) - eta, z: e.z, yaw: e.yaw, parts: [{ v: form(unit[e.root ? 'root' : 'log'], e.r, e.r, e.len, [.56, .53, .48]), spin: null }] })), ...near(l.rocks, 450).map((e) => ({ x: e.x, y: fine(e.x, e.z) - eta, z: e.z, yaw: e.yaw, parts: [{ v: form(unit.rock, e.r, e.r * .8, e.r, [.44, .43, .41]), spin: null }] }))];
   }
-  /** The coast in the Island renderer, the sea held where it is now. */
+  /** The coast in the Island renderer, its tide going on from where it is now (coastplay.js). */
   async function explore(go) {
     if (!R) return; if (!window.OzoneExplore || !window.IslandFlight) { toast('The Island renderer is not loaded'); return; } const was = $('clStatus').textContent, eta = levelNow(); status('Opening the coast to explore…'); await new Promise((r) => setTimeout(r, 30));
     try { let [x, z] = placeNow(), yaw = C.lookout(R).yaw; if (spot) { const p = spot.p; yaw = Math.atan2(p.nx, -p.nz); } const H = (a, b) => V ? V.ground(a, b) : 0; if (go !== 'fly' && V && H(x, z) < eta + .3) { const p = Q.nearest(R, x, z); for (let d = 0; d < 400; d += 5) { const a = p.x - p.nx * d, b = p.z - p.nz * d; if (H(a, b) > eta + .8) { x = a; z = b; break; } } } // ashore, if the place clicked is under water
-      OzoneExplore.open(C.region(R, ['', ...Object.keys(OzoneProcWorld.BIOMES)], eta), { x, z, yaw, go, back: 'Back to the Coastal Lab' }, solids(x, z, eta)); status(was); }
+      const live = !!window.OzoneCoastPlay, made = C.region(R, ['', ...Object.keys(OzoneProcWorld.BIOMES)], eta, { live }); made.g.coast.start = eta; OzoneExplore.open(made, { x, z, yaw, go, back: 'Back to the Coastal Lab' }, solids(x, z, live ? 0 : eta)); status(was); }
     catch (e) { console.error('[coast]', e); status('The coast could not be opened to explore: ' + (e.message || e)); }
   }
   const nameFor = (s) => `${C.PRESETS[s.preset].name} ${s.seed}`;

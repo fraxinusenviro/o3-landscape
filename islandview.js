@@ -32,6 +32,17 @@
     return entry.promise;
   }
   $('isLabOff')?.addEventListener('click',()=>{const o=UI.state().island;if(!o)return;const {lab,...rest}=o;UI.set({island:I.settings({...rest,g:2,erosion:rest.city?rest.erosion:I.EROSION_DEFAULT})});});
+  /* A MADE COAST (4.15): the ground from a Coastal Lab coast (island.js `shore`), chosen here by its kind, or brought from the lab. */
+  const CO=()=>window.OzoneCoast,shoreBox=$('isShore');
+  function shoreReady(){ // once coast.js is there: it is read after this script
+    if(!shoreBox||!CO()||shoreBox.options.length>1)return;
+    for(const k of CO().PRESET_IDS)shoreBox.add(new Option(CO().PRESETS[k].name,k));
+    const put=code=>{const {shore,lab,...rest}=UI.state().island||I.NEW;UI.set({island:I.settings({...rest,...(code?{shore:code}:{g:2}),auto:true,x:0,z:0})});};
+    shoreBox.onchange=()=>put(shoreBox.value?CO().drawn(1+Math.floor(Math.random()*99998),[shoreBox.value]):'');
+    $('isShoreNext').onclick=()=>put(CO().drawn(1+Math.floor(Math.random()*99998),[CO().decode(UI.state().island.shore).preset]));
+    $('isShoreLab').onclick=()=>{const L=window.OzoneCoastLab,s=CO().decode(UI.state().island.shore);if(!L||!s)return;$('mapPicker').hidden=true;L.open({settings:s,back:()=>{$('mapPicker').hidden=false;}});};
+  }
+  function syncShore(o){if(!shoreBox||!CO())return;shoreReady();const s=o.shore?CO().decode(o.shore):null;shoreBox.value=s?s.preset:'';$('isShoreNext').hidden=$('isShoreLab').hidden=!s;}
   /* TERRAIN (1.99): a new island's ground is a Terrain Lab landscape (island.js labPreset). The section shows the type's
    * terrain settings with this island's changes (`tune`), and opens the whole landscape in the lab. */
   const TG=()=>window.OzoneTerrainGen;
@@ -43,7 +54,7 @@
   $('isTuneLab')&&($('isTuneLab').onclick=()=>{const TL=window.OzoneTerrainLab,p=UI.state(),o=p.island;if(!TL||!o)return;
     const s=I.labPreset(I.settings(o),p.seed,p.relief);$('mapPicker').hidden=true;TL.open({settings:s,back:()=>{$('mapPicker').hidden=false;}});});
   function syncTerrain(o){
-    const box=$('isTerrain');if(!box||!$('isTerrainOpts'))return;const v2=o.g===2&&!o.lab;box.hidden=!!o.city||!!o.lab;
+    const box=$('isTerrain');if(!box||!$('isTerrainOpts'))return;const v2=o.g===2&&!o.lab;box.hidden=!!o.city||!!o.lab||!!o.shore;
     $('isTerrainOpts').hidden=!v2;$('isTerrainOld').hidden=v2;$('isTerrainSub').textContent=v2?'— the Terrain Lab settings this island is made from':'— this island keeps its own terrain';
     if(v2){const P={...I.PRESETS[o.type],...(o.tune||{})},G=TG();
       for(const el of tuneEls()){if(el.tagName==='SELECT'&&!el.options.length&&G)for(const c of G.COVERS)el.add(new Option(G.COVER_LABEL[c]||c,c));el.value=P[el.dataset.tune];}}
@@ -69,7 +80,7 @@
     { const G=window.OzoneTerrainGen,ls=o.lab&&G?G.decode(o.lab):null;$('isLab').hidden=$('isLabOff').hidden=!ls;
       if(ls)$('isLab').textContent=city?`Hills from a Terrain Lab landscape · seed ${ls.seed} · ${ls.extent} km`:`Terrain: a Terrain Lab landscape · seed ${ls.seed} · ${ls.extent} km across — its size and relief replace the island’s own`; }
     for(const id of ['isLandscapeOptions','isMixBox','isAreaNote'])$(id).hidden=!!city;
-    syncTerrain(o);
+    syncTerrain(o);syncShore(o);
     $('cityControls').hidden=!city;vibeDial?.sync(city);
     $('isTravel').textContent=city?'Travel city':'Travel island';
     if(window.OzoneShell&&document.querySelector('#ozIslandExplore')){

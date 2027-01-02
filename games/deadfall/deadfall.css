@@ -176,3 +176,5 @@ canvas.sky { position: absolute; inset: 0; width: 100%; height: 100%; background
 
 /* a newer version has come: beside Walk and Drive, and it opens the menu, which has no button of its own on a touch screen */
 .df-on .df-update { position: absolute; z-index: 6; left: calc(var(--pad) + 100px); top: 20px; min-height: 34px; padding: 6px 12px; }
+.shore { display: flex; gap: 10px; align-items: center; margin-top: 14px; color: var(--dim); font-size: 14px; cursor: pointer; min-height: 32px; }
+.shore input { width: 18px; height: 18px; margin: 0; accent-color: #b8553a; }

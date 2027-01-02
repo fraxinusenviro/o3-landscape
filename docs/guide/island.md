@@ -8,7 +8,8 @@ The start screen offers three sources side by side: **Real terrain** (a LiDAR sq
 **Small planet** (the next section) and the **Island Creator** — an island that never existed, generated from a seed, with
 its coast, ground, water, biomes and settlements. It needs no connection. **Islands are the only new world the pane
 makes**: its island type, diameter, coast detail, forest tendency and settlement, and the square of it to open in the
-Studio, are described in `ISLANDS.md`; **Open studio square** opens that square as an ordinary project. The landform
+Studio, are described in `ISLANDS.md`; **Open studio square** opens that square as an ordinary project. *Coast* (4.15) puts its
+villages, or a town, on a shore of the Coastal Lab's instead ([coastal.md](coastal.md)). The landform
 worlds below are no longer offered for a new world; a landform world saved before (in the recent list, or as a project)
 still opens with its own settings.
 

@@ -87,12 +87,13 @@
     let join = K.joinLevel(H, n, seeds); const pond = new Float32Array(N).fill(NaN), att = new Float32Array(N).fill(1), lag = new Float32Array(N), fresh = new Uint8Array(N);
     // Hollows above the tide: a lake where one is large, a groundwater pool in sand, a bog (filled) where it is small.
     const hole = new Uint8Array(N); for (let k = 0; k < N; k++) hole[k] = join[k] - H[k] > .04 && join[k] < 1e9 ? 1 : 0; const g = K.groups(hole, n), sum = new Float64Array(g.count + 1), deep = new Float64Array(g.count + 1), lip = new Float64Array(g.count + 1); for (let k = 0; k < N; k++) { const q = g.id[k]; if (q) { sum[q] += sand[k] > .5 ? 1 : 0; deep[q] = Math.max(deep[q], join[k] - H[k]); lip[q] = join[k]; } }
+    const FILLED = .6 + 1.1 * Math.min(1, s.years / 6000); // metres of hollow that peat has filled in the time there has been
     const gw = T.mhw * .35 + .35, kept = new Uint8Array(g.count + 1);
     for (let k = 0; k < N; k++) { const q = g.id[k]; if (!q) continue; const area = g.size[q] * A2, sandy = sum[q] / g.size[q] > .5;
       if (lip[q] <= T.hat) { pond[k] = join[k]; kept[q] = 1; } // filled by the tide and left to its lip
       else if (B.big[k] < 0 && B.y[k] > 0 && B.y[k] < 2200 && area > 2500 && H[k] < gw + .5 && !sandy) { pond[k] = Math.min(join[k], gw + .35); fresh[k] = 1; } // cut off behind a barrier
       else if (sandy || sand[k] > .5) { const w = gw + .1 * Math.min(6, B.y[k] / 60); pond[k] = w > H[k] ? Math.min(w, join[k]) : NaN; fresh[k] = 1; }
-      else if (area > 9000 && deep[q] > .5) { pond[k] = join[k]; fresh[k] = 1; }
+      else if (area > 9000 && deep[q] > 2 && join[k] - H[k] > FILLED) { pond[k] = join[k]; fresh[k] = 1; } // and its shallow edge a fen
       else { peat[k] += join[k] - H[k]; H[k] = join[k] + .02; fresh[k] = 2; } }
     join = K.joinLevel(H, n, seeds);
     // Behind each inlet: how much of the tide gets through, and how late.
@@ -190,6 +191,8 @@
       const v = dry / q - Math.abs(wet / q - .28) * .5 - .22 * clamp((p.hs || 0) / Math.max(.3, R.s.hs), 0, 1) - .1 * Math.abs(x) / half; if (v > top) { top = v; best = [Math.round(x), Math.round(z)]; } }
     return best || [0, 0];
   }
+  /** The code of a coast drawn for a seed: one of `list` (presets; else any). For a game, or a button that says Another. */
+  const drawn = (seed, list) => { const L = list && list.length ? list : PRESET_IDS, r = K.rng((seed | 0) * 7919 + 17); r(); return encode(settings({ preset: L[Math.floor(r() * L.length) % L.length], seed: 1 + Math.floor(r() * 99998) })); };
   /* The code of a coast as an island's settings carry it (island.js `shore`), and the coast it stands for, made once and kept for the next to ask. */
   const SHORE = /^[a-z]+-sd\d+(-[a-z]{2}n?\d+|-x[a-z]{2}\d[a-z0-9]*)*$/; let land = { code: null, R: null };
   function shore(code) { const s = decode(code); if (!s) throw new Error('No coast has the code ' + code); const c = encode(s); if (land.code !== c) land = { code: c, R: generate(s) }; return land.R; }
@@ -210,5 +213,5 @@
   /** Somewhere worth standing: on the crest of the longest beach, looking along it. */
   function lookout(R) { const q = R.B.spans.filter((e) => e.kind !== 'pocket').sort((a, b) => b.len - a.len)[0], P = R.B.line, i = q ? Math.round(lerp(q.a, q.b, q.dir > 0 ? .25 : .75)) : P.length >> 1, p = P[i], f = P[clamp(i + 12 * (R.B.dir || 1), 0, P.length - 1)], up = 38, x = p.x - p.nx * up, z = p.z - p.nz * up; return { x, z, yaw: Math.atan2(f.x - p.x, -(f.z - p.z)) }; }
 
-  return { FIELDS, FIELD, PRESETS, PRESET_IDS, GROUND, g_, settings, encode, decode, sourceId, parseSource, placeOf, generate, weather, light, finish, shoreline, summary, biomeAt, ready, fine, world, field, rocks, townSite, SHORE, shore, region, lookout };
+  return { FIELDS, FIELD, PRESETS, PRESET_IDS, GROUND, g_, settings, encode, decode, sourceId, parseSource, placeOf, generate, weather, light, finish, shoreline, summary, biomeAt, ready, fine, world, field, rocks, drawn, townSite, SHORE, shore, region, lookout };
 });

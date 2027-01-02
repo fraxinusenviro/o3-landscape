@@ -35,18 +35,39 @@ right and are **not calibrated to any real shore**. Do not use it for hazard, fl
 - **Storm**: set waves, surge, direction and hours and run it; *At its height* shows the sea at the peak. Storms add up, are kept
   with the coast, and can be taken back.
 - **Watch it form** makes the same ground at a run of ages and plays them: open bay, spit, barrier, filled lagoon.
-- **Walk, Fly, Drive** open the coast in the renderer the islands use, the sea held where the tide is, with the driftwood and
-  boulders. **Open in Studio** takes a square of it as a project, which reopens from its code.
+- **Walk, Fly, Drive** open the coast in the renderer the islands use, its tide going on from where it was (see below), with the
+  driftwood and boulders. **Settle it** puts villages and roads on it, and **Build a town on it** a town, in the Island and City
+  Creators. **Open in Studio** takes a square of it as a project, which reopens from its code.
 - **Exports**: 16-bit heightmap, ESRI ASCII grid, a picture, the section.
+
+## Being there (`coastsea.js`, `coastplay.js`)
+
+- **The tide runs** by its own clock: held, real time, 60 or 600 times as fast, or set by hand. The waves are brought in again over
+  the depth there is as it moves, and run up the beach; what the sea has just left is dark with wet.
+- **The weather** is held, or comes as it will. Wind raises the sea over a minute or two, more when it blows onshore.
+- **One wades, then swims**, and goes up and down with the waves. A vehicle stops where it is too deep for it.
+- **Take a boat** brings a dory to the nearest water that will float it. W and S go and back, A and D steer. It draws 42 cm and goes
+  aground on less; it stays where it is left, and the tide will take it up or leave it dry.
+- **Kelp** grows on rock, **eelgrass** on the quiet sandy bottom and **cordgrass** on the low marsh: lifted by the water, laid down without it.
+- **Stacks, arches and sea caves** (`coastrock.js`) stand at the foot of rock cliffs in the waves' way, up to twelve to a coast. They are
+  solid, and an arch is gone through. Cliffs of till have none, nor have coasts with no cliff over about 4 m.
+
+## Islands, towns and games on a made coast
+
+An island's settings can name a coast (`shore`: its code). The ground, sea and beaches are then that coast's, and the villages,
+or a whole town, are set down on it by the rules any island has, **above its highest tide**. In the Island and City Creators it is
+the *Coast* choice. Pigeon City (*Free play* and *Random city*) and Deadfall each have a box for it on their start page; it is off
+unless it is ticked, and Pigeon City's story keeps its own city. In a game the tide and the waves are live and one can swim; the
+weather is the game's own, and the boat and the tide panel are not there. Another game gets the same by giving island.js a
+`shore` and its play hooks `sea: true`.
 
 ## What it does not do
 
-- The lab has its own 3D view. The islands' renderer shows the coast through *Walk, Fly, Drive*, with its own sea at one level:
-  the running tide, the refracted waves and a storm at its height are seen in the lab only.
-- No overhangs: the ground is one height to a place, so there are no sea caves, arches or stacks undercut by the waves.
-- No swimming, and no boat.
-- Habitats are mapped and coloured (kelp, eelgrass, low and high marsh, dune), and passed on as the nearest of OZONE's
-  existing biomes. There are no kelp, eelgrass or cordgrass plants of their own.
-- Islands, planets and Studio's own terrain do not use it yet: their coasts are made as before.
+- **Planets do not use it**, nor do Studio's own generated terrains, except a square brought over from the lab. Islands without a
+  *Coast* keep the coasts they had.
+- In Studio the square is ground: the running tide, the swimming, the plants and the stacks are in the islands' renderer, and the stacks in the lab.
+- The stacks, arches and caves are set on the ground where the sea would have cut them; they are not part of the height map or its exports.
+- A made coast is one piece of shore with land behind it and sea before it, not a shore all round.
+- No whales, seals or other boats; the townspeople and the fallen pay the tide no heed.
 - The ages are the same rules given fewer or more years, not a simulation stepped through time. Rising seas, seasons
   and ice are not in it.

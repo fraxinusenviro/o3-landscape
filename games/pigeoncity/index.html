@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-kiosk="pigeoncity" data-version="4.14.0">
+<html lang="en" data-kiosk="pigeoncity" data-version="4.15.0">
 <!-- Pigeon City's own page. Unlike the other games' pages it is written by hand: the city explorer needs only part of the engine,
      so this page loads that part and nothing of the editor (games/README.md). -->
 <head>
@@ -41,7 +41,7 @@
       <div id="knob"><svg viewBox="-110 -110 220 176" aria-hidden="true"><defs><linearGradient id="heat" x1="0" x2="1"><stop offset="0" stop-color="#8fd3b6"/><stop offset=".5" stop-color="#ffd166"/><stop offset="1" stop-color="#ff4d2e"/></linearGradient></defs><path class="track" d="M-74.2 42.9A85.7 85.7 0 1 1 74.2 42.9"/><path class="fill" d="M-74.2 42.9A85.7 85.7 0 1 1 74.2 42.9" pathLength="100"/><g class="ticks"></g><circle class="cap" r="62"/><g class="hand"><path d="M0-56V-34"/></g></svg>
         <output id="mood" for="wild"></output><input id="wild" type="range" min="0" max="100" value="60" aria-label="Normal to unhinged" /></div>
       <div class="ends" aria-hidden="true"><span>Normal</span><span>Unhinged</span></div>
-      <div class="enter"><button id="resume" class="start" type="button" hidden></button><button id="go" class="start" type="button">Play the story</button><button id="free" class="start second" type="button" title="A city nobody has seen, no story and no jobs. Powers come back four times as fast.">Free play</button><button id="random" class="start second" type="button" title="A city nobody has seen, whose people have odd jobs for you">Random city</button></div><p id="cityNote" role="status"></p></section>
+      <div class="enter"><button id="resume" class="start" type="button" hidden></button><button id="go" class="start" type="button">Play the story</button><button id="free" class="start second" type="button" title="A city nobody has seen, no story and no jobs. Powers come back four times as fast.">Free play</button><button id="random" class="start second" type="button" title="A city nobody has seen, whose people have odd jobs for you">Random city</button></div><label class="shore"><input id="shore" type="checkbox"> New cities on a made coast, where the tide comes and goes</label><p id="cityNote" role="status"></p></section>
     <section class="ride" aria-labelledby="rideT"><h2 id="rideT">What do you drive?</h2><div class="cards" id="rides" role="radiogroup" aria-labelledby="rideT"></div><p id="rideSay"></p><button id="tune" class="alter" type="button">Change the vehicle</button></section>
   </main>
   <dialog id="workshop" aria-labelledby="workT"><div id="workView"></div><div class="work-side"><h2 id="workT"></h2><div id="workTabs" role="tablist" aria-label="What to change"></div><div id="workPane"></div><p id="workSay" role="status"></p><div class="pc-btns"><button id="workX" class="go" type="button">Done</button><button id="workReset" type="button">As it came</button></div></div></dialog>
@@ -90,6 +90,14 @@
   <script src="gullies.js" defer></script>
   <script src="bogs.js" defer></script>
   <script src="cityhydro.js" defer></script>
+  <script src="coastkit.js" defer></script>
+  <script src="coastwaves.js" defer></script>
+  <script src="coastgeology.js" defer></script>
+  <script src="coastforms.js" defer></script>
+  <script src="coasttide.js" defer></script>
+  <script src="coaststorm.js" defer></script>
+  <script src="coastrock.js" defer></script>
+  <script src="coast.js" defer></script>
   <script src="island.js" defer></script>
   <script src="terraingen.js" defer></script>
   <script src="waterlab.js" defer></script>
@@ -131,6 +139,8 @@
   <script src="weather.js" defer></script>
   <script src="fire.js" defer></script>
   <script src="weatherfx.js" defer></script>
+  <script src="coastsea.js" defer></script>
+  <script src="coastplay.js" defer></script>
   <script src="islandflight.js" defer></script>
   <script src="planetdrive.js" defer></script>
   <script src="audio.js" defer></script>

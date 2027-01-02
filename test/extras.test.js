@@ -5,7 +5,7 @@ const flat = { ground: () => 0 }, land = (o, env = flat) => { const p = X.throwP
 
 test('the page and the worker have it, and play.js lends it the city', () => {
   const page = read('games/pigeoncity/index.html'), sw = read('sw.js'), play = read('games/pigeoncity/play.js'); for (const f of ['extras.js', 'extras.css']) { assert.ok(page.includes('games/pigeoncity/' + f), f); assert.ok(sw.includes('games/pigeoncity/' + f), f); }
-  assert.ok(page.indexOf('pets.js') < page.indexOf('extras.js') && page.indexOf('extras.js') < page.indexOf('play.js'), 'loaded before play.js'); for (const w of ['PigeonExtras.create(', 'extras.tick(dt, m)', 'extras.marks(put)', 'extras.attach(d)', 'extras.key(e) || k0(e)', 'extras.reset()']) assert.ok(play.includes(w), w);
+  assert.ok(page.indexOf('pets.js') < page.indexOf('extras.js') && page.indexOf('extras.js') < page.indexOf('pigeoncity/play.js'), 'loaded before play.js'); for (const w of ['PigeonExtras.create(', 'extras.tick(dt, m)', 'extras.marks(put)', 'extras.attach(d)', 'extras.key(e) || k0(e)', 'extras.reset()']) assert.ok(play.includes(w), w);
   assert.strictEqual(X.TOOLS.length, 8); assert.strictEqual(new Set(X.TOOLS.map((t) => t.id)).size, 8); for (const t of X.TOOLS) assert.ok(t.name && t.say && /^M/.test(t.d), t.id);
 });
 test('no line of it has a note with code after it', () => { read('games/pigeoncity/extras.js').split('\n').forEach((l, i) => { const k = l.indexOf('//'); assert.ok(k < 0 || !/[;{}]/.test(l.slice(k)), 'line ' + (i + 1) + ': ' + l.slice(k, k + 80)); }); });

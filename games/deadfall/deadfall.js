@@ -27,8 +27,8 @@
 
     /* the island, laid out in the background while one reads (islandworker.js); a seed that leaves no town gives way to the next */
     const lay = (p) => new Promise((ok, no) => { let w = null; const here = () => { try { ok({ p, g: I.generate(p) }); } catch (e) { no(e); } }; try { w = new root.Worker('islandworker.js'); w.onmessage = (e) => { w.terminate(); ok({ p, g: e.data }); }; w.onerror = (e) => { e.preventDefault(); w.terminate(); here(); }; w.postMessage(p); } catch (e) { here(); } });
-    const island = (seed, tries = 5) => lay(W.params(I, C, seed)).then((q) => (W.real(q.g) || tries <= 0 ? { ...q, seed } : island(seed % 999983 + 7, tries - 1)));
-    let laid = null; function layOut() { const seed = pickd.seed; if (laid && laid.seed === seed) return laid.q; const q = island(seed); laid = { seed, q }; $('note').textContent = 'Charting island ' + seed + '…'; q.then((v) => { if (!busy && laid && laid.seed === seed) $('note').textContent = 'Island ' + seed + (v.seed !== seed ? ' had no town on it; this is ' + v.seed + '.' : ' is charted.') + ' The same number is always the same island.'; }, () => { laid = null; }); return q; }
+    const SHORES = ['atlantic', 'barrier', 'spits', 'cobble', 'macrotidal'], island = (seed, tries = 5, shore = false) => lay(W.params(I, C, seed, shore ? root.OzoneCoast.drawn(seed, SHORES) : null)).then((q) => (W.real(q.g) || tries <= 0 ? { ...q, seed, shore } : island(seed % 999983 + 7, tries - 1, shore)));
+    let laid = null; function layOut() { const seed = pickd.seed, shore = !!pickd.shore; if (laid && laid.seed === seed && laid.shore === shore) return laid.q; const q = island(seed, 5, shore); laid = { seed, shore, q }; $('note').textContent = 'Charting island ' + seed + '…'; q.then((v) => { if (!busy && laid && laid.seed === seed) $('note').textContent = 'Island ' + seed + (v.seed !== seed ? ' had no town on it; this is ' + v.seed + '.' : ' is charted.') + ' The same number is always the same island.'; }, () => { laid = null; }); return q; }
 
     /* the lobby */
     $('tag').textContent = T.TAG; for (const t of T.BACKSTORY) $('tale').append(el('p', '', t));
@@ -42,6 +42,7 @@
     cards($('people'), PEOPLE, 'who', $('whoSay'), (b, q) => { const c = el('canvas'); c.width = c.height = 144; b.append(c); try { CZ.face(c, q.who); } catch (e) { /* no face */ } b.append(el('span', '', q.name.split(' ')[0])); });
     cards($('hard'), Object.entries(R.HARD).map(([id, H]) => ({ id, name: H.name, say: id === 'easy' ? 'Fewer of them, more left behind, and the score counts for less.' : id === 'hard' ? 'More of them, they hit harder, less is left. The score counts for half as much again.' : 'As Ostrander logs it.' })), 'hard', $('hardSay'), (b, q) => b.append(el('span', '', q.name)));
     const seed = $('seed'); seed.value = pickd.seed; seed.onchange = () => { pickd.seed = seedOf(seed.value); seed.value = pickd.seed; keep.set('pick', pickd); layOut(); }; $('roll').onclick = () => { seed.value = ''; seed.onchange(); };
+    { const c = $('shore'); c.checked = !!pickd.shore; c.onchange = () => { pickd.shore = c.checked; keep.set('pick', pickd); layOut(); }; }
     const buttons = [$('go'), $('resume')];
     function lobby(on) {
       $('lobby').hidden = !on; busy = !on; if (!on) return; for (const b of buttons) b.disabled = false; const last = keep.get('save', null), best = keep.get('best', 0); $('resume').hidden = !last; $('go').classList.toggle('second', !!last); $('go').textContent = last ? 'New game' : 'Go ashore'; delete $('go').dataset.sure;
@@ -50,17 +51,17 @@
     async function begins(b, game) {
       if (b.disabled) return; for (const q of buttons) q.disabled = true; busy = true; $('note').textContent = 'Charting the island…';
       try {
-        let q = await (game ? island(game.seed, 0) : layOut()); await root.OzoneNursery; let plan = Play.ready({ g: q.g, seed: q.seed }); for (let i = 0; !plan && !game && i < 4; i++) { q = await island(q.seed % 999983 + 13); plan = Play.ready({ g: q.g, seed: q.seed }); } if (!plan) throw Error('there is no town on it.');
+        let q = await (game ? island(game.seed, 0, !!game.shore) : layOut()); await root.OzoneNursery; let plan = Play.ready({ g: q.g, seed: q.seed }); for (let i = 0; !plan && !game && i < 4; i++) { q = await island(q.seed % 999983 + 13, 5, !!q.shore); plan = Play.ready({ g: q.g, seed: q.seed }); } if (!plan) throw Error('there is no town on it.');
         $('note').textContent = 'Going ashore…'; await new Promise((ok) => root.requestAnimationFrame(() => setTimeout(ok, 30))); enter({ ...q, plan, game }); $('lobby').hidden = true; laid = null;
       } catch (e) { console.error(e); laid = null; lobby(true); $('note').textContent = 'That island would not open: ' + e.message + ' Press to try again.'; }
     }
     $('go').onclick = () => { const b = $('go'); if (keep.get('save', null) && !b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Give up the saved game?'; return; } begins(b); };
     $('resume').onclick = () => { const g = keep.get('save', null); if (g) begins($('resume'), g); };
 
-    function enter({ p, g, seed: sd, plan, game }) {
+    function enter({ p, g, seed: sd, shore, plan, game }) {
       const me = PEOPLE.find((q) => q.id === (game ? game.who : pickd.who)) || PEOPLE[0], G = game ? game.G : R.newGame({ hard: pickd.hard });
       if (!game) { for (const [id, n] of me.has) R.add(G, id, n); if (me.mag != null) { G.mags.pistol = me.mag; } }
-      const picture = root.DeadfallMap.picture(g, doc), run = Play.create({ root, g, plan, G, me, keep, picture, quest: game && game.quest, at: game && game.at, seed: sd, sky: SKIES[sd % SKIES.length] });
+      const picture = root.DeadfallMap.picture(g, doc), run = Play.create({ root, g, plan, G, me, keep, picture, quest: game && game.quest, at: game && game.at, seed: sd, shore: !!shore, sky: SKIES[sd % SKIES.length] });
       root.IslandFlight.open(g, picture, p, null, null, run.hooks);
       const d = [...doc.querySelectorAll('dialog')].find((q) => q.travel); if (!d) throw Error('no picture.');
       root.Deadfall.game = { run, d, g, p, plan, G }; run.attach(d); // for the console and the browser checks

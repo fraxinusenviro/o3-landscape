@@ -32,12 +32,15 @@
   const skyFor = (n, r) => { const L = SKIES.find((q) => n < q[0])[1]; return L[Math.floor(r * L.length) % L.length]; };
   const MORNINGS = ['cumulus', 'clear', 'hazy']; // the story's: it is always a clear morning
   /** A city nobody has seen, from numbers 0..1 drawn by rnd. Always an island (3.5), with the sea all round it. */
-  function dream(I, C, rnd = Math.random) {
+  /** The coasts a new city may be on (coast.js PRESETS): those with the room for one. */
+  const SHORES = ['atlantic', 'barrier', 'spits', 'cobble', 'macrotidal'];
+  function dream(I, C, rnd = Math.random, coast = null) { // coast: coast.js, for one on a made shore (4.15)
     const pick = (L) => L[Math.floor(rnd() * L.length) % L.length], id = pick(['harbour', 'industrial', 'industrial', 'hillside', 'hillside', 'metro', 'village']), base = C.preset(id, {}), seed = 1 + Math.floor(rnd() * 999999);
     const near = (v, by) => Math.max(0, Math.min(100, Math.round(v + (rnd() - .5) * 2 * by)));
     const city = C.normalize2({ ...base, setting: 'island', arch: 1 + Math.floor(rnd() * 999999), pop: Math.min(60000, Math.max(6000, Math.round(base.pop * (.6 + .8 * rnd())))), style: rnd() < .5 ? base.style : pick(C.STYLES),
       curvature: near(base.curvature, 15), downtown: Math.max(35, near(base.downtown, 20)), height: Math.round(base.height * (.7 + .8 * rnd())), parks: Math.min(20, near(base.parks, 6)), pedestrians: 75, traffic: 65, parking: 60, furniture: 80 });
-    return { seed, size: 1000, relief: 30 + Math.round(rnd() * 35), forest: 35 + Math.round(rnd() * 35), island: I.settings({ ...I.NEW, auto: true, city }) };
+    const at = coast ? { shore: coast.drawn(seed, SHORES) } : {}; if (coast) city.setting = 'coastal';
+    return { seed, size: 1000, relief: 30 + Math.round(rnd() * 35), forest: 35 + Math.round(rnd() * 35), island: I.settings({ ...I.NEW, auto: true, city, ...at }) };
   }
   /** Whether a city came out as one: some seeds leave little but a crossroads. */
   const real = (g) => !!(g && g.city && g.centres && g.centres.length && g.buildings.length > 350 && g.roads.length > 60);
@@ -85,7 +88,7 @@
     /* the cities, laid out in the background, one after the other: the story's, then one nobody has seen */
     const laid = new Map(); let line = Promise.resolve();
     const lay = (p) => new Promise((ok, no) => { let w = null; const here = () => { try { ok({ p, g: I.generate(p) }); } catch (e) { no(e); } }; try { w = new root.Worker('islandworker.js'); w.onmessage = (e) => { w.terminate(); ok({ p, g: e.data }); }; w.onerror = (e) => { e.preventDefault(); w.terminate(); here(); }; w.postMessage(p); } catch (e) { here(); } });
-    const unseen = (tries = 5) => lay(dream(I, C)).then((q) => (real(q.g) || tries <= 0 ? q : unseen(tries - 1))), kindOf = (mode) => (mode === 'story' ? 'story' : 'new');
+    const unseen = (tries = 5) => lay(dream(I, C, Math.random, $('shore').checked ? root.OzoneCoast : null)).then((q) => (real(q.g) || tries <= 0 ? q : unseen(tries - 1))), kindOf = (mode) => (mode === 'story' ? 'story' : 'new');
     function city(kind) { if (!laid.has(kind)) { const q = line.then(() => (kind === 'story' ? lay(W.params(I, C)) : unseen())); q.catch(() => laid.delete(kind)); laid.set(kind, q); line = q.catch(() => {}); } return laid.get(kind); }
     function layOut() { $('cityNote').textContent = 'Laying out the streets…'; Promise.all([city('story'), city('new')]).then(() => { if (!busy) $('cityNote').textContent = $('resume').hidden ? 'Every city is an island. The story’s is always the same one.' : 'You can go on as somebody else, or in something else.'; }, (e) => { console.error(e); $('cityNote').textContent = 'A city fell over. Press to try again.'; }); }
 
@@ -115,6 +118,7 @@
     turn(pickd.wild);
     /** As whom, in what and how unhinged a kept game was last played: chosen beforehand, and still to be changed. */
     const as = (g) => { shop.take(g); mine(); beWho(g.who); beIn(g.ride); if (Number.isFinite(g.wild)) turn(g.wild); };
+    { const c = $('shore'); c.checked = !!keep.get('shore', false); c.onchange = () => { keep.set('shore', c.checked); laid.delete('new'); if (!busy) layOut(); }; }
     const buttons = [$('go'), $('free'), $('random'), $('resume')];
     let chosen = null; // the kept game that Continue goes on with; null: the last one
     const onward = () => (chosen && saves.get(chosen) ? chosen : (saves.latest() || {}).id); { const g = saves.latest(); if (g && g.when > pickd.when) as(saves.get(g.id)); }
@@ -154,6 +158,7 @@
       root.OzoneMusic?.seed?.(mode === 'story' ? 1 : p.seed); // each city its own tune
       const place = Play.ready({ g, mode, seed: mode === 'story' ? 1 : p.seed, I, isle: !game || !!game.isle }), picture = chart(g), sky = mode === 'story' ? MORNINGS[Math.floor(Math.random() * MORNINGS.length)] : skyFor(pickd.wild, Math.random()), run = Play.create({ root, damage: keep.get('damage', true) !== false, sky, cast, place, S, game, ground: picture, keep, saves, me, ride, wild: pickd.wild, made: () => shop.give(me.id, ride.id), params: mode === 'story' ? null : p, begin: (surface) => begin(g, surface) });
       const play = Object.assign(run.hooks, {
+        sea: true, // a city on a made coast has its tide and its waves (coastplay.js); any other, the still sea
         cast, vehicle: ride.id, fitted: (id, spec) => (shop.changed(id) ? root.PigeonGarage.spec(id, spec, shop.fit(id)) : spec), built: (id, parts, spec) => (shop.changed(id) ? root.PigeonGarage.build(id, parts, spec, shop.fit(id)) : parts), sky, driveLayout: keep.get('steer', 'stick'), lane: (surface, s, life) => lane(g, surface, s, life), menu: () => hud && hud.menu(true),
         on(type, e) {
           let r = null;

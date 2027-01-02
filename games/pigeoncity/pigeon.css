@@ -376,3 +376,7 @@ body{overflow:hidden;-webkit-tap-highlight-color:transparent}
 .pc-clock b{position:absolute;left:0;bottom:0;height:2px;background:currentColor;opacity:.7}
 :is(.talking,.racing,.pc-paused) .pc-sky{visibility:hidden}
 @media(max-height:510px){.is-trip .pc-sky{top:calc(50px + var(--cmp,0px))}}
+
+/* (4.15) a new city on a coast of the Coastal Lab's */
+.shore{display:flex;gap:9px;align-items:center;justify-content:center;margin:12px auto 0;font-size:14px;color:#d5ddd6;cursor:pointer;min-height:32px}.shore input{width:18px;height:18px;margin:0;accent-color:var(--heat)}
+@media(max-height:510px){.shore{margin-top:4px;font-size:13px;min-height:26px}}

@@ -158,6 +158,7 @@
     for (const k0 of startOf.keys()) {
       const cells = [k0]; let k = k0, to = null;
       for (;;) { const r = next[k]; if (r < 0) { to = { sea: true }; break; } if (out[r]) { cells.push(r); to = had[r] ? { water: true, level: old[r] } : { sea: true }; break; } if (lake[r]) { cells.push(r); to = { lake: lid[r] }; break; } if (startOf.has(r)) { cells.push(r); to = { cell: r }; break; } cells.push(r); k = r; }
+      if (cells.length < 2) cells.push(k0 % n ? k0 - 1 : k0 + 1); // (4.15) one that rises at the very side of the map, where the land of a made coast goes on: off it, in a step
       const R = { id: reaches.length, cells, to, from: fromLake[k0] ? { lake: fromLake[k0] } : dons[k0] ? { join: true } : { head: true } }; if (fromLake[k0]) cells.unshift(lakeOf.get(fromLake[k0]).outlet.k); startOf.set(k0, R.id); reaches.push(R);
     }
     for (const R of reaches) if (R.to.cell !== undefined) R.to = { reach: startOf.get(R.to.cell) };

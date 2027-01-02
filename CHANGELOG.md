@@ -4,6 +4,15 @@ Newest first. Each entry is `version: title, subtitle`, as on its commit.
 
 <!-- NEW: the next entry goes here, above the last -->
 
+## 4.15.0: coasts to swim in, and to build on
+
+- **A live sea** where a made coast is walked, driven or flown: the tide runs, the waves bend in over the depth there is and break, and the
+  weather raises them. One wades, **swims**, and can **take a boat**, which goes aground where there is not the water for it.
+- **Kelp, eelgrass and cordgrass** of their own, moved by the water; **stacks, arches and sea caves** in the cliffs of rock.
+- **Islands and towns on a made coast**: *Coast* in the Island and City Creators, or *Settle it* and *Build a town on it* in the Coastal Lab.
+- **Pigeon City** and **Deadfall** have a box for it on their start pages. It is off unless ticked; the story city is as it was.
+- Planets do not use it yet. [docs/guide/coastal.md](docs/guide/coastal.md) says what else it does not do.
+
 ## 4.14.0: the Coastal Lab, a shore grown from its history
 
 - **Coastal Lab** (Home, and the menu): a stretch of glaciated Atlantic shore made in the order it would have happened. The ice leaves rock,

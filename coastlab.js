@@ -55,6 +55,7 @@
           <div class="cl-row"><button type="button" class="cl-btn primary" id="clWalk">Walk it</button><button type="button" class="cl-btn" id="clFly">Fly</button><button type="button" class="cl-btn" id="clDrive">Drive</button></div>
           <p class="cl-note">In the Island renderer, with the sea where it stands now, from the last place you clicked.</p>
           <div class="cl-row"><label>Square <select id="clSquare"></select></label><button type="button" class="cl-btn" id="clStudio">Open in Studio →</button></div>
+          <div class="cl-row"><button type="button" class="cl-btn" id="clIsland" title="Villages and roads set down on this coast">Settle it: Island Creator →</button><button type="button" class="cl-btn" id="clTown" title="A town built on this coast, above the highest tide">Build a town on it →</button></div>
           <p class="cl-note">Studio: a square about the last place you clicked becomes a project, and opens again from its settings.</p>
           <div class="cl-row"><button type="button" class="cl-btn" id="clR16" title="16-bit unsigned raw, row 0 north, 0 = lowest, 65535 = highest">Heightmap .r16</button><button type="button" class="cl-btn" id="clAsc" title="ESRI ASCII grid, metres from mean sea level">Grid .asc</button><button type="button" class="cl-btn" id="clPng" title="The layer on show, from above">Layer .png</button></div></div>
         <div class="cl-stats" id="clStats"></div>
@@ -83,7 +84,7 @@
     on('clAges', grow); on('clAgeX', endAges); on('clAgePlay', () => { ages.play = !ages.play; if (ages.play && ages.at >= 6000) ages.at = 0; }); $('clAge').oninput = (e) => { ages.play = false; ages.at = +e.target.value; ageNow(); };
     on('clPlay', () => { sea.play = !sea.play; tideNow(); }); $('clHour').oninput = (e) => { sea.hours = +e.target.value; sea.peak = false; sea.wetAt = -99; tideNow(); }; $('clHs').oninput = (e) => { sea.hs = +e.target.value; sea.peak = false; tideNow(); }; $('clSun').value = sea.sun; $('clSun').oninput = (e) => { sea.sun = +e.target.value; sea.draw = true; }; $('clEx').oninput = (e) => { sea.ex = +e.target.value; tall(); };
     on('clLow', () => turnOfTide(-1)); on('clHigh', () => turnOfTide(1)); $('clLow').title = 'On to the next low water'; $('clHigh').title = 'On to the next high water';
-    on('clWalk', () => explore('walk')); on('clFly', () => explore('fly')); on('clDrive', () => explore('drive')); on('clStudio', () => openInStudio(+$('clSquare').value)); on('clR16', exportR16); on('clAsc', exportAsc); on('clPng', exportPng);
+    on('clWalk', () => explore('walk')); on('clFly', () => explore('fly')); on('clDrive', () => explore('drive')); on('clStudio', () => openInStudio(+$('clSquare').value)); on('clIsland', () => toCreator('island')); on('clTown', () => toCreator('city')); on('clR16', exportR16); on('clAsc', exportAsc); on('clPng', exportPng);
     on('clProfileX', () => { spot = null; section(); }); on('clCsv', exportSection);
     box.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } }); hands(); plotHands(); sync();
   }
@@ -258,6 +259,12 @@
     catch (e) { console.error('[coast]', e); status('The coast could not be opened to explore: ' + (e.message || e)); }
   }
   const nameFor = (s) => `${C.PRESETS[s.preset].name} ${s.seed}`;
+  /** The coast handed to the Island or the City Creator (island.js reads it from the island's `shore`). */
+  async function toCreator(kind) {
+    const SH = window.OzoneShell, I = window.OzoneIsland; if (!R || !SH || !SH.picker || !window.OzoneProcUI || !I) return; const code = C.encode(R.s); leave(); await SH.picker('island', 'proc');
+    const cur = OzoneProcUI.state().island, { lab, ...rest } = cur || {}; OzoneProcUI.set({ island: I.settings(kind === 'city' ? { ...(cur && cur.city ? rest : { ...I.NEW, city: { preset: 'harbour' } }), shore: code } : { ...(cur && !cur.city ? rest : I.NEW), shore: code }), size: 1000 });
+    toast(kind === 'city' ? 'City Creator on this coast' : 'Island Creator on this coast');
+  }
   async function toStudio(r, side, nm, where) {
     const UI = window.OzoneProcUI, PW = window.OzoneProcWorld, T = TE(); if (!UI || !UI.build || !T) throw new Error('Studio did not load'); const s = r.s, lim = Math.max(0, (s.size - side) / 2), at = where.at.map((v) => Math.round(clamp(v, -lim, lim))), world = C.world(r, side, PW, { at, level: where.level }); const pk = $('mapPicker'); if (pk) pk.hidden = true; if (SH && SH.closeHome) SH.closeHome();
     await UI.build(world, side, { source: C.sourceId(s, { at, level: where.level }), name: nm, details: `${km(side)} square of a ${km(s.size)} Coastal Lab shore · ${C.PRESETS[s.preset].name.toLowerCase()} · seed ${s.seed} · ${s.years} years${s.storms.length ? ` · ${s.storms.length} storm${s.storms.length > 1 ? 's' : ''}` : ''} · ${r.cell.toFixed(1)} m nodes · generated, NOT surveyed · elevations {min}–{max} m from ${where.level ? 'the tide it was taken at' : 'mean sea level'}`, badge: 'COASTAL LAB', location: nm.toUpperCase(), sub: 'GENERATED · NOT A REAL PLACE', say: (m) => toast(m) }, true);

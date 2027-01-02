@@ -91,6 +91,9 @@ core tested in `test/acorn.test.js`.
 
 ## Deadfall: an island two winters after it was cut off (`games/deadfall/`)
 
+**On a made coast** (4.15), a box on the start page, puts the island's town on a Coastal Lab shore with its tide and waves running; it is
+kept with the save. Pigeon City has the same box for its new cities, not for the story's. See [coastal.md](coastal.md).
+
 *(A wave shooter in the explorer until 2.13.0, and Zombie Ridge before that; `games/zombieridge/` still sends you on.)*
 Deadfall is now an open island on a page of its own, on the same path as Pigeon City: a generated island with a town on
 it (`island.js`, `city.js`), which nobody has kept for two winters.

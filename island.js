@@ -148,7 +148,7 @@
   function generate(p) {
     const o = settings(p.island || p);
     // A city on a lab hand-off takes its hills whole; a v2 city's lab relief stands in for the noise, at the noise's height.
-    if(o.city&&o.shore){const R=shoreOf(o.shore),L={};const g=City.generate(p,{...o,lab:null,city:{...o.city,setting:'coastal',orient:180},shoreField:(n,span,r)=>{const [x,z]=COAST().townSite(R,r);return L.F=COAST().field(R,n,span,names,{x,z,ease:24});}},names);if(L.F)g.coast=L.F.coast;return g;}
+    if(o.city&&o.shore){const R=shoreOf(o.shore),L={};const g=City.generate(p,{...o,lab:null,city:{...o.city,setting:'coastal',orient:180},shoreField:(n,span,r)=>{const [x,z]=COAST().townSite(R,r);return L.F=COAST().field(R,n,span,names,{x,z,ease:24,eta:R.T.hat});}},names);if(L.F)g.coast=L.F.coast;return g;}
     if(o.city){const c=o.lab||(o.g===2&&TGen()?cityLab(o,p.seed):null);return City.generate(p,c?{...o,labField:labField(c),labSoft:!o.lab}:o,names);}
     const shore = o.shore ? shoreOf(o.shore) : null, lab = shore ? null : labCode(o, p.seed, p.relief), D = shore ? shore.s.size*1.5/1.8 : lab ? labLand(lab).size/1.8 : o.diameter, span = D * 1.8;
     const n = shore ? 1025 : lab ? Math.min(1025, Math.max(513, labLand(lab).n)) : D <= 5000 ? 513 : D <= 14000 ? 769 : 1025, cell = span/(n-1), count = n*n;
@@ -202,7 +202,7 @@
     if(lab){const g=labGround(lab,n,span);H.set(g.H);sea.set(g.sea);let land=0,hi=0;
       for(let k=0;k<count;k++){seen[k]=sea[k]?0:1;if(!sea[k]){land++;hi=Math.max(hi,H[k]);}}
       area=land*cell*cell/1e6;peak=Math.max(20,hi*.9);}
-    const F=shore?COAST().field(shore,n,span,names,{ease:20}):null;
+    const F=shore?COAST().field(shore,n,span,names,{ease:20,eta:shore.T.hat}):null;
     if(F){H.set(F.H);sea.set(F.sea);let land=0,hi=0;for(let k=0;k<count;k++){seen[k]=sea[k]?0:1;if(!sea[k]){land++;hi=Math.max(hi,H[k]);}}area=land*cell*cell/1e6;peak=Math.max(20,hi*.9);}
     // EROSION (erosion.js): rivers cut their valleys, rain carves gullies and fills the valley floors, steep ground slumps.
     // The sea is the base level and the coast stays where it is; the lakes, streams and biomes below follow the worn land.
@@ -424,6 +424,9 @@
       }
       heap[i]={k,d};
     }
+    // On a made coast a road keeps back from the beach, where there is other ground for it: 1 within about 45 m of the sea, or hardly above the highest tide.
+    const beach=g.coast?new Uint8Array(H.length):null;
+    if(beach){const m=Math.max(1,Math.round(45/cell));for(let k=0;k<H.length;k++){if(!g.sea[k]){if(H[k]<1.2)beach[k]=1;continue;}const i=k%n,j=(k/n)|0;if(!(i&&j&&i<n-1&&j<n-1)||(g.sea[k-1]&&g.sea[k+1]&&g.sea[k-n]&&g.sea[k+n]))continue;for(let v=Math.max(0,j-m);v<=Math.min(n-1,j+m);v++)for(let u=Math.max(0,i-m);u<=Math.min(n-1,i+m);u++)beach[v*n+u]=1;}}
     push(start,0);
     while(heap.length&&pending.size){
       const {k,d}=heap[0],tail=heap.pop();
@@ -445,7 +448,7 @@
         if(grade>.24)continue;
         if(i>=4&&(!biome[k+Math.sign(nb[i])*n]||!biome[r-Math.sign(nb[i])*n]))continue;
         const wet=['fen','swamp','bog','saltmarsh','marsh'].includes(names[biome[r]]);
-        const candidate=d+len*(1+100*grade*grade+(wet?12:0)+(g.flow[r]>g.threshold?6:0));
+        const candidate=d+len*(1+100*grade*grade+(wet?12:0)+(g.flow[r]>g.threshold?6:0)+(beach&&beach[r]?14:0));
         if(candidate<cost[r]&&!obstructed(k,r)){prev[r]=k;push(r,candidate);}
       }
     }

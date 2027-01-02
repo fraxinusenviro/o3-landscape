@@ -2639,7 +2639,7 @@
     }
     d.travel.wild=render.wild;
     if(g.coast)root.OzoneCoastRock?.stand(surface,g);
-    const shore=g.coast?.live?root.OzoneCoastPlay.open({g,surface,s,d:play?null:d,render:()=>render,mode:m=>{ctl.mode(m);sync();}}):null;if(shore){d.travel.shore=shore;shore.frame(0,0);} // the tide, the weather, the boat
+    const shore=g.coast?.live?root.OzoneCoastPlay.open({g,surface,s,play,d:play?null:d,render:()=>render,mode:m=>{ctl.mode(m);sync();}}):null;if(shore){d.travel.shore=shore;shore.frame(0,0);} // the tide, the weather, the boat
     // Choose a look for the trip without changing the saved editing square.
     const AM=root.OzoneAtmosphere,skySelect=$('.sky-select');
     if(AM){

@@ -1,7 +1,7 @@
 /* DEADFALL — THE ISLAND: which island it is, and where on it everything in the game stands. Worked out from the generated island
  * alone (island.js with a city on it, city.js), always the same for the same seed. Pure: tested in test/deadfall.test.js.
  *
- *   DeadfallWorld.params(I, C, seed)   → what island.js is asked for: a town of some thousands, let go (city.js wear), nobody on its streets
+ *   DeadfallWorld.params(I, C, seed, shore)   (shore: a coast's code, coast.js; none: an island of its own) → what island.js is asked for: a town of some thousands, let go (city.js wear), nobody on its streets
  *   DeadfallWorld.real(g)              → whether a town came of it (some seeds leave little)
  *   DeadfallWorld.plan(g, seed)        → { home, places: { id → { x, z, … } }, camps, caches, nests, wrecks, spots, at(id), heightAt, dry, districtAt }
  *   DeadfallWorld.bearing / course     → how far and which way, in words */
@@ -13,11 +13,12 @@
 
   /** The island asked for. The town is small enough to cross on foot and large enough to get lost in; its streets are empty, its lamps are out,
    *  and the cars stand where they were left. */
-  function params(I, C, seed) {
+  function params(I, C, seed, shore) {
     const id = TOWNS[Math.floor(hash(seed, 1) * TOWNS.length) % TOWNS.length], base = C.preset(id, {});
     const city = C.normalize2({ ...base, arch: 1 + Math.floor(hash(seed, 2) * 999999), pop: Math.round(9000 + 9000 * hash(seed, 3)), curvature: Math.round(clamp(base.curvature + (hash(seed, 4) - .5) * 30, 0, 100)), downtown: Math.max(30, base.downtown), parks: Math.min(20, (base.parks || 8) + 5), canopy: Math.min(100, (base.canopy || 25) + 35), vacant: Math.min(100, (base.vacant || 10) + 18),
       pedestrians: 0, traffic: 0, transit: 0, parking: 70, lighting: 4, rhythm: 0, furniture: 75, commerce: 30, wear: 100, mayhem: 0, manner: 'plain' });
-    return { seed, size: 1000, relief: Math.round(34 + 30 * hash(seed, 5)), forest: Math.round(55 + 30 * hash(seed, 6)), island: I.settings({ ...I.NEW, auto: true, city }) };
+    if (shore) city.setting = 'coastal';
+    return { seed, size: 1000, relief: Math.round(34 + 30 * hash(seed, 5)), forest: Math.round(55 + 30 * hash(seed, 6)), island: I.settings({ ...I.NEW, auto: true, city, ...(shore ? { shore } : {}) }) };
   }
   const real = (g) => !!(g && g.city && g.centres && g.centres.length && g.buildings.length > 300 && g.roads.length > 60);
 

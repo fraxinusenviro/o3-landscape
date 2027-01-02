@@ -411,6 +411,7 @@
       for (const C of plan.camps) if (far(C, s) < 170) E.push({ kind: 'fire', x: C.gate.x + Math.cos(C.h) * -1 + Math.cos(C.h + Math.PI / 2) * -6, y: (C.gy ?? (C.gy = y(C.gate.x, C.gate.z))) + .9, z: C.gate.z + Math.sin(C.h) * -1 + Math.sin(C.h + Math.PI / 2) * -6 }); render.emitters = E;
     }
     const hooks = {
+      sea: true, // on a made coast, its tide and its waves (coastplay.js)
       paused: false, ruin: 1, aim: true, pad: true, modes: ['walk', 'drive'], cast: me.who, vehicle: 'raptor', sky: wx(), quality: gfx(),
       tips: (m) => (m === 'drive' ? 'WASD drive · Space brake · Mouse look · M map · 1 walk' : 'WASD move · Shift run · C crouch · Click or F fire · Right button or X aim · V strike · R reload · 1–4 weapon · E use · Tab pack · M map'),
       can(mode) { if (mode !== 'drive') return true; if (!G.truck) { note(T.NOTES.noTruck); return false; } if (G.tank <= 0) { note(T.NOTES.noFuel); return false; } if (!G.truckAt || far(G.truckAt, s) > 9) { note('The truck is ' + W.course(W.bearing(s.x, s.z, G.truckAt.x, G.truckAt.z)) + ' of here.'); return false; } return true; },
@@ -450,7 +451,7 @@
     }
 
     /* ---- saving */
-    function snapshot() { if (!s) return null; const m = Q.mission(); return { v: 1, version: root.OZONE_VERSION, when: Date.now(), seed: o.seed, who: me.id, G, quest: Q.state, at: { x: +s.x.toFixed(2), z: +s.z.toFixed(2), yaw: +s.yaw.toFixed(3) }, head: { title: m ? m.title : 'After the boat', day: G.day, score: G.score, rank: R.RANKS[R.rank(G)].name } }; }
+    function snapshot() { if (!s) return null; const m = Q.mission(); return { v: 1, version: root.OZONE_VERSION, when: Date.now(), seed: o.seed, shore: !!o.shore, who: me.id, G, quest: Q.state, at: { x: +s.x.toFixed(2), z: +s.z.toFixed(2), yaw: +s.yaw.toFixed(3) }, head: { title: m ? m.title : 'After the boat', day: G.day, score: G.score, rank: R.RANKS[R.rank(G)].name } }; }
     function save() { saved = clock; const q = snapshot(); if (!q) return false; if (s.mode === 'drive') G.truckAt = { x: s.x, z: s.z, yaw: s.yaw }; keep.set('save', q); if (G.score > keep.get('best', 0)) keep.set('best', G.score); return true; }
 
     function attach(dialog) {

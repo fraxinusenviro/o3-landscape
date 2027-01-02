@@ -525,13 +525,13 @@
           vec3 turf=c*(.94+.16*noise(p.xz*5.3));float bare=smoothstep(.68,.84,noise(p.xz*.42+13.)+.16*(1.-smoothstep(.17,.5,data.y)))*step(.3,marks.y)*step(data.y,marks.y+.1);turf=mix(turf,vec3(.42,.35,.25)*(.85+.3*noise(p.xz*11.)),bare*.75);
           c=mix(walk,turf,soft);slabN=1.-soft;walkN=(wn-vec3(0.,1.,0.))*slabN;forecourt=hard*smoothstep(2.5,2.52,data.y);
         }else if(city&&kind==0&&edge<2.65){
-          // from further off than the slabs are laid: its tone, and the kerb
-          float apron=1.-smoothstep(2.28,2.65,edge),curb=1.-smoothstep(.06,.16+fp,abs(edge-.15)),stain=smoothstep(.62,.8,noise(p.xz*.8+3.))*.12;
+          // from further off than the slabs are laid: its tone, and the kerb (not by a farm's lane, which is gravel: paved is 0 all about it)
+          float apron=(1.-smoothstep(2.28,2.65,edge))*smoothstep(0.,.06,paved),curb=1.-smoothstep(.06,.16+fp,abs(edge-.15)),stain=smoothstep(.62,.8,noise(p.xz*.8+3.))*.12;
           c=mix(c,vec3(.62,.61,.57)*(.98+.1*macro+.19*curb-stain),apron);
         }
         float shoulder=slab?0.:1.-smoothstep(.08,city?.19:.85,edge);
         if(city)det=mix(1.,det,.35);
-        if(nature>.5){float made=slab?slabN:max(shoulder,city?1.-smoothstep(2.28,2.65,edge):0.);n=normalize(mix(n,flatN,made)+walkN*(1.-shoulder));hollow=mix(hollow,1.,made);}
+        if(nature>.5){float made=slab?slabN:max(shoulder,city?(1.-smoothstep(2.28,2.65,edge))*smoothstep(0.,.06,paved):0.);n=normalize(mix(n,flatN,made)+walkN*(1.-shoulder));hollow=mix(hollow,1.,made);}
         if(shoulder>.0){
           vec3 gravel=vec3(.56,.50,.42),asphalt=vec3(.29,.3,.3);
           if(near>.0&&loaded>.5){
@@ -1910,18 +1910,44 @@
     }
     const distantMesh=make(new Float32Array(0),farCrowns,true,true);
     if(g.city&&root.OzoneCityWorks)root.OzoneCityWorks.plan(g); // which houses have a door that opens (places.js) is known before their walls are made
-    const meta=life?[]:null,osm=HRDEMOsm.buildMesh(g.buildings,surface.height,{...(meta?{meta}:{}),...HRDEMOsm.detailFor(g.buildings.length)}); // (4.9) roof anatomy and walls laid out, as the count allows
+    const meta=life?[]:null,country=root.OzoneRuralKit?g.buildings.filter(b=>b.rural):[],town=country.length?g.buildings.filter(b=>!b.rural):g.buildings,osm=HRDEMOsm.buildMesh(town,surface.height,{...(meta?{meta}:{}),...HRDEMOsm.detailFor(town.length)}); // (4.9) roof anatomy and walls laid out, as the count allows
     if(life)life.setDetails(root.OzoneCityActivity.facadeDetails(meta,g.city.settings?.style));
     const houses=gl.createVertexArray();gl.bindVertexArray(houses);
     buffer(gl.ARRAY_BUFFER,osm.verts);buffer(gl.ELEMENT_ARRAY_BUFFER,osm.indices);
     attr(0,3,osm.stride,0);attr(1,3,osm.stride,6);attr(2,3,osm.stride,10);
     attr(5,3,osm.stride,3);attr(6,1,osm.stride,9);
     if(osm.walls){buffer(gl.ARRAY_BUFFER,osm.walls);attr(3,3,3,0);}
+    /* (4.15) THE COUNTRY'S HOUSES (ruralkit.js) are modelled to the glazing bar, a few thousand triangles each, and an island has some
+     * hundreds of them: by squares of 48 m, each made at the level its distance asks for, one a frame, the nearest first. */
+    const RUR=(()=>{
+      const S=48,at=new Map(),LEVELS=[130,340,7000];let n=0;
+      for(const b of country){const i=Math.floor(b.x/S),j=Math.floor(b.z/S),k=i+'/'+j;if(!at.has(k))at.set(k,{x:(i+.5)*S,z:(j+.5)*S,y:surface.height(b.x,b.z),list:[],made:[null,null,null]});at.get(k).list.push(b);}
+      const chunks=[...at.values()];
+      function make(c,l){
+        const q=HRDEMOsm.buildMesh(c.list,surface.height,{roofDetail:2-l}),m={count:q.indices.length,used:n,vao:gl.createVertexArray()};
+        gl.bindVertexArray(m.vao);m.b=buffer(gl.ARRAY_BUFFER,q.verts);m.ib=buffer(gl.ELEMENT_ARRAY_BUFFER,q.indices);attr(0,3,q.stride,0);attr(1,3,q.stride,6);attr(2,3,q.stride,10);attr(5,3,q.stride,3);attr(6,1,q.stride,9);
+        return c.made[l]=m;
+      }
+      const away=(c,s)=>Math.hypot(Math.max(0,Math.abs(c.x-s.x)-S/2),Math.max(0,Math.abs(c.z-s.z)-S/2),(s.y||0)-c.y);
+      return {chunks,draw(s,sun){
+        let tris=0,want=null,wl=0,wd=Infinity;n++;
+        for(const c of chunks){
+          const d=away(c,s);if(d>(sun?300:LEVELS[2]))continue;
+          const l=d<LEVELS[0]?0:d<LEVELS[1]?1:2,m=c.made[l]||c.made[2]||c.made[1]||c.made[0];
+          if(!c.made[l]&&d<wd){wd=d;want=c;wl=l;}
+          if(!m)continue;m.used=n;gl.bindVertexArray(m.vao);gl.drawElements(gl.TRIANGLES,m.count,gl.UNSIGNED_INT,0);tris+=m.count/3;
+        }
+        if(want&&!sun)make(want,wl);
+        // What is fine is dropped some while after it was last near; the far level is kept.
+        if(n%300===0)for(const c of chunks)for(const l of [0,1]){const m=c.made[l];if(m&&m.used<n-900){gl.deleteVertexArray(m.vao);gl.deleteBuffer(m.b);gl.deleteBuffer(m.ib);c.made[l]=null;}}
+        return tris;
+      }};
+    })();
     /* (4.10) THE NEAR BAND. A city has the depth of its roofs in the one mesh above; what is smaller — gutters, rafter tails, caps, brackets, the steps
      * and hoods of its doors, copings (roofkit.js) — is made for the squares of 64 m round the eye, one a frame, the nearest first, and dropped when
      * they are far behind. A small place has all of it in its one mesh, a metropolis none. */
     const CLOSE=root.OzoneRoofKit&&osm.roofDetail===1?{S:64,far:105,at:new Map(),made:new Map(),n:0}:null;
-    if(CLOSE)for(const b of g.buildings){const k=Math.floor(b.x/CLOSE.S)+'/'+Math.floor(b.z/CLOSE.S);if(!CLOSE.at.has(k))CLOSE.at.set(k,[]);CLOSE.at.get(k).push(b);}
+    if(CLOSE)for(const b of town){const k=Math.floor(b.x/CLOSE.S)+'/'+Math.floor(b.z/CLOSE.S);if(!CLOSE.at.has(k))CLOSE.at.set(k,[]);CLOSE.at.get(k).push(b);}
     function closeBy(s){
       if(!CLOSE||s.agl>90)return 0;const {S,far,at,made}=CLOSE,c=Math.ceil(far/S),i0=Math.floor(s.x/S),j0=Math.floor(s.z/S),now=++CLOSE.n;let want=null,wd=1e9,tris=0;
       for(let i=i0-c;i<=i0+c;i++)for(let j=j0-c;j<=j0+c;j++){
@@ -2276,9 +2302,9 @@
         gl.uniform2f(U.morph,0,0);
         for(const m of streets)if(m.slab){gl.bindVertexArray(m.slab.vao);gl.drawArrays(gl.TRIANGLES,0,m.ns);}
       };
-      const solids=()=>{
+      const solids=sun=>{
         gl.uniform1i(U.kind,1);gl.bindVertexArray(houses);
-        gl.drawElements(gl.TRIANGLES,osm.indices.length,gl.UNSIGNED_INT,0);stats.closeBy=closeBy(s);
+        gl.drawElements(gl.TRIANGLES,osm.indices.length,gl.UNSIGNED_INT,0);stats.closeBy=closeBy(s);if(RUR.chunks.length)stats.country=RUR.draw(s,sun);
         for(const m of worksNow){gl.bindVertexArray(m.vao);gl.drawElements(gl.TRIANGLES,m.count,gl.UNSIGNED_INT,0);}
         gl.uniform1i(U.kind,6);gl.bindVertexArray(bridgeDeck.vao);
         gl.drawArrays(gl.TRIANGLES,0,decks.length/T.PROP_STRIDE);
@@ -2309,7 +2335,7 @@
         kit.frame({eye:[ex,ey,ez],fwd:[cp*sy,sp,-cp*cy],agl:Math.max(0,ey-floorAt(ex,ez,ey)),VP,see,far:farZ,light,time:time*.001,px:h*k/2});
         kit.shadows(M=>{
           gl.useProgram(caster.p);U=caster.U;view();gl.uniformMatrix4fv(U.sunView,false,M);gl.uniformMatrix3fv(U.tilt,false,I3);
-          tiles(true);solids();drawLoose(false);drawMovers();if(big&&big.count)big.draw(true);
+          tiles(true);solids(true);drawLoose(false);drawMovers();if(big&&big.count)big.draw(true);
           U=main;
         });
         stats.nature=kit.stats;

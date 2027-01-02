@@ -286,7 +286,8 @@
     const T = { near, blockTop, get rd() { return rdAll; }, RK, push: (...a) => (mute() ? -1 : push(...a)), face, wallQuad, box, flatTop, trims, inset, signedArea, triangulate, idx: (...ix) => { if (!mute()) I.push(...ix); }, info: (z) => { const o = info[2]; if (z !== undefined) info = [info[0], info[1], z]; return o; }, kind: (n) => { const o = roofKind; roofKind = n; return o; }, note: (n) => { roofs[n] = (roofs[n] || 0) + 1; },
       raw: (x, y, z, nx, ny, nz, c, part, u, v, w) => { if (WL) WL.push(0, 0, 0); V.push(x, y, z, nx, ny, nz, c[0], c[1], c[2], part, u, v, w); return V.length / STRIDE - 1; } }; // a vertex as it is given (ruralkit.js)
     // A country building (4.14): ruralgen.js says what it is, ruralkit.js builds it.
-    const RU = opts.simple || !extrude || !buildings.some((b) => b.rural) ? null : typeof module === 'object' && module.exports ? require('./ruralkit.js') : (typeof self !== 'undefined' ? self : {}).OzoneRuralKit || null;
+    const country = buildings.reduce((n, b) => n + (b.rural ? 1 : 0), 0); T.rrd = Math.min(rdAll, country > 200 ? 0 : country > 70 ? 1 : 2); // a few thousand triangles each: many of them in one mesh are made plainer
+    const RU = opts.simple || !extrude || !country ? null : typeof module === 'object' && module.exports ? require('./ruralkit.js') : (typeof self !== 'undefined' ? self : {}).OzoneRuralKit || null;
     let count = 0;
     for (const b of buildings) {
       const outer = b.rings[0]; if (!outer || outer.length < 4) continue;

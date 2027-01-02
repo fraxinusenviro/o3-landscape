@@ -36,8 +36,8 @@
     bearings: { eye: [-1080, -790], feather: [-420, -690], spiral: [-860, 130], vessel: [-430, 330], crown: [-250, -140], mirror: [10, 1040], wing: [640, 740], nest: [960, 150] },
   };
   function params(I, C) {
-    // massing 0 (4.8): the story's city keeps the buildings it had. Its places, its freeway and its wind farm were laid among them, and STORY.print holds it to them.
-    const city = C.normalize2({ ...C.preset('harbour', {}), massing: 0, arch: STORY.arch, parks: 14, downtown: 60, pedestrians: 75, traffic: 65, parking: 60, furniture: 80, industry: 16, pop: 11000, curvature: 35, regularity: 45, relief: 60 });
+    // massing 0 (4.8) and farms 0 (4.15): the story's city keeps the buildings it had. Its places, its freeway and its wind farm were laid among them, and STORY.print holds it to them.
+    const city = C.normalize2({ ...C.preset('harbour', {}), massing: 0, farms: 0, arch: STORY.arch, parks: 14, downtown: 60, pedestrians: 75, traffic: 65, parking: 60, furniture: 80, industry: 16, pop: 11000, curvature: 35, regularity: 45, relief: 60 });
     return { seed: STORY.seed, size: 1000, relief: 50, forest: 55, island: I.settings({ ...I.NEW, auto: true, city }) };
   }
   /** The streets' ends summed up: the same city, or not. */

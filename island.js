@@ -1,9 +1,9 @@
 /* Island v1. All plan coordinates in metres, +z south. Regional arrays have
  * nodes on the edges. A Studio square only translates this coordinate system. */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./procworld'), require('./hydrology'),require('./city'),require('./erosion'),require('./gullies'),require('./bogs'));
-  else root.OzoneIsland = factory(root.OzoneProcWorld, root.HRDEMHydro,root.OzoneCity,root.OzoneErosion,root.OzoneGullies,root.OzoneBogs);
-})(typeof self === 'object' ? self : this, function (PW, Hydro, City, Ero, Gul, Bog) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./procworld'), require('./hydrology'),require('./city'),require('./erosion'),require('./gullies'),require('./bogs'),require('./ruralgen'));
+  else root.OzoneIsland = factory(root.OzoneProcWorld, root.HRDEMHydro,root.OzoneCity,root.OzoneErosion,root.OzoneGullies,root.OzoneBogs,root.OzoneRuralGen);
+})(typeof self === 'object' ? self : this, function (PW, Hydro, City, Ero, Gul, Bog, Rural) {
   'use strict';
   const types = { maritime: 'Glaciated Maritime', granite: 'Granitic coast', highlands: 'Highland plateau', lowlands: 'Sedimentary lowland' };
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -90,6 +90,8 @@
     const G = TGen(), r = Math.abs(((+seed | 0) * 1009 + o.townSeed) % 999999) + 1;
     return G.encode({ seed: r, grid: 256, extent: 12, relief: 600, shape: 'open', ridge: .4, warp: .5, valley: 1.5, scale: 2.4, stream: 45, drops: 1.2, till: 0 });
   }
+  // What the villages are built of (4.15): a style of ruralgen.js's, 'plain' (bare houses, as before 4.15), or, unsaid, what suits the site.
+  const HOUSES = [...(Rural?Rural.STYLE_IDS:[]),'plain'];
   function settings(o = {}) {
     const num = (v, a, b, d) => Number.isFinite(+v) ? clamp(Math.round(+v), a, b) : d;
     // A city: City Creator 2.0 (`v: 2` or a preset) or Atlantic Harbour 1.0 ({arch, density}).
@@ -100,6 +102,7 @@
       x: num(o.x, -40000, 40000, 0), z: num(o.z, -40000, 40000, 0), auto: o.auto === false ? false : true,
       erosion: LAB.test(o.lab||'')&&!city ? 0 : num(o.erosion, 0, 100, 0), // a Terrain Lab landscape is worn already
       ...(num(o.gully,0,100,0)?{gully:num(o.gully,0,100,0)}:{}), ...(num(o.peat,0,100,0)?{peat:num(o.peat,0,100,0)}:{}),
+      ...(HOUSES.includes(o.houses)&&!city?{houses:o.houses}:{}),
       ...(LAB.test(o.lab||'')?{lab:o.lab}:{}),
       ...(+o.g===2?{g:2}:{}), ...(+o.g===2&&!city&&cleanTune(o.tune)?{tune:cleanTune(o.tune)}:{}),
       // The biome mix (procworld.js MIX): [[biome, percent of the land]], or null for the biomes as the site makes them.
@@ -109,16 +112,16 @@
   // always had. Erosion is left out of a city's id: a city's ground is not eroded.
   function encode(p) {
     const o = settings(p);
-    return [o.diameter,o.type,o.coast,o.forestCover,o.settlement,o.townSeed,o.x,o.z,+o.auto].join(':')+(o.city?':'+(o.city.v===2?City.encode2(o.city):'c1-'+o.city.arch+'-'+o.city.density):'')+(o.mix?':'+PW.MIX.encodeMix(o.mix):'')+(o.erosion&&!o.city?':e'+o.erosion:'')+(o.gully?':u'+o.gully:'')+(o.peat?':w'+o.peat:'')+(o.lab?':tl'+o.lab:'')+(o.g===2?':g2':'')+(o.tune?':to'+tuneCode(o.tune):'');
+    return [o.diameter,o.type,o.coast,o.forestCover,o.settlement,o.townSeed,o.x,o.z,+o.auto].join(':')+(o.city?':'+(o.city.v===2?City.encode2(o.city):'c1-'+o.city.arch+'-'+o.city.density):'')+(o.mix?':'+PW.MIX.encodeMix(o.mix):'')+(o.erosion&&!o.city?':e'+o.erosion:'')+(o.gully?':u'+o.gully:'')+(o.peat?':w'+o.peat:'')+(o.houses?':h-'+o.houses:'')+(o.lab?':tl'+o.lab:'')+(o.g===2?':g2':'')+(o.tune?':to'+tuneCode(o.tune):'');
   }
   // The Terrain section's changes, in the lab's own field codes ("rg80-tl12").
   const tuneCode = (t) => { const G = TGen(); return G.FIELDS.filter(f => t[f[0]] != null).map(([k, c, a, , , step]) => c + (Array.isArray(a) ? a.indexOf(t[k]) : Math.round(t[k] / step))).join('-'); };
   function decode(s) {
     const [diameter,type,coast,forestCover,settlement,townSeed,x,z,auto,...rest] = s.split(':');
-    let c=null,c2=null,mix=null,erosion=0,lab=null,g=0,tune=null,gully=0,peat=0;
+    let c=null,c2=null,mix=null,erosion=0,lab=null,g=0,tune=null,gully=0,peat=0,houses;
     for(const t of rest){const e=/^e(\d+)$/.exec(t),gu=/^u(\d+)$/.exec(t),pe=/^w(\d+)$/.exec(t),m=/^c1-(\d+)-(\d+)$/.exec(t),l=/^tl(sd.+)$/.exec(t),tu=/^to([a-z]{2}\d.*)$/.exec(t);
-      if(l)lab=l[1];else if(gu)gully=+gu[1];else if(pe)peat=+pe[1];else if(t==='g2')g=2;else if(tu){const G=TGen(),d=G?G.decode(tu[1]):null;tune={};if(d)for(const q of tu[1].split('-')){const f=G.FIELDS.find(f=>f[1]===q.slice(0,2));if(f)tune[f[0]]=d[f[0]];}}else if(e)erosion=+e[1];else if(m)c=m;else if(/^c2-/.test(t))c2=City.decode2(t);else if(t)mix=t;}
-    return settings({city:c2||c&&{arch:c[1],density:c[2]},diameter,type,coast,forestCover,settlement,townSeed,x,z,auto:auto==='1',mix:c||c2?null:mix,erosion,lab,g,tune,gully,peat});
+      if(l)lab=l[1];else if(/^h-[a-z]+$/.test(t))houses=t.slice(2);else if(gu)gully=+gu[1];else if(pe)peat=+pe[1];else if(t==='g2')g=2;else if(tu){const G=TGen(),d=G?G.decode(tu[1]):null;tune={};if(d)for(const q of tu[1].split('-')){const f=G.FIELDS.find(f=>f[1]===q.slice(0,2));if(f)tune[f[0]]=d[f[0]];}}else if(e)erosion=+e[1];else if(m)c=m;else if(/^c2-/.test(t))c2=City.decode2(t);else if(t)mix=t;}
+    return settings({city:c2||c&&{arch:c[1],density:c[2]},diameter,type,coast,forestCover,settlement,townSeed,x,z,auto:auto==='1',mix:c||c2?null:mix,erosion,lab,g,tune,gully,peat,houses});
   }
   // Direction-independent exposure to swell: trace eight rays through
   // ocean-connected cells only. A single opening into a cove counts less
@@ -298,8 +301,10 @@
     }
     const data={n,span,cell,H,sea,exposure,lake,lakeArea,biome,flow,next,streams,threshold,area,top,share,natural:natural||share,roads:[],buildings:[],centres:[],
       erosion:eroded?eroded.stats:null,wear:eroded?eroded.change:null};
-    if(o.settlement)settle(data,candidates,slope,o);
+    o.lots=(o.townSeed*7919+(p.seed|0))|0;if(o.settlement)settle(data,candidates,slope,o,coastDist);
     if(data.centres.length>1)linkVillages(data);
+    if(o.settlement&&Rural&&o.houses!=='plain')farmsteads(data,slope,o);
+    delete data.plots; // it has functions in it, and the region goes from worker to page
     return data;
   }
   function sampler(g) {
@@ -321,7 +326,22 @@
     }
     return {key,ground,level,swell};
   }
-  function settle(g,candidates,slope,o){
+  /** What stands where, for what is still to be built: free(x,z,r) → nothing within r of the place but r's own room. */
+  function plots(g){
+    const at=[];
+    return {at,add:(x,z,r)=>at.push({x,z,r}),free:(x,z,r,gap=3)=>!at.some(h=>Math.hypot(h.x-x,h.z-z)<h.r+r+gap)};
+  }
+  /** Whether a holding can stand: all its corners on dry, gentle ground (`good`), the ground under it no more than `fall` m out of level. */
+  function stands(h,good,ground,fall){
+    let lo=Infinity,hi=-Infinity;
+    for(const b of h.buildings){lo=Infinity;hi=-Infinity;for(const q of b.rings[0]){if(!good(...q))return false;const y=ground(...q);lo=Math.min(lo,y);hi=Math.max(hi,y);}if(hi-lo>fall)return false;}
+    return true;
+  }
+  const HOT=new Set(['desert','erg','reg','cactus','saltflat','badlands','desertscrub']);
+  const siteOf=(g,o)=>{let hot=0,all=0;for(const b in g.share){all+=g.share[b];if(HOT.has(b))hot+=g.share[b];}return hot>all*.3?'hot':o.type;};
+  const WET=['marsh','saltmarsh','bog','fen','swamp','floodplain'];
+  const draw01=(seed,...k)=>{let h=seed|0;for(const v of k)h=Math.imul(h^(v|0)+0x9e3779b9,0x85ebca6b)^h>>>13;h=Math.imul(h^h>>>16,0xc2b2ae35);return ((h^h>>>15)>>>0)/4294967296;};
+  function settle(g,candidates,slope,o,coastDist){
     const {key,ground}=sampler(g),{roads,buildings,centres,cell}=g;
     const noise=PW.makeNoise(o.townSeed),dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
     const good=(x,z)=>{
@@ -330,11 +350,14 @@
         !['marsh','saltmarsh','bog','fen','swamp','floodplain'].includes(names[g.biome[k]]);
     };
     candidates.sort((a,b)=>a.score-b.score);
+    // (4.15) Each village builds in the stuff of its own ground (ruralgen.js STYLES), its larger houses at the middle.
+    const rural=Rural&&o.houses!=='plain',site=siteOf(g,o),land=g.plots=plots(g),styles=[];
     const total=Math.min(16,Math.max(1,Math.round(o.diameter**2/48e6)));
     for(const c of candidates){
       if(centres.length>=total)break;
       if(centres.some(a=>dist(a,c)<o.diameter*.22)||![0,1,2,3].every(i=>good(c.x+30*Math.cos(i*1.57),c.z+30*Math.sin(i*1.57))))continue;
-      const base=centres.length, start=buildings.length, firstRoad=roads.length;
+      const base=centres.length, start=buildings.length, firstRoad=roads.length, firstPlot=land.at.length;
+      const style=rural?Rural.styleFor(o.houses,site,draw01(o.lots,base,71),styles):null;
       const angle=Math.atan2(g.H[c.k+1]-g.H[c.k-1],g.H[c.k-g.n]-g.H[c.k+g.n]);
       for(let arm=0;arm<(o.settlement===1?2:4);arm++){
         let x=c.x,z=c.z,a=angle+[0,Math.PI,1.57,-1.57][arm];
@@ -343,7 +366,7 @@
           let best=Infinity,dir;
           for(const turn of [0,.22,-.22,.46,-.46]){
             const b=a+turn,xx=x+32*Math.cos(b),zz=z+32*Math.sin(b);
-            if(!good(xx,zz)||!good((x+xx)/2,(z+zz)/2)||buildings.some(h=>Math.hypot(h.x-xx,h.z-zz)<24))continue;
+            if(!good(xx,zz)||!good((x+xx)/2,(z+zz)/2)||land.at.some(h=>Math.hypot(h.x-xx,h.z-zz)<Math.max(24,h.r+10)))continue;
             const grade=Math.abs(ground(x,z)-ground(xx,zz))/32;
             const score=grade+Math.abs(turn)*.09;
             if(grade<.13&&score<best){best=score;dir=b;}
@@ -356,19 +379,86 @@
             const r=noise(x/37,z/37+side);
             if(r>(o.settlement===1?0:.48))continue;
             const setback=side*(21+5*r),cx=x-v*setback,cz=z+u*setback;
+            if(rural){
+              const seed=Math.floor(draw01(o.lots,base,arm,t,side)*1e6)+1,tag='isl-'+base+'-'+arm+'-'+t+'-'+side,face=[v*side,-u*side];
+              const h=Rural.house(style,t<3?'core':'home',seed,cx,cz,face,tag);
+              if(!land.free(cx,cz,h.r)||!stands(h,good,ground,1.8))continue;
+              const put=q=>{for(const b of q.buildings)buildings.push({...b,source:'Island'});land.add(q.buildings[0].x,q.buildings[0].z,q.r);};
+              put(h);roads.push({line:[[x,z],[cx+face[0]*(h.half[1]+3),cz+face[1]*(h.half[1]+3)]],half:1.7,paved:false,name:'Driveway',kind:'driveway'});
+              // Behind some of them, a barn across the yard.
+              const yard=draw01(o.lots,base,arm,t,side,9);
+              if(t>2&&yard<.24){const back=h.half[1]+13,sh=(yard/.24-.5)*14,bx=cx-face[0]*back+u*sh,bz=cz-face[1]*back+v*sh,q=Rural.house(style,'yard',seed+1,bx,bz,face,tag+'-b');if(q&&land.free(bx,bz,q.r,-4)&&stands(q,good,ground,1.8))put(q);}
+              continue;
+            }
             if(!good(cx,cz)||buildings.some(h=>Math.hypot(cx-h.x,cz-h.z)<22))continue;
             const w=6+2*r,d=4.5+r;
             const ring=[[-w,-d],[w,-d],[w,d],[-w,d],[-w,-d]].map(([i,j])=>[cx+i*u-j*v,cz+i*v+j*u]);
             const heights=ring.map(q=>ground(...q));
             if(!ring.every(q=>good(...q))||Math.max(...heights)-Math.min(...heights)>1.8)continue;
-            buildings.push({id:'isl-'+base+'-'+arm+'-'+t+'-'+side,x:cx,z:cz,rings:[ring],height:r>.12?6.5:3.6,source:'Island'});
+            buildings.push({id:'isl-'+base+'-'+arm+'-'+t+'-'+side,x:cx,z:cz,rings:[ring],height:r>.12?6.5:3.6,source:'Island'});land.add(cx,cz,Math.hypot(w,d));
             roads.push({line:[[x,z],[cx,cz]],half:1.7,paved:false,name:'Driveway',kind:'driveway'});
           }
         }
         if(line.length>1)roads.push({line,half:3,paved:arm<2&&o.settlement>1,name:'Harbour '+(base+1),kind:'harbour'});
       }
-      if(buildings.length>start)centres.push(c);
-      else roads.splice(firstRoad);
+      if(buildings.length>start){centres.push(rural?{...c,style}:c);styles.push(style);if(rural&&o.settlement>1)beach(c,base);}
+      else{roads.splice(firstRoad);land.at.length=firstPlot;}
+    }
+    // Where a village has a beach within a walk of it, huts stand at the back of the sand and look out to sea.
+    function beach(c,base){
+      let best=null,score=Infinity;const n=g.n,brook=new Set(g.streams),R=Math.ceil(900/cell),ci=c.k%n,cj=Math.floor(c.k/n);
+      for(let j=Math.max(1,cj-R);j<=Math.min(n-2,cj+R);j++)for(let i=Math.max(1,ci-R);i<=Math.min(n-2,ci+R);i++){
+        const k=j*n+i;if(!/^(sand|gravel)beach$/.test(names[g.biome[k]])||g.H[k]<1||slope[k]>.12||g.lake[k]||brook.has(k)||brook.has(k-1)||brook.has(k+1)||brook.has(k-n)||brook.has(k+n))continue;
+        const d=Math.hypot(i-ci,j-cj)*cell+(names[g.biome[k]]==='sandbeach'?0:250)+Math.abs(g.H[k]-2)*40;if(d<score){score=d;best=k;}
+      }
+      if(best===null)return;
+      const x=(best%n)*cell-g.span/2,z=Math.floor(best/n)*cell-g.span/2,down=[g.H[best-1]-g.H[best+1],g.H[best-n]-g.H[best+n]],l=Math.hypot(...down);if(l<1e-6)return;
+      const f=[down[0]/l,down[1]/l],dry=(a,b)=>{const k=key(a,b);return !g.sea[k]&&!g.lake[k]&&ground(a,b)>.7;};
+      // Not in a stream or on its banks.
+      const by=(a,b)=>{for(const u of [-cell,0,cell])for(const v of [-cell,0,cell])if(brook.has(key(a+u,b+v)))return true;return false;};
+      let n0=0;for(const [role,s,t] of [['beachrow',0,0],['palapa',20,2],['stilthut',-22,4]]){
+        const a=x-f[1]*s-f[0]*t,b=z+f[0]*s-f[1]*t,q=Rural.house('beach',role,Math.floor(draw01(o.lots,base,s,77)*1e6)+1,a,b,f,'isl-'+base+'-shore-'+n0++,role==='beachrow'?{units:5}:null);
+        if(land.free(a,b,q.r,1)&&!by(a,b)&&stands(q,dry,ground,2)){for(const h of q.buildings)buildings.push({...h,source:'Island'});land.add(a,b,q.r);}
+      }
+    }
+  }
+  /* FARMSTEADS (4.15): along the roads between the villages, a house with its barn and sheds about a yard, in fields cleared
+   * from the woods, every few hundred metres as the settlement asks. Of the style of the village they are nearest. */
+  function farmsteads(g,slope,o){
+    const {key,ground}=sampler(g),{roads,buildings,cell,n}=g,land=g.plots,segs=[];
+    const good=(x,z)=>{const k=key(x,z);return g.H[k]>3&&!g.lake[k]&&!g.sea[k]&&slope[k]<.2&&g.flow[k]<65000&&!WET.includes(names[g.biome[k]])&&!/beach|dune/.test(names[g.biome[k]]);};
+    for(const r of roads)for(let i=1;i<r.line.length;i++)segs.push([r.line[i-1],r.line[i],r.half]);
+    const off=(x,z,m)=>segs.every(([a,b,half])=>{const dx=b[0]-a[0],dz=b[1]-a[1],t=clamp(((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1),0,1);return Math.hypot(a[0]+t*dx-x,a[1]+t*dz-z)>half+m;});
+    let miles=0;for(const r of roads)if(r.kind==='trunk')for(let i=1;i<r.line.length;i++)miles+=Math.hypot(r.line[i][0]-r.line[i-1][0],r.line[i][1]-r.line[i-1][1]);
+    const every=Math.max([0,1100,600,380][o.settlement],miles/60),fields=['pasture','hayfield','pasture','hayfield','grain'],made=[];
+    roads.filter(r=>r.kind==='trunk').forEach((r,ri)=>{
+      let run=every*.5;
+      for(let i=1;i<r.line.length-1;i++){
+        const [x,z]=r.line[i],a=r.line[i-1],b=r.line[i+1],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,u=(b[0]-a[0])/l,v=(b[1]-a[1])/l;run+=Math.hypot(x-a[0],z-a[1]);
+        if(run<every*(.7+.6*draw01(o.lots,ri,i,3))||g.centres.some(c=>Math.hypot(c.x-x,c.z-z)<220))continue;
+        const near=g.centres.reduce((p,c)=>Math.hypot(c.x-x,c.z-z)<Math.hypot(p.x-x,p.z-z)?c:p),s0=draw01(o.lots,ri,i,5)<.5?1:-1;
+        for(const side of [s0,-s0]){
+          const back=30+16*draw01(o.lots,ri,i,7),face=[v*side,-u*side],cx=x-face[0]*back,cz=z-face[1]*back,seed=Math.floor(draw01(o.lots,ri,i,side)*1e6)+1,tag='isl-farm-'+ri+'-'+i;
+          const h=Rural.house(near.style,'core',seed,cx,cz,face,tag);
+          if(!land.free(cx,cz,h.r,8)||!off(cx,cz,h.r+3)||!stands(h,good,ground,1.8))continue;
+          const put=q=>{for(const b of q.buildings)buildings.push({...b,source:'Island'});land.add(q.buildings[0].x,q.buildings[0].z,q.r);};
+          put(h);const door=[cx+face[0]*(h.half[1]+3),cz+face[1]*(h.half[1]+3)];
+          roads.push({line:[[x,z],door],half:1.7,paved:false,name:'Driveway',kind:'driveway'});segs.push([[x,z],door,1.7]);made.push([cx,cz,seed]);
+          // The barn stands square to the house across the yard, and a second behind it on the larger farms.
+          const sd=draw01(seed,1)<.5?1:-1;
+          for(const [s,t,turn,chance] of [[sd*(h.half[0]+12),6,sd,.85],[-sd*(h.half[0]*.5),h.half[1]+15,0,.4]]){
+            if(draw01(seed,s,t)>chance)continue;const bx=cx+u*s-face[0]*t,bz=cz+v*s-face[1]*t,q=Rural.house(near.style,'yard',seed+7+turn,bx,bz,turn?[-u*turn,-v*turn]:face,tag+'-'+(turn?'b':'c'),{width:12+4*draw01(seed,turn)});
+            if(q&&land.free(bx,bz,q.r,-5)&&off(bx,bz,q.r*.6+2)&&stands(q,good,ground,2))put(q);
+          }
+          run=0;break;
+        }
+      }
+    });
+    // Its fields: not where the mix has said what the land is to be.
+    if(!o.mix)for(const [x,z,seed] of made){
+      const R=75+50*draw01(seed,4),w=Math.ceil(R/cell),c=key(x,z),crop=code(fields[Math.floor(draw01(seed,6)*fields.length)]);
+      for(let j=-w;j<=w;j++)for(let i=-w;i<=w;i++){const k=c+j*n+i,b=names[g.biome[k]];if(Math.hypot(i,j)*cell>R||!b||g.lake[k]||slope[k]>.2||WET.includes(b)||/beach|dune|outcrop|wavecut/.test(b))continue;
+        if(!--g.share[b])delete g.share[b];g.biome[k]=crop;const t=names[crop];g.share[t]=(g.share[t]||0)+1;}
     }
   }
   // A least-cost tree from the first village. Reuse common corridors. Reject
@@ -382,7 +472,7 @@
     const houses=new Map();
     for(const b of g.buildings){
       const cx=Math.round((b.x+span/2)/cell),cz=Math.round((b.z+span/2)/cell);
-      const radius=3.4+Math.hypot(b.x-b.rings[0][0][0],b.z-b.rings[0][0][1]);
+      const radius=3.4+Math.max(...b.rings[0].map(q=>Math.hypot(b.x-q[0],b.z-q[1])));
       const reach=Math.ceil(radius/cell)+1;
       for(let j=cz-reach;j<=cz+reach;j++)for(let i=cx-reach;i<=cx+reach;i++){
         const k=j*n+i;
@@ -488,7 +578,7 @@
     const HYC=typeof OzoneCityHydro!=='undefined'?OzoneCityHydro:null;
     const WK=typeof OzoneCityWorks!=='undefined'?OzoneCityWorks:null;if(WK&&g.city)WK.plan(g); // which buildings stand empty (citywear.js), before they are copied
     const local=([x,z])=>[x-ox,z-oz],inside=([x,z],r)=>Math.max(Math.abs(x),Math.abs(z))<r;
-    const buildings=g.buildings.filter(b=>inside(local([b.x,b.z]),p.size/2-12)).map(b=>({...b,x:b.x-ox,z:b.z-oz,rings:b.rings.map(r=>r.map(local))}));
+    const buildings=g.buildings.filter(b=>inside(local([b.x,b.z]),p.size/2-12)).map(b=>({...b,x:b.x-ox,z:b.z-oz,rings:b.rings.map(r=>r.map(local)),...(b.at?{at:local(b.at)}:{})}));
     const roads=g.roads.map(r=>({...r,line:r.line.map(local)})).filter(r=>r.line.some(q=>inside(q,p.size/2+(g.city?85:40))));
     // Index pads by 32 m bin so terrain sampling costs stay local.
     const pads=new Map(),bin=(x,z)=>Math.floor(x/32)+65536*Math.floor(z/32);
@@ -583,5 +673,5 @@
   }
   // How urban a point is (0–1): City 2.0's mask, Atlantic Harbour's town box, 0 off a city.
   const urbanAt=(g,x,z)=>City.urbanAt(g,x,z);
-  return {types,names,EROSION_DEFAULT,GULLY_DEFAULT,PEAT_DEFAULT,NEW:{erosion:EROSION_DEFAULT,gully:GULLY_DEFAULT,peat:PEAT_DEFAULT,g:2},TUNE,PRESETS,labPreset,labCode,cityLab,fetchAt,settings,encode,decode,generate,sampler,origin,windowFor,urbanAt};
+  return {HOUSES,types,names,EROSION_DEFAULT,GULLY_DEFAULT,PEAT_DEFAULT,NEW:{erosion:EROSION_DEFAULT,gully:GULLY_DEFAULT,peat:PEAT_DEFAULT,g:2},TUNE,PRESETS,labPreset,labCode,cityLab,fetchAt,settings,encode,decode,generate,sampler,origin,windowFor,urbanAt};
 });

@@ -121,7 +121,7 @@ test('the city: more shape on the same lots, from a stream of its own, inside ea
   // Inside the lot: every corner of a building and of what was added to its lot is within the rectangle the lot was given
   // (the plain city's footprint, for the rectangles; its bounds along its own axes for the rest).
   const lot = new Map(); for (const b of plain.buildings) if (!b.part) lot.set(b.parcel, b);
-  for (const b of g.buildings) { const L = lot.get(b.parcel), c = Math.cos(L.angle), s = Math.sin(L.angle); for (const [x, z] of b.rings[0]) { const u = (x - L.x) * c + (z - L.z) * s, v = -(x - L.x) * s + (z - L.z) * c; assert.ok(Math.abs(u) <= L.w / 2 + .02 && Math.abs(v) <= L.depth / 2 + .02, b.id + ' (' + (b.shape || b.form) + ') leaves its lot: ' + u.toFixed(2) + ', ' + v.toFixed(2)); } }
+  for (const b of g.buildings) { if (b.farm) continue; const L = lot.get(b.parcel), c = Math.cos(L.angle), s = Math.sin(L.angle); for (const [x, z] of b.rings[0]) { const u = (x - L.x) * c + (z - L.z) * s, v = -(x - L.x) * s + (z - L.z) * c; assert.ok(Math.abs(u) <= L.w / 2 + .02 && Math.abs(v) <= L.depth / 2 + .02, b.id + ' (' + (b.shape || b.form) + ') leaves its lot: ' + u.toFixed(2) + ', ' + v.toFixed(2)); } }
   // A building's own place is inside it (Travel stands on that), whatever shape it was given.
   for (const b of g.buildings) assert.ok(inside(b.rings[0], b.x, b.z), b.id + ' (' + (b.shape || b.form) + '): its middle is inside it');
   // A wing is lower than the U it closes, and inside the U's notch; a crown is the highest part of its tower.
@@ -141,7 +141,7 @@ test('the city: more shape on the same lots, from a stream of its own, inside ea
 test('carried: the page, the game pages, the island worker and the cache all have the generator before the city', () => {
   for (const page of ['index.html', 'games/pigeoncity/index.html', 'games/deadfall/index.html', 'games/acornalley/index.html', 'games/botanyblast/index.html']) { const s = read(page), at = s.indexOf('src="buildgen.js"'); assert.ok(at > 0 && at < s.indexOf('src="city.js"'), page); }
   const s = read('index.html'); assert.ok(s.includes('src="buildlab.js"') && s.includes('href="buildlab.css"')); assert.ok(s.indexOf('src="buildlab.js"') > s.indexOf('src="shell.js"') && s.indexOf('src="buildlab.js"') > s.indexOf('src="layers.js"'));
-  assert.match(read('islandworker.js'), /'buildgen\.js','city\.js'/);
+  assert.match(read('islandworker.js'), /'buildgen\.js','ruralgen\.js','city\.js'/);
   const sw = read('sw.js'); for (const f of ['./buildgen.js', './buildlab.js', './buildlab.css']) assert.ok(sw.includes(`'${f}'`), f + ' is cached');
   assert.match(read('layers.js'), /OzoneBuildLab\.placed\(\)/); assert.match(read('buildlab.js'), /SH\.register\(\{ id: 'buildlab'/);
   assert.ok(read('islandview.js').includes("['massing',"));
@@ -180,7 +180,7 @@ test('walls laid out: a house\'s walls say where they begin and end, a party wal
   // The shader reads it, and every host hands it over.
   const BK = require('../buildings.js'); assert.match(BK.GLSL, /vec3 bkWall=vec3\(0\.\);/); assert.match(BK.GLSL, /bool own=house&&bkWall\.y<-\.1;/); assert.ok(!/`/.test(BK.GLSL));
   for (const [file, re] of [['layers.js', /bkWall=vWall;/], ['buildlab.js', /bkWall=vWall;/], ['islandflight.js', /bkWall=marks;/]]) assert.match(read(file), re, file);
-  assert.match(read('islandflight.js'), /HRDEMOsm\.detailFor\(g\.buildings\.length\)/); assert.match(read('layers.js'), /HRDEMOsm\.detailFor\(all\.length\)/);
+  assert.match(read('islandflight.js'), /HRDEMOsm\.detailFor\(town\.length\)/); assert.match(read('layers.js'), /HRDEMOsm\.detailFor\(all\.length\)/);
 });
 
 test('every wall and roof face is wound the way its normal points', () => {

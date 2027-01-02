@@ -40,7 +40,7 @@
   function lines(a, b, d, keep = []) { const K = [a, ...keep.filter((v) => v > a + .004 && v < b - .004).sort((x, y) => x - y), b], out = [a]; for (let i = 1; i < K.length; i++) { const w = K[i] - K[i - 1]; if (w < .003) continue; const n = Math.max(1, Math.ceil(w / d - 1e-6)); for (let k = 1; k <= n; k++) out.push(K[i - 1] + w * k / n); } return out; }
 
   function mesh(T, b, G) {
-    const p = b.rural, lv = R.levels(p), r = B.random(Math.round(p.seed * 7907 + 101)), age = p.age / 100, AG = Math.min(.98, age), lite = T.rd < 1, fineK = T.rd > 1 ? 1 : lite ? 2.6 : 1.7, sy = G.scale || 1, sd0 = (p.seed % 977) * 1.37;
+    const p = b.rural, lv = R.levels(p), r = B.random(Math.round(p.seed * 7907 + 101)), age = p.age / 100, AG = Math.min(.98, age), rd = T.rrd ?? T.rd, lite = rd < 1, fineK = rd > 1 ? 1 : lite ? 2.6 : 1.7, sy = G.scale || 1, sd0 = (p.seed % 977) * 1.37;
     const W = p.width, D = p.depth, hw = W / 2, hd = D / 2, round = p.plan === 'round', across = p.ridge === 'across', two = p.floors > 1, J = two ? p.jetty / 100 : 0, soft = p.soft, { h1, e, tn, tv } = lv, ov = p.eave / 100, raise = p.raise / 100;
     const wood = mixC(WOOD[p.wood], p.wood === 'white' || p.wood === 'tar' ? WOOD[p.wood] : [.43, .41, .37], age * .35), C = hex(b.colour) || [.8, .78, .7], paint = hex(B.hsl(p.phue, p.ptone, p.plight)), stoneWall = (w) => w === 'rubble' || w === 'coursed' || w === 'drystone', rock = stoneWall(p.walls) ? C : ROCK[p.stone];
     const cov = dim(mixC(COVER[p.cover][0], COVER[p.cover][1], clamp(age * 1.15, 0, 1)), .94 + .12 * r());
@@ -120,8 +120,8 @@
     function frameAt(run, x, y = 1) { const q = run.at(x), n = [q[2], 0, q[3]], d = [-q[3], 0, q[2]], k0 = OF[run.of] && (OF[run.of][4] || OF[run.of][5]) ? swell(run.of)(q[0], y, q[1]) : 0, sgn = run.flat ? Math.sign(d[0] * run.d[0] + d[2] * run.d[1]) : 1, dd = d.map((v) => v * sgn); const F = (dx, y2, out) => [q[0] + dd[0] * dx + n[0] * (out + k0), y2, q[1] + dd[2] * dx + n[2] * (out + k0)]; F.n = n; F.d = dd; return F; }
     /** A piece laid on a wall: its front and its four edges. grain: 'x' along the wall, 'y' up it. */
     function slab(F, x0, x1, y0, y1, o0, o1, c, part, kind, grain = 'x') {
-      if (x1 - x0 < .004 || y1 - y0 < .004) return; const w = kind + AG, u0 = part === TIMBER && kind !== TI.upright ? r() * 20 : 0, q = (x, y, k) => F(x, y, k), uv = (x, y) => (grain === 'y' ? [u0 + y, x - x0] : [u0 + x - x0, y - y0]), dd = F.d, n = F.n, face4 = (P, N, U) => flat(P, N, c, part, w, U);
-      face4([q(x0, y0, o1), q(x1, y0, o1), q(x1, y1, o1), q(x0, y1, o1)], n, [uv(x0, y0), uv(x1, y0), uv(x1, y1), uv(x0, y1)]);
+      if (x1 - x0 < .004 || y1 - y0 < .004) return; const w = kind + AG, u0 = part === TIMBER && kind !== TI.upright ? r() * 20 : 0, q = (x, y, k) => F(x, y, k), uv = (x, y) => (grain === 'y' ? [u0 + y, x - x0] : [u0 + x - x0, y - y0]), dd = F.d, n = F.n, face4 = (P, N, U) => flat(P, N, c, part, w, U), thin = lite && o1 < .08;
+      face4([q(x0, y0, o1), q(x1, y0, o1), q(x1, y1, o1), q(x0, y1, o1)], n, [uv(x0, y0), uv(x1, y0), uv(x1, y1), uv(x0, y1)]); if (thin) return; // far off, a board on a wall is its face alone
       const th = o1 - o0, side = (x, N) => face4([q(x, y0, o0), q(x, y1, o0), q(x, y1, o1), q(x, y0, o1)], N, grain === 'y' ? [[u0 + y0, 0], [u0 + y1, 0], [u0 + y1, th], [u0 + y0, th]] : [[0, 0], [0, y1 - y0], [th, y1 - y0], [th, 0]]); side(x0, dd.map((v) => -v)); side(x1, dd);
       const cap = (y, N) => face4([q(x0, y, o0), q(x1, y, o0), q(x1, y, o1), q(x0, y, o1)], N, grain === 'y' ? [[0, 0], [0, x1 - x0], [th, x1 - x0], [th, 0]] : [[u0, 0], [u0 + x1 - x0, 0], [u0 + x1 - x0, th], [u0, th]]); cap(y1, [0, 1, 0]); cap(y0, [0, -1, 0]);
     }

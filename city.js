@@ -1,9 +1,9 @@
 /* City Creator: Atlantic Harbour (1.0) and City Creator 2.0. Local metres, x east and z south. Plain data crosses the
  * existing island worker boundary. No DOM, renderer or camera dependency. */
 (function(root,factory){
-  if(typeof module==='object'&&module.exports)module.exports=factory(require('./procworld'),require('./buildgen'));
-  else root.OzoneCity=factory(root.OzoneProcWorld,root.OzoneBuildGen);
-})(typeof self==='object'?self:this,function(PW,BG){
+  if(typeof module==='object'&&module.exports)module.exports=factory(require('./procworld'),require('./buildgen'),require('./ruralgen'));
+  else root.OzoneCity=factory(root.OzoneProcWorld,root.OzoneBuildGen,root.OzoneRuralGen);
+})(typeof self==='object'?self:this,function(PW,BG,Rural){
   'use strict';
   const clamp=t=>Math.min(1,Math.max(0,t));
   function random(seed){
@@ -168,6 +168,7 @@
     ['style','st',STYLES],
     // how much more shape a lot's building is given (4.8, buildgen.js articulate): 0 leaves every building as it was before 4.8
     ['massing','mg',0,100],
+    ['farms','fm',0,100],
     // 6 · urban activity (does not change the streets or buildings)
     ['pedestrians','pe',0,100],['traffic','tr',0,100],['transit','tn',0,100],['parking','pg',0,100],['commerce','cm',0,100],['lighting','lt',0,100],['rhythm','ry',0,1],
     // 7 · street furniture, the utilities (cityworks.js) and how its people talk (citypeople.js) (2.3)
@@ -179,7 +180,7 @@
   const BASE={arch:314,density:100,extent:0,orient:360,place:0,px:50000,pz:50000,wetlands:1,flood:1,setback:30,slope:20,relief:30,regularity:70,curvature:15,
     blockL:130,blockW:80,conform:50,hierarchy:50,connect:70,culdesac:10,bridges:50,founded:0,downtown:50,height:40,resid:50,industry:10,civic:5,waterfront:50,
     parks:10,canopy:30,vacant:5,agri:40,sprawl:40,centres:'single',pattern:'grid',setting:'coastal',style:'maritime',pop:10000,
-    pedestrians:50,traffic:50,transit:40,parking:50,commerce:50,lighting:70,rhythm:1,furniture:60,gardens:60,works:1,manner:'unhinged',wear:35,mayhem:60,massing:50};
+    pedestrians:50,traffic:50,transit:40,parking:50,commerce:50,lighting:70,rhythm:1,furniture:60,gardens:60,works:1,manner:'unhinged',wear:35,mayhem:60,massing:50,farms:60};
   /** The six starting cities: procedural interpretations of regional settlement patterns, not maps of real places. */
   const PRESETS={
     harbour:{name:'Atlantic Harbour',after:'Halifax',pop:150000,setting:'estuary',pattern:'historic',centres:'poly',founded:0,relief:35,slope:20,regularity:65,curvature:15,blockL:120,blockW:80,conform:55,hierarchy:60,connect:70,culdesac:15,bridges:55,downtown:65,height:70,resid:50,industry:12,civic:6,waterfront:70,parks:10,canopy:35,vacant:4,agri:30,sprawl:50,style:'maritime',pedestrians:60,traffic:60,transit:55,parking:50,commerce:60,lighting:75},
@@ -202,6 +203,7 @@
     }
     // A city made before 4.8 (a complete description, kept in a saved game or a project) says nothing of massing: its buildings stay as they were.
     if(c.v===2&&c.massing===undefined)out.massing=0;
+    if(c.v===2&&c.farms===undefined)out.farms=0; // nor, before 4.15, of farms
     out.preset=pre;return out;
   }
   /** A preset's city, keeping the seeds and the lot density of `keep`. */
@@ -219,7 +221,7 @@
   function decode2(s){
     const m=/^c2-([a-z0-9-]+)$/.exec(String(s||''));if(!m)return null;const o={};
     for(const t of m[1].split('-')){const q=/^([a-z]{2})(\d+)$/.exec(t);if(!q)continue;const f=FIELDS.find(f=>f[1]===q[1]);if(f)o[f[0]]=Array.isArray(f[2])?f[2][+q[2]]:+q[2];}
-    if(o.massing===undefined)o.massing=0; // an id written before 4.8: the buildings it had
+    if(o.farms===undefined)o.farms=0;if(o.massing===undefined)o.massing=0; // an id written before 4.8: the buildings it had
     return normalize2(o);
   }
   /** The urban extent (km²): as set, or from the population at the density the land use asks for. */
@@ -991,6 +993,7 @@
     while(left.size){const a=centres[tour.at(-1)];let best=-1,bd=Infinity;for(const i of left){const d=Math.hypot(centres[i].x-a.x,centres[i].z-a.z);if(d<bd){bd=d;best=i;}}tour.push(best);left.delete(best);}
     if(centres.length>1)tour.push(0);
     const activity=activity2(C,L,Gr,Z,roads,buildings,centres,seed);
+    if(Rural&&C.agri>0&&C.farms>0)farms2(C,L,Gr,{roads,buildings,fr,fringe,names,seed});
     const share={};let land=0,top=0;for(let k=0;k<N;k++)if(biome[k]){share[names[biome[k]]]=(share[names[biome[k]]]||0)+1;land++;top=Math.max(top,H[k]);}
     let x0=Infinity,x1=-Infinity,z0=Infinity,z1=-Infinity;for(let c=0;c<G*G;c++)if(order[c]>=0){x0=Math.min(x0,Gr.cx(c));x1=Math.max(x1,Gr.cx(c));z0=Math.min(z0,Gr.cz(c));z1=Math.max(z1,Gr.cz(c));}
     const pad=gc+40,bounds=[x0-pad,z0-pad,x1+pad,z1+pad];
@@ -1001,6 +1004,34 @@
         stats:{population:C.pop,extent:Math.round(L.area*100)/100,setting:SETTING_LABEL[C.setting],pattern:PATTERN_LABEL[C.pattern],
           streets:Math.round(roads.reduce((s,r)=>s+r.line.reduce((a,q,i)=>i?a+Math.hypot(q[0]-r.line[i-1][0],q[1]-r.line[i-1][1]):0,0),0)/100)/10,
           bridges:roads.filter(r=>r.bridge).length,buildings:buildings.filter(b=>!b.part).length}}};
+  }
+  /* FARMSTEADS (4.15): in the farmland about a city, a house with its barns (ruralgen.js) among the fields, in the manner of the
+   * city's style, looking to the nearest street's end or bend and, when that is near, with a lane to it. They are set down last, after
+   * the streets' own buildings and what goes by them, so the town itself is as it was. */
+  const FARM_STYLE={maritime:['timber','stone','thatch'],newengland:['timber','stone'],european:['thatch','tudor','stone'],contemporary:['stone','timber','tudor'],nordic:['timber','croft'],mediterranean:['stone','thatch'],industrial:['stone','tudor'],metro:['stone','timber','tudor']};
+  function farms2(C,L,Gr,{roads,buildings,fr,fringe,names,seed}){
+    const {n,span,cell,H,sea,lake,biome}=L,{cellAt}=Gr,rnd=random(seed*53+4150),field=new Set(['hayfield','pasture','rowcrop','corn','grain','plowed','fallow','orchard','vineyard']);
+    const node=(x,z)=>{const i=Math.round((x+span/2)/cell),j=Math.round((z+span/2)/cell);return i<1||j<1||i>n-2||j>n-2?-1:j*n+i;};
+    const good=(x,z)=>{const k=node(x,z);return k>=0&&!sea[k]&&!lake[k]&&H[k]>2&&field.has(names[biome[k]]);},dry=(x,z)=>{const k=node(x,z);return k>=0&&!sea[k]&&!lake[k]&&H[k]>1;};
+    const segs=[];for(const r of roads)for(let i=1;i<r.line.length;i++)segs.push([r.line[i-1],r.line[i],r.half]);
+    const gap=(x,z,far)=>{let d=Infinity;for(const [a,b,h] of segs){if(Math.min(a[0],b[0])-x>far||x-Math.max(a[0],b[0])>far||Math.min(a[1],b[1])-z>far||z-Math.max(a[1],b[1])>far)continue;d=Math.min(d,proj(a,b,x,z).d-h);}return d;};
+    const S=340,M=Math.ceil(span/S),styles=FARM_STYLE[C.style]||FARM_STYLE.maritime,taken=[],spots=[];
+    for(let j=0;j<M;j++)for(let i=0;i<M;i++){const x=-span/2+(i+.2+.6*rnd())*S,z=-span/2+(j+.2+.6*rnd())*S,q=rnd(),s=1+Math.floor(rnd()*1e6),d=fr[cellAt(x,z)];if(q<C.farms/75&&d>70&&d<=fringe&&good(x,z))spots.push([x,z,s,d]);}
+    spots.sort((a,b)=>a[3]-b[3]);let id=0;const lanes=[];
+    for(const [x,z,s] of spots.slice(0,Math.round(C.farms*1.5))){
+      // The nearest vertex of a street: a lane can join it there.
+      let to=null,td=Infinity;for(const r of roads){if(r.bridge)continue;for(const q of r.line){const d=Math.hypot(q[0]-x,q[1]-z);if(d<td){td=d;to=q;}}}
+      if(!to)break;const face=[(to[0]-x)/td,(to[1]-z)/td],u=-face[1],v=face[0],r=random(s),style=styles[Math.floor(r()*styles.length)],tag='farm-'+id;
+      const place=(q,fall)=>{if(!q||gap(q.buildings[0].x,q.buildings[0].z,q.r+30)<q.r+4||taken.some(h=>Math.hypot(h[0]-q.buildings[0].x,h[1]-q.buildings[0].z)<(h[2]+q.r)*.82+2))return false;
+        for(const b of q.buildings){let lo=Infinity,hi=-Infinity;for(const p of b.rings[0]){if(!good(...p))return false;const h=H[node(...p)];lo=Math.min(lo,h);hi=Math.max(hi,h);}if(hi-lo>fall)return false;}
+        for(const b of q.buildings){taken.push([b.x,b.z,q.r]);buildings.push({...b,parcel:tag,source:'City',district:'farm',farm:true});}return true;};
+      const h=Rural.house(style,'core',s,x,z,face,tag);if(!place(h,1.8))continue;id++;
+      const sd=r()<.5?1:-1;for(const [a,t,turn,chance] of [[sd*(h.half[0]+12),6,sd,.9],[-sd*h.half[0]*.5,h.half[1]+15,0,.45]]){if(r()>chance)continue;place(Rural.house(style,'yard',s+7+turn,x+u*a-face[0]*t,z+v*a-face[1]*t,turn?[-u*turn,-v*turn]:face,tag+(turn?'b':'c'),{width:12+4*r()}),2);}
+      if(td<320){const a=[x+face[0]*(h.half[1]+3.4),z+face[1]*(h.half[1]+3.4)],l=Math.hypot(to[0]-a[0],to[1]-a[1]);let ok=l>6;for(let t=0;t<l&&ok;t+=8)ok=dry(a[0]+face[0]*t,a[1]+face[1]*t);
+        // Not through a wall or along a street: the lane meets the first street it comes to.
+        for(let t=0;t<l-13&&ok;t+=4)ok=gap(a[0]+face[0]*t,a[1]+face[1]*t,12)>1.9;if(ok&&!buildings.some(b=>!b.farm&&Math.abs(b.x-x)<380&&Math.abs(b.z-z)<380&&polySegDist(b.rings[0],a,to)<2.5))lanes.push({line:[to.slice(),a],half:1.7,paved:false,name:'Farm lane',kind:'driveway',farm:tag});}
+    }
+    roads.push(...lanes);
   }
   /** How urban a point is, 0 to 1: the City 2.0 mask, softened; Atlantic Harbour's town box. */
   function urbanAt(g,x,z){

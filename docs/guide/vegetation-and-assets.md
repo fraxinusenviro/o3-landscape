@@ -152,7 +152,8 @@ in the scene, *.glb* exports it, and its code (*Copy code*) is the whole of it: 
 | Beach | Beach huts, Stilted beach hut, Palm shelter, Fishing shack |
 
 A type is only a starting point: walls, roof, covering, chimney, front, windows and colours can be mixed, and a setting that does
-nothing for the building in hand is dimmed. A building in a saved scene keeps its own code. To add a type, give `TYPES` in
+nothing for the building in hand is dimmed. A building in a saved scene keeps its own code. Generated islands build their villages, farms
+and beach huts from this series, and cities their farms (4.15; `STYLES` in `ruralgen.js`; [Island](island.md)). To add a type, give `TYPES` in
 `ruralgen.js` a row; a new wall or covering also needs its piece in `ruralkit.js` (the shape) and its look in that file's GLSL.
 
 ## Vegetation (Vegetation tab and Plant Studio)

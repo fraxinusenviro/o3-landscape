@@ -85,6 +85,7 @@
       syncCity(city);
     }
     for(const [id,v] of Object.entries({Type:o.type,Diameter:o.diameter/1000,Coast:o.coast,Forest:o.forestCover,Erosion:o.erosion,Gully:o.gully||0,Peat:o.peat||0,Settlement:o.settlement,Size:p.size}))$('is'+id).value=v;
+    if($('isHouses'))$('isHouses').value=o.houses||'';
     $('isTravel').disabled=$('isExplore').disabled=true;
   }
   $('isGenerator').onchange=e=>change({city:e.target.value==='city'?{preset:'harbour'}:null,auto:true,x:0,z:0,g:2,gully:UI.state().island?.gully||I.GULLY_DEFAULT,peat:UI.state().island?.peat||I.PEAT_DEFAULT,...(e.target.value==='city'?{}:{erosion:UI.state().island?.erosion||I.EROSION_DEFAULT})});
@@ -100,7 +101,7 @@
       ['hierarchy','Road hierarchy (%)'],['connect','Connectivity (%)'],['culdesac','Cul-de-sacs (%)'],['bridges','Bridges (%)']]],
     ['Historical development',[['founded','Founded']],'The city grows outward through each period from its founding: pre-1800 lanes, Victorian grids, streetcar suburbs, post-war curves, infill and new towers. A Hybrid historical street pattern lays out each period in its own way.'],
     ['Land use and density',[['downtown','Downtown intensity (%)'],['height','Tallest building (m)',{step:2}],['resid','Residential density (%)'],['industry','Industry and port (%)'],['civic','Civic sites (%)'],['waterfront','Working waterfront (%)'],
-      ['parks','Parkland (%)'],['canopy','Tree canopy (%)'],['vacant','Vacant land (%)'],['agri','Farmland fringe (%)'],['sprawl','Sprawl (%)']]],
+      ['parks','Parkland (%)'],['canopy','Tree canopy (%)'],['vacant','Vacant land (%)'],['agri','Farmland fringe (%)'],['farms','Farmsteads (%)'],['sprawl','Sprawl (%)']]],
     ['Architectural character',[['style','Style'],['massing','Building shape: corners, terraces, courts (%)'],['arch','Architecture seed',{number:1}],['density','Lot density (%)',{number:1}]]],
     ['Urban activity',[['pedestrians','Pedestrians (%)'],['traffic','Traffic (%)'],['transit','Public transit (%)'],['parking','Parking (%)'],['commerce','Commercial activity (%)'],['lighting','Street lighting (%)'],['rhythm','Follows the time of day',{check:1}]],
       'Seen in Travel: cars, buses and trams on the streets, people on the sidewalks, parked cars and car parks, street lamps. With the time of day on, the morning and evening rush come and go and the city lights up after dark (choose a sky look or set the Studio hour). These settings leave the streets and buildings as they are.'],
@@ -232,6 +233,9 @@
     setTimeout(()=>URL.revokeObjectURL(a.href),30000);
   };
   for(const [key,name] of Object.entries(I.types))$('isType').add(new Option(name,key));
+  // What the villages are built of (ruralgen.js STYLES): as the site has it, one style for all of them, or bare houses.
+  const houseNames={'':'To suit the site',...Object.fromEntries((window.OzoneRuralGen?.STYLE_IDS||[]).map(k=>[k,OzoneRuralGen.STYLES[k].name])),plain:'Plain houses'};
+  if($('isHouses')){for(const k of ['',...I.HOUSES])$('isHouses').add(new Option(houseNames[k]||k,k));$('isHouses').onchange=e=>change({houses:e.target.value||undefined,auto:true,x:0,z:0});}
   for(const [id,k] of Object.entries({Type:'type',Diameter:'diameter',Coast:'coast',Forest:'forestCover',Erosion:'erosion',Gully:'gully',Peat:'peat',Settlement:'settlement'}))
     $('is'+id).onchange=e=>change({[k]:k==='diameter'?1000*e.target.value:e.target.value,auto:true,x:0,z:0});
   $('isSize').onchange=e=>UI.set({size:+e.target.value});

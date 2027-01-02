@@ -13,6 +13,8 @@
  *   OzoneRuralGen.FIELDS, FIELD, TYPES, LABELS, GROUPS, normalize, encode, decode, shuffle(seed, type), idle(key, settings)
  *   OzoneRuralGen.generate(settings) → { buildings, stats: { area, floorArea, height, floors, parts }, half: [x, z], site }
  *   OzoneRuralGen.place(buildings, x, z, yaw, tag)
+ *   OzoneRuralGen.STYLES, STYLE_IDS, styleFor(want, site, r, had), house(style, role, seed, x, z, face, tag) → one building of a village
+ *     or a farm, set down (4.15; island.js, city.js)
  * The same names as buildgen.js, so the Building Lab works either. UMD: window.OzoneRuralGen / require('./ruralgen.js'). No DOM. */
 (function (root, factory) {
   const B = typeof module === 'object' && module.exports ? require('./buildgen.js') : root.OzoneBuildGen, m = factory(B);
@@ -152,5 +154,31 @@
       case 'ridge': return s.plan === 'round' || s.plan === 'ell' || p.roof === 'pent'; case 'crest': return !p.soft || s.plan === 'round' || p.cover === 'turf' && p.crest !== 'roped'; case 'chimney': return p.chimney === 'none' && s.chimney !== 'none' || s.plan === 'round'; case 'stack': return p.chimney === 'none'; case 'frontD': return p.front === 'none'; case 'glazing': case 'shutters': return p.windows === 'none'; }
     return false;
   }
-  return { series: 'rural', prefix: 'r1-', FIELDS, FIELD, TYPES, LABELS: CHOICES, GROUPS, SOFT, normalize, encode, decode, shuffle, resolve, levels, wingOf, generate, place, idle, hsl: B.hsl };
+  /* ---------------------------------------------------------------- SETTLEMENTS (4.15): what a place builds with
+   * A village is of one stuff, more or less: what lay near it. `core`: the larger houses at its middle; `home`: the rest;
+   * `yard`: what stands behind a farm. Each [type, how many of them to the others]. island.js and city.js ask for them. */
+  const STYLES = {
+    thatch: { name: 'Thatch and cob', core: [['cottage', 3], ['hall', 1]], home: [['cottage', 5], ['cob', 4], ['roundhouse', .4]], yard: [['tithe', 1]] },
+    tudor: { name: 'Tudor timber frame', core: [['tudor', 3], ['hall', 3]], home: [['hall', 2], ['cottage', 3], ['tudor', 1], ['cob', 1]], yard: [['tithe', 3], ['barn', 1]] },
+    stone: { name: 'Fieldstone and slate', core: [['farmhouse', 3], ['longhouse', 1]], home: [['farmhouse', 2], ['longhouse', 3], ['cottage', 1], ['croft', 1]], yard: [['barn', 1]] },
+    timber: { name: 'Log and board', core: [['cabin', 2], ['farmhouse', 1]], home: [['cabin', 5], ['shack', 1.4]], yard: [['tithe', 1, { cover: 'shakes' }]] },
+    croft: { name: 'Crofts and turf', core: [['croft', 2], ['longhouse', 2]], home: [['croft', 5], ['turf', 3], ['longhouse', 1], ['roundhouse', .5]], yard: [['barn', 1]] },
+    sticks: { name: 'Stick and pole huts', core: [['roundhouse', 2], ['polehut', 2]], home: [['stickhut', 4], ['polehut', 4], ['roundhouse', 1]], yard: [] },
+    beach: { name: 'Beach houses on stilts', core: [['stilthut', 2], ['shack', 1]], home: [['stilthut', 3], ['shack', 3], ['polehut', 1], ['palapa', .7]], yard: [] } };
+  const STYLE_IDS = Object.keys(STYLES);
+  /** Which styles the ground of each kind of island leans to. */
+  const SITES = { maritime: { timber: 3, stone: 2, thatch: 3, tudor: 2, croft: 1, beach: 1 }, granite: { stone: 4, croft: 3, timber: 2, thatch: 1 }, highlands: { croft: 4, stone: 3, timber: 2, thatch: .5 }, lowlands: { thatch: 4, tudor: 4, stone: 1, sticks: 1 }, hot: { sticks: 4, beach: 2 } };
+  const draw = (list, r) => { let t = 0; for (const q of list) t += q[1]; t *= r; for (const q of list) if ((t -= q[1]) < 0) return q; return list[list.length - 1]; };
+  /** A village's style: the one asked for, or one drawn (r, 0 to 1) from those of its site, its neighbours' (`had`) being less likely. */
+  const styleFor = (want, site, r, had = []) => (STYLES[want] ? want : draw(Object.entries(SITES[site] || SITES.maritime).map(([k, w]) => [k, w * .3 ** had.filter((h) => h === k).length]), r)[0]);
+  /** One holding's building, set down at (x, z) with its door toward `face`. role: core, home, yard, or a type's own name.
+   *  → { buildings, r: how far it reaches from (x, z), half: [along its front, back] }, or null where the style has none. */
+  function house(style, role, seed, x, z, face, tag, over) {
+    const list = TYPES[role] ? [[role, 1]] : STYLES[style][role]; if (!list.length) return null;
+    const r = B.random(seed * 48271 + 11), [type, , also] = draw(list, r()), g = generate({ ...shuffle(1 + Math.floor(r() * 999998), type), ...also, ...over }), l = Math.hypot(face[0], face[1]) || 1, yaw = Math.atan2(face[0] / l, -face[1] / l);
+    const buildings = place(g.buildings, x, z, yaw, tag).map((b, i) => { const w = g.settings.width, d = g.settings.plan === 'round' ? w : g.settings.depth; return { ...b, x: r2(b.at[0]), z: r2(b.at[1]), w: r2(w), depth: r2(d), angle: Math.round(yaw * 1e4) / 1e4, made: type }; });
+    let reach = 0; for (const b of buildings) for (const [u, v] of b.rings[0]) reach = Math.max(reach, Math.hypot(u - x, v - z));
+    return { buildings, type, r: reach, half: g.half };
+  }
+  return { STYLES, STYLE_IDS, styleFor, house, series: 'rural', prefix: 'r1-', FIELDS, FIELD, TYPES, LABELS: CHOICES, GROUPS, SOFT, normalize, encode, decode, shuffle, resolve, levels, wingOf, generate, place, idle, hsl: B.hsl };
 });

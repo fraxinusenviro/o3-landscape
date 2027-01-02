@@ -11,7 +11,7 @@ const city=preset=>{if(!cache.has(preset))cache.set(preset,I.generate({seed:42,s
 const inside=(ring,x,z)=>{let c=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const [xi,zi]=ring[i],[xj,zj]=ring[j];if((zi>z)!==(zj>z)&&x<(xj-xi)*(z-zi)/(zj-zi)+xi)c=!c;}return c;};
 
 test('massing: plans and tiers stay inside their lot, and a tier stands on its building',()=>{
-  const g=city('metro'),byParcel=new Map();
+  const g=city('metro'),byParcel=new Map();const farms=g.buildings.filter(b=>b.farm).length;g.buildings=g.buildings.filter(b=>!b.farm); // the town's (the farms: ruralworlds.test.js)
   for(const b of g.buildings)if(!b.part)byParcel.set(b.parcel,b);
   const forms={};
   for(const b of g.buildings){
@@ -25,7 +25,7 @@ test('massing: plans and tiers stay inside their lot, and a tier stands on its b
     for(const [x,z] of ring.slice(0,-1))assert.ok(inside(base.rings[0],x+(base.x-x)*.01,z+(base.z-z)*.01),'within the footprint');
   }
   for(const f of ['L','U','chamfer','tier'])assert.ok(forms[f]>10,f+': '+forms[f]);
-  assert.equal(g.city.stats.buildings,g.buildings.filter(b=>!b.part).length);
+  assert.equal(g.city.stats.buildings,g.buildings.filter(b=>!b.part).length+farms);
 });
 
 test('massing leaves the lots, colours and heights of a city as they were',()=>{

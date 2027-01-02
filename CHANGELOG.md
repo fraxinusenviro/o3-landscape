@@ -4,6 +4,24 @@ Newest first. Each entry is `version: title, subtitle`, as on its commit.
 
 <!-- NEW: the next entry goes here, above the last -->
 
+## 4.15.0: the country is built in the country: villages, farms and beach huts on the islands, farms about the cities
+
+- **An island's villages are built of 4.14's rural buildings**, each village in one style: thatch and cob, Tudor timber frame,
+  fieldstone and slate, log and board, crofts and turf, stick and pole huts, or beach houses on stilts. The style is drawn from those
+  that suit the kind of island (crofts and stone on a highland, thatch and Tudor on a lowland, huts where the biomes are mostly
+  desert), and neighbours tend to differ. Larger houses stand at the middle, and barns behind some of the others.
+- **Farmsteads** stand along the roads between villages, a house with a barn or two about a yard, in fields cleared from the woods: the
+  more settled the island, the closer together. **Beach huts** stand on a beach near a village, where there is one: a painted row, a
+  palm shelter and a hut on stilts, looking to the sea.
+- **Village buildings**, a new setting beside *Settlement* in the Island Creator: to suit the site, any one of the styles for the whole
+  island, or *Plain houses*, which are those of before. It is part of the island's code when it is set.
+- **Cities have farms in their farmland**, in the manner of the city's style, with a lane where a street is near. *Farmsteads (%)* in the
+  city's settings says how many; the town itself, its streets and its furniture are as they were. A city kept from before this version
+  has none, and nor has the city of Pigeon City's story.
+- **Drawn by distance.** These houses are a few thousand triangles each, so Travel makes them by squares of 48 m, in full close by and
+  plainer farther off, one square a frame.
+- An island with settlements is not the one its seed gave before. The planets build nothing of their own, so they are as they were.
+
 ## 4.14.0: buildings for the country: thatch, timber frame, stone, sticks and the beach
 
 - **Building Lab: a second series, Rural** (`ruralgen.js`, `ruralkit.js`). *Series*, at the top of the panel, changes between the

@@ -67,6 +67,25 @@ The biomes are **paint** (`paint.js`): the same biomes the brush paints, so they
 they are kept with the terrain like any paint. A project keeps only the world's settings (they are its terrain's source
 id); the world is generated again when the project is opened, and the paint, edits and designs kept for it come back.
 
+**What the villages are built of** (4.15). Each village keeps to one style of the Building Lab's Rural series
+([Vegetation and assets](vegetation-and-assets.md)), and *Village buildings*, beside *Settlement*, says which:
+
+| Village buildings | What stands there |
+|---|---|
+| **To suit the site** | Each village draws its own from the styles that suit the kind of island: crofts, stone and logs on a highland plateau, stone and crofts on granite, thatch and Tudor on a lowland, any but stick huts on a maritime island, and stick huts where the biomes are mostly desert |
+| **Thatch and cob** | Thatched and cob cottages, a hall house at the middle, thatched barns |
+| **Tudor timber frame** | Tudor farmhouses and hall houses, some cottages, timber barns |
+| **Fieldstone and slate** | Fieldstone farmhouses and longhouses, stone barns |
+| **Log and board** | Log cabins, board shacks, shingled barns |
+| **Crofts and turf** | Crofts under roped thatch, turf houses, longhouses, stone barns |
+| **Stick and pole huts** | Stick huts, pole huts and round houses |
+| **Beach houses on stilts** | Stilted huts, shacks and palm shelters |
+| **Plain houses** | Bare houses with no style, as before 4.15, and no farms or beach huts |
+
+Between villages, farmsteads stand along the roads in fields of their own (the fields are left out when a biome mix is set, which says
+what the land is to be), and a village with a beach within about 900 m has a few huts on it. *Settlement* decides how many of all of these
+there are; *Wilderness* has none. A city has farms too, in its farmland fringe: *Farmsteads (%)*, next to *Farmland fringe (%)*.
+
 **Biome mix.** Under the island settings, **Biome mix…** lists the island's biomes with their share of the land. A share
 can be changed (slider or number), a biome removed (×) or added from the list (farmland, desert and every other paint
 biome); **Apply** regenerates the island with those shares. The biomes still go where they fit (marsh and bog in wet

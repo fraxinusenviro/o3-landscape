@@ -4,6 +4,23 @@ Newest first. Each entry is `version: title, subtitle`, as on its commit.
 
 <!-- NEW: the next entry goes here, above the last -->
 
+## 4.14.0: buildings for the country: thatch, timber frame, stone, sticks and the beach
+
+- **Building Lab: a second series, Rural** (`ruralgen.js`, `ruralkit.js`). *Series*, at the top of the panel, changes between the
+  town and the country; each has its own types, settings and codes (`b1-…` and `r1-…`), and the Lab keeps the settings of both.
+  Eighteen types to start from: thatched and cob cottages, a Tudor farmhouse and hall house, a fieldstone farmhouse, a stone
+  longhouse, a croft under roped thatch, a stone barn and a thatched timber one, a log cabin, a turf house, a round house, a stick
+  hut and a pole hut, a row of beach huts, a stilted beach hut, a palm shelter and a fishing shack.
+- **They are modelled, not painted on a box.** Thatch is one thick surface that swells over the windows, with a rolled eave and a
+  cut, pointed or roped ridge; a timber frame has its posts, rails and braces, and its upper floor juts; stone has deep openings
+  with sills and lintels; logs cross at the corners; poles, wattle and bamboo are set one by one. Windows, doors, chimneys, dormers,
+  porches, verandas, decks and steps are real pieces, and a few things stand about the door. On a slope the walls or the posts go
+  down to the ground.
+- **New materials** in the buildings shader: straw, palm, brush and turf; limewash and cob; rubble, drystone, coursed stone and
+  brick; boards, logs, bamboo and wattle; slate, clay tile, stone slabs, shakes and rusting iron. They weather by the *Age* setting.
+- As with the town's, they can be placed in the Studio, exported as a `.glb`, and shared by their code. The preview stands them on
+  grass, or on sand for those of the beach. Generated islands, planets and cities are not changed: none of them builds these.
+
 ## 4.13.0: the six who are played in Pigeon City are painted afresh
 
 - **Winston Baptiste, Nonna Graziella, Nibs, Simone Achterberg, Gerald and "Your own"** each have a new picture, drawn over the four

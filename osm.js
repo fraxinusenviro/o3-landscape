@@ -283,7 +283,10 @@
      * own id, and its mesh is built there with the tools above. Without that file, or with opts.simple, all is as it was. */
     const BF = opts.simple || !extrude ? null : typeof module === 'object' && module.exports ? require('./buildforms.js') : (typeof self !== 'undefined' ? self : {}).OzoneBuildForms || null, lots = BF && BF.survey(opts.all || buildings), roofs = {};
     const RK = opts.simple || !extrude ? null : typeof module === 'object' && module.exports ? require('./roofkit.js') : (typeof self !== 'undefined' ? self : {}).OzoneRoofKit || null;
-    const T = { near, blockTop, get rd() { return rdAll; }, RK, push: (...a) => (mute() ? -1 : push(...a)), face, wallQuad, box, flatTop, trims, inset, signedArea, triangulate, idx: (...ix) => { if (!mute()) I.push(...ix); }, info: (z) => { const o = info[2]; if (z !== undefined) info = [info[0], info[1], z]; return o; }, kind: (n) => { const o = roofKind; roofKind = n; return o; }, note: (n) => { roofs[n] = (roofs[n] || 0) + 1; } };
+    const T = { near, blockTop, get rd() { return rdAll; }, RK, push: (...a) => (mute() ? -1 : push(...a)), face, wallQuad, box, flatTop, trims, inset, signedArea, triangulate, idx: (...ix) => { if (!mute()) I.push(...ix); }, info: (z) => { const o = info[2]; if (z !== undefined) info = [info[0], info[1], z]; return o; }, kind: (n) => { const o = roofKind; roofKind = n; return o; }, note: (n) => { roofs[n] = (roofs[n] || 0) + 1; },
+      raw: (x, y, z, nx, ny, nz, c, part, u, v, w) => { if (WL) WL.push(0, 0, 0); V.push(x, y, z, nx, ny, nz, c[0], c[1], c[2], part, u, v, w); return V.length / STRIDE - 1; } }; // a vertex as it is given (ruralkit.js)
+    // A country building (4.14): ruralgen.js says what it is, ruralkit.js builds it.
+    const RU = opts.simple || !extrude || !buildings.some((b) => b.rural) ? null : typeof module === 'object' && module.exports ? require('./ruralkit.js') : (typeof self !== 'undefined' ? self : {}).OzoneRuralKit || null;
     let count = 0;
     for (const b of buildings) {
       const outer = b.rings[0]; if (!outer || outer.length < 4) continue;
@@ -297,6 +300,7 @@
         info = [gmin, k, 0]; const o = V.length / STRIDE, c = (colour || HOUSE_WALLS[Math.floor(k * HOUSE_WALLS.length)]).map((v) => v * 0.8);
         for (const [x, z] of tri.pts) push(x, ground(x, z) + 0.08, z, 0, 1, 0, c, 1); for (let i = 0; i < tri.tris.length; i += 3) I.push(o + tri.tris[i], o + tri.tris[i + 1], o + tri.tris[i + 2]); count++; continue;
       }
+      if (b.rural && RU) { if (!opts.near) RU.mesh(T, b, { ground, gmin, gmax, gmean, scale, k }); forms.rural = (forms.rural || 0) + 1; count++; continue; }
       // ---- the form
       let form = 'block';
       if (!opts.simple && !minH && ob) {

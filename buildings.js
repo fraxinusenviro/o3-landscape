@@ -12,13 +12,15 @@
  *   OzoneBuildings.load(gl, then, seed)  the photographs in a context: { color, normal, on, avg }; seed: whose pictures hang there (cityart.js)
  *   OzoneBuildings.bind(gl, program, M, unit)   on two texture units from `unit`
  *   OzoneBuildings.SKIN            the props' materials (cityprops.js): part = 10 + SKIN.x
+ * Parts 33 to 38 (thatch, limewash, field stone, timber, tiles, leaded glass: 4.14) are drawn by ruralkit.js's, likewise.
  * Parts 7, 8 and 9 (glass, concrete, planted roofs: 4.7) are drawn by buildforms.js's shaders, which are put in here. */
 (function (root) {
   'use strict';
   // The layers, in the shader's order: [file, metres one picture spans].
   const LAYERS = [['siding', 1.44], ['shakes', 2.8], ['brick', 1.15], ['plaster', 2.2], ['concrete', 2.7], ['stone', 2.3], ['metal', 2.7], ['shingle', 4.4], ['clay', 2.5], ['slate', 2.2], ['flatroof', 2.4], ['paving', 3.2]];
   const ART = 13, SIGNS = LAYERS.length, N = LAYERS.length + 3 + ART; // after the photographs: the signs, the graffiti, the advertisements, and the sheets of cityart.js (3 …)
-  const SKIN = { paint: 0, wood: 1, concrete: 2, corrugated: 3, brick: 4, steel: 5, mesh: 6, sign: 7, water: 8, glass: 9, gravel: 10, lamp: 11, wire: 12, asphalt: 13, poster: 14, stone: 15, slate: 16, plaster: 17, enamel: 18, canvas: 19, rubber: 20, smoked: 21, moulded: 22 };
+  const SKIN = { paint: 0, wood: 1, concrete: 2, corrugated: 3, brick: 4, steel: 5, mesh: 6, sign: 7, water: 8, glass: 9, gravel: 10, lamp: 11, wire: 12, asphalt: 13, poster: 14, stone: 15, slate: 16, plaster: 17, enamel: 18, canvas: 19, rubber: 20, smoked: 21, moulded: 22,
+    thatch: 23, daub: 24, masonry: 25, timber: 26, tile: 27, pane: 28 }; // 23 on: the country's (ruralkit.js, whose shaders are put in here)
   const fl = (x) => { const s = String(+x.toFixed(5)); return s.indexOf('.') < 0 ? s + '.' : s; };
   const GLSL = `
   uniform highp sampler2DArray uBC,uBN;uniform vec3 uBAvg[${N}];uniform float bkOn;
@@ -73,6 +75,7 @@
   // STREET FURNITURE AND WORKS (cityprops.js): laid on by whichever way each face looks. info: a glow, a gloss, a scale; a sign's
   // picture is at info.xy.
   vec3 propSkin(vec3 c,vec3 p,inout vec3 n,vec3 view,float k,vec3 info){
+    //@RURAL@
     // Moulded polyethylene. info.z distinguishes the door from a wall.
     if(k>21.5 && k<22.5){
       vec2 q=info.xy;
@@ -523,7 +526,10 @@
     gl.uniform1i(L.c, unit); gl.uniform1i(L.n, unit + 1); gl.uniform3fv(L.a, M.avg); gl.uniform1f(L.on, M.on); if (L.t) gl.uniform1f(L.t, clock || 0);
   }
   // Glass, concrete and planted roofs (4.7): buildforms.js's shaders, put in before facade() and called at its head.
-  const BF = typeof module !== 'undefined' && module.exports ? require('./buildforms.js') : root.OzoneBuildForms, dressed = BF ? BF.dress(PROPS) : PROPS;
+  const BF = typeof module !== 'undefined' && module.exports ? require('./buildforms.js') : root.OzoneBuildForms;
+  // The country's stuff (4.14): ruralkit.js's shaders, before propSkin() and called at its head. roomIn() and seam() come after it, so they are named first.
+  const RU = typeof module !== 'undefined' && module.exports ? require('./ruralkit.js') : root.OzoneRuralKit, AHEAD = '\n  vec4 roomIn(vec2 o,float w,float y0,float y1,float far,vec3 d,vec2 s,float shop);float seam(float x,float spacing,float width);';
+  const props = RU ? AHEAD + RU.GLSL + PROPS.replace('//@RURAL@', RU.CALL) : PROPS, dressed = BF ? BF.dress(props) : props;
   root.OzoneBuildings = { GLSL: GLSL.replace('@FACADE@', 'uniform float bkClock;' + dressed), LAYERS, SKIN, SIGNS: Object.keys(CELL), signUV, posterUV, load, bind };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.OzoneBuildings;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -133,6 +133,28 @@ land, place in the square, back to the globe, with the level drawn at each dista
 **Present limits.** On the globe a turbine casts no shadow and is not solid to the walker or a vehicle; in the studio its
 shadow is drawn when the shadow map is next made, so the rotor's shadow stands still.
 
+## Buildings: the Building Lab (`buildlab.js`)
+
+One building from a type, settings and a seed, on Home under the labs and in the Studio's environment menu. *Place in Studio* puts it
+in the scene, *.glb* exports it, and its code (*Copy code*) is the whole of it: load one to have that building again.
+*Series* chooses whose buildings they are, and the settings of each series are kept:
+
+- **Town and city** (`buildgen.js`, codes that begin `b1-`): terraces, tenements, blocks and towers.
+- **Rural** (4.14; `ruralgen.js` settles the settings, `ruralkit.js` builds and draws them; codes that begin `r1-`):
+
+| Kind | Types |
+| --- | --- |
+| Thatch and earth | Thatched cottage, Cob cottage, Croft under roped thatch, Turf house, Round house |
+| Timber frame | Tudor farmhouse, Tudor hall house |
+| Stone | Fieldstone farmhouse, Stone longhouse, Stone barn |
+| Timber | Thatched timber barn, Log cabin |
+| Sticks and poles | Stick hut, Pole hut |
+| Beach | Beach huts, Stilted beach hut, Palm shelter, Fishing shack |
+
+A type is only a starting point: walls, roof, covering, chimney, front, windows and colours can be mixed, and a setting that does
+nothing for the building in hand is dimmed. A building in a saved scene keeps its own code. To add a type, give `TYPES` in
+`ruralgen.js` a row; a new wall or covering also needs its piece in `ruralkit.js` (the shape) and its look in that file's GLSL.
+
 ## Vegetation (Vegetation tab and Plant Studio)
 
 **One generator draws every tree and fern** in the explorer — the forest, plant communities, plants you add, and the Plant

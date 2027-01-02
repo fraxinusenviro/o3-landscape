@@ -9,7 +9,8 @@
  * are built at UNIT HEIGHT (y = 0 at the ground, y = 1 at the top) and scaled per instance
  * by the plant's height in metres. Parts: 0 bark, 1 dead wood, 2 solid foliage mass
  * (atlas-projected crown clump), 3 alpha-cut atlas card, 4 untextured blade, 5 vertex-coloured
- * leaf (uv.x blends the material's colour A → B, uv.y is a brightness factor).
+ * leaf (uv.x blends the material's colour A → B, uv.y is a brightness factor), and 8 RGB
+ * (uv holds red and green, the part's fractional component holds .05 + .9 × blue).
  */
 (function (root, factory) {
   const m = factory();
@@ -17,7 +18,8 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   const TAU = Math.PI * 2, DEG = Math.PI / 180;
-  const PART = { BARK: 0, DEAD: 1, SOLID: 2, CARD: 3, BLADE: 4, LEAF: 5 };
+  const PART = { BARK: 0, DEAD: 1, SOLID: 2, CARD: 3, BLADE: 4, LEAF: 5, RGB: 8 };
+  const partId = p => p >= PART.RGB && p < PART.RGB + 1 ? PART.RGB : Math.round(p);
   const FLOATS = 10;
   const ENGINE_VERSION = '1.0.0';
 
@@ -180,7 +182,7 @@
     const parts = {};
     for (let o = 0; o < arr.length; o += FLOATS) {
       for (let k = 0; k < 3; k++) { if (arr[o + k] < lo[k]) lo[k] = arr[o + k]; if (arr[o + k] > hi[k]) hi[k] = arr[o + k]; }
-      const p = Math.round(arr[o + 8]); parts[p] = (parts[p] || 0) + 1;
+      const p = partId(arr[o + 8]); parts[p] = (parts[p] || 0) + 1;
     }
     for (const k in parts) parts[k] /= 3;
     return { min: lo, max: hi, triangles: arr.length / FLOATS / 3, parts };
@@ -194,7 +196,9 @@
     for (let o = 0; o < arr.length; o += FLOATS) {
       for (let k = 0; k < FLOATS; k++) if (!Number.isFinite(arr[o + k])) badNum++;
       const nl = Math.hypot(arr[o + 3], arr[o + 4], arr[o + 5]); if (Math.abs(nl - 1) > 0.02) badN++;
-      const p = arr[o + 8], pr = Math.round(p); if (!(pr >= 0 && pr <= 5 && (p === pr || (pr === 3 && p > 3 && p < 3.5)))) badPart++; // a card (3) may carry its age as a fraction
+      const p = arr[o + 8], pr = partId(p);
+      const card = pr === PART.CARD && p > PART.CARD; // fractional age
+      if (!(p >= PART.RGB && p < PART.RGB + 1) && !card && !(p >= 0 && p <= PART.LEAF && p === pr)) badPart++;
     }
     for (let o = 0; o + 3 * FLOATS <= arr.length; o += 3 * FLOATS) {
       const a = [arr[o], arr[o + 1], arr[o + 2]], b = [arr[o + 10], arr[o + 11], arr[o + 12]], c = [arr[o + 20], arr[o + 21], arr[o + 22]];
@@ -227,5 +231,5 @@ float cutN(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix
 bool crownGap(vec3 p,vec3 n,vec3 v,float a,float d){float far=smoothstep(14.,50.,d),face=smoothstep(.12,.72,abs(dot(n,v)));
   float s=mix(a,.75,far)*.55+(cutN(p*2.3)*.55+cutN(p*vec3(7.,9.,7.))*.45)*.45;return s<mix(mix(.9,.74,far),mix(.8,.53,far),face);}
 `;
-  return { CROWN_CUT, TAU, DEG, PART, FLOATS, ENGINE_VERSION, hashSeed, hash2, Rand, V, UP, clamp, lerp, smoothstep, dirFrom, MeshBuilder, tube, blob, icosphere, leafFan, measure, validateMesh, sameArray, noise2, fbm2 };
+  return { CROWN_CUT, TAU, DEG, PART, partId, FLOATS, ENGINE_VERSION, hashSeed, hash2, Rand, V, UP, clamp, lerp, smoothstep, dirFrom, MeshBuilder, tube, blob, icosphere, leafFan, measure, validateMesh, sameArray, noise2, fbm2 };
 });

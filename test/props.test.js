@@ -5,8 +5,12 @@ const test = require('node:test'), assert = require('node:assert/strict'), fs = 
 const I = require('../island.js'), W = require('../cityworks.js'), F = require('../cityfurnish.js'), root = path.join(__dirname, '..'), S = W.STRIDE;
 /* The most triangles one of each kind may be drawn with. */
 const CAP = { heap: 520, dirtpile: 190, spoil: 190, bays: 1100, stacker: 520, loader: 450, dome: 260, cabin: 100, silo: 340, bench: 210, bin: 220, recycle: 140, planter: 280, bollards: 320, bikes: 520, news: 220, mail: 130, hydrant: 192, wheelies: 125, pipestack: 240,
-  lawn: 130, yardtools: 140, meter: 165, fountain: 225, charger: 100, clock: 315, cafe: 400, stall: 235, toilet: 95, skip: 170, cabledrum: 165, mixer: 225, bulkbag: 235, bricks: 150, scaffold: 560, hoarding: 95, clothesline: 165, shed: 75, swing: 110, trampoline: 190,
-  raisedbed: 260, woodpile: 230, doghouse: 75, birdbath: 105, sandbox: 135 };
+  // Detailed chairs and powered yard tools, including all wheel and frame variants.
+  lawn: 562, yardtools: 800, meter: 165, fountain: 225, charger: 100, clock: 315, cafe: 400, stall: 235, toilet: 95, skip: 170, cabledrum: 165, mixer: 225, bulkbag: 235, bricks: 150, scaffold: 560, hoarding: 95, clothesline: 165, shed: 75, swing: 110, trampoline: 190,
+  raisedbed: 260, woodpile: 230, doghouse: 75, birdbath: 105, sandbox: 135,
+  projectAuto: 660, rideOn: 570, leanShed: 640, curbSofa: 320, boxSpring: 380, skiff: 310,
+  snowThrower: 560, rimStack: 690, scrapWood: 410, fallenTramp: 340, porcelain: 270,
+  drumPair: 520, blueTarp: 170, bentLink: 40, lobsterGear: 640, appliance: 600, tires: 840 };
 const draw = (kind, h, extra) => { const M = W.maker(); M.at(0, 0, 0, 0); W.shape(M, kind, h, extra); return M; };
 const tenths = Array.from({ length: 11 }, (_, d) => Math.min(.999, d / 10 + .003));
 const sound = (M, what) => { assert.equal(M.V.length % S, 0, what); assert.ok(M.V.length && M.I.length % 3 === 0, what); const n = M.V.length / S; for (const v of M.V) assert.ok(Number.isFinite(v), what + ' is finite'); for (const i of M.I) assert.ok(i >= 0 && i < n, what + ' indices');
@@ -68,4 +72,25 @@ test('with no furniture asked for there are no yards, and the streets are the sa
 test('the page loads it before the streets, and it is cached', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8'); assert.ok(sw.includes("'./cityfurnish.js'"));
   for (const f of ['index.html', 'games/pigeoncity/index.html', 'games/deadfall/index.html', 'games/acornalley/index.html', 'games/botanyblast/index.html']) { const s = fs.readFileSync(path.join(root, f), 'utf8'), a = s.indexOf('<script src="cityfurnish.js" defer>'); assert.ok(a > 0 && a < s.indexOf('<script src="cityworks.js" defer>'), f); }
+});
+
+test('Moulded panels and yard finishes keep their texture coordinates when moved', () => {
+  const K = require('../buildings.js').SKIN;
+  for (const [kind, skin] of [['toilet', K.moulded], ['drumPair', K.enamel], ['curbSofa', K.canvas],
+    ['rimStack', K.rubber], ['tires', K.rubber], ['junkpile', K.canvas]]) {
+    const collect = m => {
+      const uv = [];
+      for (let i = 0; i < m.V.length; i += S) {
+        if (m.V[i + 9] === skin + 10) uv.push(...m.V.slice(i + 10, i + 13));
+      }
+      return uv;
+    };
+    const a = draw(kind, .77), b = W.maker().at(150, 6, -100, 1.24);
+    W.shape(b, kind, .77);
+    sound(a, kind);
+    const local = collect(a), moved = collect(b);
+    assert.ok(local.length && new Set(local).size > 4, kind);
+    assert.equal(local.length, moved.length);
+    assert.ok(local.every((v,i) => Math.abs(v - moved[i]) < 1e-6), kind);
+  }
 });

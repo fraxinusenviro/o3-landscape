@@ -20,7 +20,7 @@
  */
 (function (root, factory) {
   const node = typeof module === 'object' && module.exports;
-  const m = factory(node ? require('./core.js') : root.VegCore, node ? require('./atlas.js') : root.VegAtlas);
+  const m = factory(node ? require('./core.js') : root.VegCore, node ? require('./atlas.js') : root.VegAtlas, node ? require('./garden.js') : root.VegGarden);
   // Species packs (veg/species-world.js): under node the generator loads the pack itself; in a page or a worker the pack is a
   // script after this one and registers itself (it may also have loaded first, and is then picked up here).
   let pack = null; if (node) { try { pack = require('./species-world.js'); } catch (e) { pack = null; } } else pack = root.VegSpeciesWorld || null;
@@ -28,7 +28,7 @@
   let city = null; if (node) { try { city = require('./species-city.js'); } catch (e) { city = null; } } else city = root.VegSpeciesCity || null; // (3.1) our own few
   if (city) m.registerPack(city);
   if (node) module.exports = m; else root.VegTrees = m;
-})(typeof self !== 'undefined' ? self : this, function (C, VA) {
+})(typeof self !== 'undefined' ? self : this, function (C, VA, garden) {
   'use strict';
   const { V, PART, Rand, hashSeed, clamp, lerp, smoothstep, dirFrom, MeshBuilder, tube, blob, DEG, TAU } = C;
   const STAGES = ['sapling', 'juvenile', 'mature', 'senescent'];
@@ -293,7 +293,7 @@
     ybirch: { code: 'YB', regions: ACADIAN, habitats: 'forest temperate' }, wbirch: { code: 'WB', regions: ACADIAN, habitats: 'boreal forest pioneer' },
     mangrove: { regions: 'north-america central-america south-america africa tropical', habitats: 'coastal mangrove wetland' }, saguaro: { regions: 'north-america usa mexico', habitats: 'desert dry' },
   };
-  const presetOf = (id) => TREE_PRESETS[id] || SHRUB_PRESETS[id] || WORLD_PRESETS[id];
+  const presetOf = (id) => TREE_PRESETS[id] || SHRUB_PRESETS[id] || WORLD_PRESETS[id] || (garden && garden.presets[id]);
   let allCache = null;
   /** Every tree species: the hand-tuned ones first, then the registered ones in the order they were registered. */
   function allTrees() { return allCache || (allCache = Object.assign({}, TREE_PRESETS, WORLD_PRESETS)); }
@@ -325,7 +325,7 @@
   /** What is known about a species beyond its preset; never null for a tree or shrub the engine can grow. */
   function speciesMeta(id) {
     const p = presetOf(id); if (!p) return null;
-    const m = SPECIES_META[id] || BUILTIN_META[id] || {}, con = p.type === 'conifer';
+    const m = SPECIES_META[id] || BUILTIN_META[id] || (p.garden ? { habitats: 'garden allotment', traits: p.group } : {}), con = p.type === 'conifer';
     return { id, name: p.name, latin: p.latin || '', type: p.type, shrub: !!p.shrub, builtin: !WORLD_PRESETS[id], regions: m.regions || '', habitats: m.habitats || '', traits: m.traits || '',
       lookalike: WORLD_PRESETS[id] ? (m.lookalike || (con ? 'rspruce' : 'smaple')) : id, xray: m.xray || hueColour(id, con), code: m.code || '', fallbackH: m.fallbackH || nominalHeight(p, 'mature'), source: m.source || '' };
   }
@@ -434,6 +434,7 @@
   /** The schema entries that apply to a species: by its type (conifer / broadleaf), and a palm's own in place of the branching ones. */
   function schemaFor(speciesId) {
     const p = presetOf(speciesId); if (!p) return [];
+    if (p.garden) return garden.schema;
     if (p.palm) return TREE_SCHEMA.filter((f) => f.palm || PALM_KEYS.has(f.key));
     return TREE_SCHEMA.filter((f) => !f.palm && !(f.conifer && p.type !== 'conifer') && !(f.broadleaf && p.type !== 'broadleaf'));
   }
@@ -454,6 +455,7 @@
     const preset = presetOf(speciesId); if (!preset) throw new Error('Unknown tree species ' + speciesId);
     const stage = opts.stage || 'mature'; if (!STAGE_MODS[stage]) throw new Error('Unknown growth stage ' + stage);
     const seed = opts.seed >>> 0, M = STAGE_MODS[stage];
+    if (preset.garden) return garden.resolve(speciesId, stage, seed, opts.params);
     const P = deepCopy(preset); P.id = speciesId; P.stage = stage; P.seed = seed; P.variation = 0.5;
     P.wood = Object.assign({}, WOOD_DEFAULTS[preset.type], preset.wood || {});
     P.trunk = Object.assign({ buttresses: 0, buttress: 0, roots: 0, rootLength: 1.2 }, P.trunk);
@@ -2040,6 +2042,7 @@
   /* Generate a tree: {params, lods:[Float32Array ×3], triangles:[n ×3], stats}. */
   function generateTree(speciesId, opts = {}) {
     const P = resolveTreeParams(speciesId, opts);
+    if (P.garden) return garden.generate(P, opts);
     const sk = P.cactus ? cactusSkeleton(P) : P.palm ? palmSkeleton(P) : growTree(P);
     const q = opts.quality ?? 1;
     const meshes = [0, 1, 2].map((l) => (P.cactus ? meshCactus(sk, l) : P.palm ? meshPalm(sk, l, q) : meshTree(sk, l, q)));

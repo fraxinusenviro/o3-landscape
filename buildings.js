@@ -18,7 +18,7 @@
   // The layers, in the shader's order: [file, metres one picture spans].
   const LAYERS = [['siding', 1.44], ['shakes', 2.8], ['brick', 1.15], ['plaster', 2.2], ['concrete', 2.7], ['stone', 2.3], ['metal', 2.7], ['shingle', 4.4], ['clay', 2.5], ['slate', 2.2], ['flatroof', 2.4], ['paving', 3.2]];
   const ART = 13, SIGNS = LAYERS.length, N = LAYERS.length + 3 + ART; // after the photographs: the signs, the graffiti, the advertisements, and the sheets of cityart.js (3 …)
-  const SKIN = { paint: 0, wood: 1, concrete: 2, corrugated: 3, brick: 4, steel: 5, mesh: 6, sign: 7, water: 8, glass: 9, gravel: 10, lamp: 11, wire: 12, asphalt: 13, poster: 14, stone: 15, slate: 16, plaster: 17, enamel: 18, canvas: 19, rubber: 20, smoked: 21 };
+  const SKIN = { paint: 0, wood: 1, concrete: 2, corrugated: 3, brick: 4, steel: 5, mesh: 6, sign: 7, water: 8, glass: 9, gravel: 10, lamp: 11, wire: 12, asphalt: 13, poster: 14, stone: 15, slate: 16, plaster: 17, enamel: 18, canvas: 19, rubber: 20, smoked: 21, moulded: 22 };
   const fl = (x) => { const s = String(+x.toFixed(5)); return s.indexOf('.') < 0 ? s + '.' : s; };
   const GLSL = `
   uniform highp sampler2DArray uBC,uBN;uniform vec3 uBAvg[${N}];uniform float bkOn;
@@ -73,6 +73,26 @@
   // STREET FURNITURE AND WORKS (cityprops.js): laid on by whichever way each face looks. info: a glow, a gloss, a scale; a sign's
   // picture is at info.xy.
   vec3 propSkin(vec3 c,vec3 p,inout vec3 n,vec3 view,float k,vec3 info){
+    // Moulded polyethylene. info.z distinguishes the door from a wall.
+    if(k>21.5 && k<22.5){
+      vec2 q=info.xy;
+      float door=step(2.,info.z), seed=info.z-door*2.;
+      float fp=max(length(dFdx(q)),length(dFdy(q)));
+      float vis=1.-smoothstep(.008,.06,fp);
+      float band=abs(q.x)-mix(.422,.325,door);
+      float vent=1.-smoothstep(0.,.012,max(band,abs(q.y-1.89)-.084));
+      float slat=sin(q.y*137.);
+      float rib=sin(q.x*41.);
+      float body=1.-smoothstep(0.,.022,max(band,abs(q.y-.986)-.739));
+      float grime=noise(q*vec2(11.,1.7)+seed*19.);
+      float mud=1.-smoothstep(.12,.49,q.y-.14*grime);
+      float grain=vis*(noise(q*93.)-.5);
+      c*=.92+.11*grime+.075*grain+.088*body*vis*rib;
+      c*=1.-vent*(.56+.34*vis*slat);
+      c=mix(c,vec3(.19,.14,.096),mud*(.21+.32*grime));
+      bkRough=.39+.25*mud+.17*grain;
+      return c;
+    }
     // Washer porthole or oven door. Bend the reflected ray across the
     // porthole and shade the interior separately from the outer glass.
     if(k>20.5 && k<21.5){
@@ -95,16 +115,26 @@
       float dirt=noise(uv*5.+age*29.);
       float grain=fine>0.?fine*(noise(uv*66.)-.5):0.;
       if(k<18.5){
-        float chip=smoothstep(.73,.91,dirt+grain*.27)*smoothstep(.18,.62,age);
+        float worn=smoothstep(.18,.75,age);
+        float runs=noise(uv*vec2(38.,2.4)+age*17.);
+        float chip=smoothstep(.69,.89,dirt+grain*.31)*worn;
+        float oxide=smoothstep(.55,.8,dirt+.25*(runs-.5))*worn;
+        c=mix(c,vec3(.49,.225,.076),oxide*.46);
+        c*=1.-.22*worn*smoothstep(.61,.88,runs);
         c=mix(c*(.94+.08*dirt+.055*grain),vec3(.32,.17,.085),chip*.74);
         bkRough=.31+.16*dirt+.34*chip;
       }else if(k<19.5){
         vec2 weave=sin(uv*840.);
         float visible=1.-smoothstep(.001,.004,fp);
         c*=.91+.13*dirt+.16*grain+.064*visible*(weave.x+weave.y);
+        float blotch=smoothstep(.54,.84,dirt+.11*grain)*age;
+        c=mix(c,c*vec3(.56,.47,.34),blotch);
+        c+=vec3(.063,.058,.044)*age*(1.-dirt);
         bkRough=.89;
       }else{
         c=c*(.92+.19*dirt)+vec3(.027,.024,.02)*smoothstep(.39,.8,dirt+grain*.3);
+        float crack=abs(noise(uv*vec2(17.,51.)+age*7.)-.51);
+        c*=1.-fine*age*.45*(1.-smoothstep(.008,.044,crack));
         bkRough=.73+.14*dirt;
       }
       return c;

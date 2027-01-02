@@ -63,6 +63,7 @@ void main(){
   base=mix(base*vec3(.74,.84,.88),base,smoothstep(.15,.7,vAO));
   float age=clamp(fract(vPart)/.45,0.,1.);base=mix(base,base*vec3(1.02,.9,.52),age*.55)*(1.-.18*age);base=recolor(base);}
  else if(vPart<4.5)base=uLeafA*(.85+.25*h(floor(vP.xz*8.)));
+ else if(vPart>7.5)base=vec3(vUV,clamp((fract(vPart)-.05)/.9,0.,1.));
  else base=mix(uLeafA,uLeafB,clamp(vUV.x,0.,1.))*clamp(vUV.y,.5,1.3);
  if(uOpt.y>1.5)base=vec3(.64,.64,.61); // clay: the form without its colours
  bool back=leaf&&dot(n,V)<0.&&vPart>2.5;if(back)n=-n;

@@ -18,8 +18,8 @@
   /** A tag word as a label: 'north-america' → 'North America', 'usa' → 'USA'. */
   const title = (w) => String(w || '').split(/[-_\s]+/).filter(Boolean).map((p, i) => (UPPER.has(p) ? p.toUpperCase() : i && SMALL.has(p) ? p : p[0].toUpperCase() + p.slice(1))).join(' ');
   const words = (s) => String(s || '').split(/[\s,;]+/).filter(Boolean);
-  const KIND_NAMES = { tree: 'Tree', shrub: 'Shrub', fern: 'Fern', palm: 'Palm' }, CAT_NAMES = { conifer: 'Conifer', broadleaf: 'Broadleaf', palm: 'Palm', fern: 'Fern' };
-  const TYPE_FILTERS = [['', 'All assets'], ['tree', 'Trees'], ['shrub', 'Shrubs'], ['fern', 'Ferns'], ['palm', 'Palms'], ['definition', 'Your definitions']];
+  const KIND_NAMES = { garden: 'Garden', tree: 'Tree', shrub: 'Shrub', fern: 'Fern', palm: 'Palm' }, CAT_NAMES = { crop: 'Crop', ornamental: 'Ornamental', conifer: 'Conifer', broadleaf: 'Broadleaf', palm: 'Palm', fern: 'Fern' };
+  const TYPE_FILTERS = [['', 'All assets'], ['tree', 'Trees'], ['shrub', 'Shrubs'], ['fern', 'Ferns'], ['palm', 'Palms'], ['garden', 'Garden plants'], ['definition', 'Your definitions']];
   const SORTS = [['library', 'Library order'], ['name', 'Name A–Z'], ['latin', 'Latin name'], ['tall', 'Tallest first'], ['short', 'Shortest first'], ['favs', 'Favourites first']];
 
   /* ----------------------------------------------------------------------------------------------- the library pane */
@@ -30,7 +30,8 @@
     for (const e of entries || []) {
       if (!e || e.lab !== 'veglab' || typeof e.species !== 'string') continue;
       const m = (metaOf && metaOf(e.species)) || {}, fern = e.kind === 'fern', palm = !fern && (!!m.palm || (e.tags || []).includes('palm')), shrub = !fern && (!!m.shrub || e.category === 'shrubs');
-      const kind = fern ? 'fern' : palm ? 'palm' : shrub ? 'shrub' : 'tree', cat = fern ? 'fern' : palm ? 'palm' : m.type === 'conifer' ? 'conifer' : 'broadleaf';
+      const garden = m.type === 'garden' || (e.tags || []).includes('garden');
+      const kind = garden ? 'garden' : fern ? 'fern' : palm ? 'palm' : shrub ? 'shrub' : 'tree', cat = garden ? m.group || ((e.tags || []).includes('crop') ? 'crop' : 'ornamental') : fern ? 'fern' : palm ? 'palm' : m.type === 'conifer' ? 'conifer' : 'broadleaf';
       const h = e.height && e.height[1] ? e.height[1] : m.heightM || 0;
       out.push({ id: e.id, name: e.name, latin: e.latin || '', species: e.species, kind, cat, mine: e.type === 'definition', def: e.def || null, entry: e, order: out.length,
         regions: words(m.regions), habitats: words(m.habitats), traits: words(m.traits), heightM: h, source: e.source || '' });

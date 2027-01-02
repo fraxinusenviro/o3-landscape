@@ -21,12 +21,13 @@
 })(typeof self !== 'undefined' ? self : this, function (C, VA) {
   'use strict';
   const FLOATS = C.FLOATS, PART = C.PART;
-  const GROUPS = { wood: [PART.BARK, PART.DEAD], foliage: [PART.SOLID, PART.BLADE, PART.LEAF], cards: [PART.CARD] };
+  const GROUPS = { wood: [PART.BARK, PART.DEAD], foliage: [PART.SOLID, PART.BLADE, PART.LEAF, PART.RGB], cards: [PART.CARD] };
   // The atlas rectangle a material's cards sample: the union of its regions, in UV.
   function atlasRect(mat) { const rs = VA.regionsFor(mat.atlas || 'spruce'); return [Math.min(...rs.map((r) => r.u0)), Math.min(...rs.map((r) => r.v0)), Math.max(...rs.map((r) => r.u1)), Math.max(...rs.map((r) => r.v1))]; }
 
   function vertexColour(arr, o, mat) {
-    const part = Math.round(arr[o + 8]);
+    const part = C.partId(arr[o + 8]);
+    if (part === PART.RGB) return [arr[o + 6], arr[o + 7], C.clamp((arr[o + 8] - PART.RGB - .05) / .9, 0, 1)];
     if (part === PART.DEAD) return mat.dead || [0.42, 0.4, 0.37];
     if (part === PART.BARK) return mat.bark || [0.3, 0.22, 0.17];
     const A = mat.leafA, B = mat.leafB;
@@ -39,7 +40,7 @@
   function primitive(arr, parts, scale, mat, withColour, uvRect) {
     const map = new Map(), pos = [], nrm = [], uv = [], col = [], idx = [];
     for (let o = 0; o < arr.length; o += FLOATS * 3) {
-      if (!parts.includes(Math.round(arr[o + 8]))) continue;
+      if (!parts.includes(C.partId(arr[o + 8]))) continue;
       for (let v = 0; v < 3; v++) {
         const q = o + v * FLOATS;
         const key = arr[q].toFixed(6) + ',' + arr[q + 1].toFixed(6) + ',' + arr[q + 2].toFixed(6) + ',' + arr[q + 3].toFixed(3) + ',' + arr[q + 4].toFixed(3) + ',' + arr[q + 5].toFixed(3) + ',' + arr[q + 6].toFixed(4) + ',' + arr[q + 7].toFixed(4) + ',' + arr[q + 8];

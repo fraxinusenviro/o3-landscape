@@ -218,7 +218,8 @@
         const v = M.V, k = v[i + 9] - 10;
         if (k !== enamel && k !== canvas && k !== rubber) continue;
         const dx = v[i] - o[0], dz = v[i + 2] - o[2], x = cs * dx + sn * dz, z = cs * dz - sn * dx;
-        v[i + 10] = x + (k === canvas ? 0 : .71 * z);
+        // An oblique projection gives all three principal faces texture area.
+        v[i + 10] = x + (k === canvas ? .57 : .71) * z;
         v[i + 11] = v[i + 1] - o[1] + (k === canvas ? -1 : .46) * z;
         v[i + 12] = h;
       }
@@ -473,6 +474,17 @@
         for (const x of [-L * .7, L * .7]) { M.box(x - .06, x + .06, 0, .03, -.72, .72, WOOD, K.wood); for (const s of [-1, 1]) M.face([[x - .05, .03, s * (row[0][0] * -1 * (big ? 1 : 1) + (big ? .28 : .16))], [x + .05, .03, s * (Math.abs(row[0][0]) + (big ? .28 : .16))], [x + .05, .16, s * (Math.abs(row[0][0]) + (big ? .28 : .16))], [x - .05, .16, s * (Math.abs(row[0][0]) + (big ? .28 : .16))]].map((p, k) => (k === 0 ? [x - .05, .03, s * (Math.abs(row[0][0]) + (big ? .28 : .16) + .12)] : k === 1 ? [x + .05, .03, s * (Math.abs(row[0][0]) + (big ? .28 : .16) + .12)] : p)), WOOD, K.wood, [0, 0, 1], [0, .5, s]); } },
 
       appliance,
+      // The older loose items use the same local material coordinates as salvage.
+      tires(M,h) {
+        const start=M.V.length;
+        old.tires(M,h);
+        finishYard(M,start,M.drop(0,0),.45+.5*h);
+      },
+      junkpile(M,h) {
+        const start=M.V.length;
+        old.junkpile(M,h);
+        finishYard(M,start,M.drop(0,0),.68+.3*h);
+      },
       lawn(M,h) {
         const start=M.V.length, t=Math.floor(h*5), g=M.drop(0,0);
         const c=pick([[.14,.46,.46],[.16,.42,.3],[.7,.16,.12],[.2,.3,.6],[.86,.62,.2]],hash(h,2));
@@ -528,9 +540,40 @@
         for (let i = 0; i < 6; i++) { const xa = -W - .1 + i * (2 * W + .2) / 6, xb = xa + (2 * W + .2) / 6, c = i % 2 ? [.92, .9, .84] : A; M.face([[xa, y0, z0], [xb, y0, z0], [xb, y1, z1], [xa, y1, z1]], c, K.paint, [0, .05, 1], [0, 1, .2]); M.face([[xa, y1, z1], [xb, y1, z1], [xb, y1 - .2, z1 + .02], [xa, y1 - .2, z1 + .02]], tone(c, .85), K.paint, [0, .05, 1], [0, .1, 1]); }
         M.box(-W + .05, W - .05, g + .74, g + .8, -D + .15, D - .05, WOOD, K.wood, undefined, true); for (const x of [-W + .15, W - .15]) for (const z of [-D + .22, D - .12]) M.bar([x, g, z], [x, g + .74, z], .04, WOOD, K.wood); M.face([[-W + .05, g + .1, D - .04], [W - .05, g + .1, D - .04], [W - .05, g + .76, D - .04], [-W + .05, g + .76, D - .04]], tone(A, .75), K.paint, [0, .05, 1], [0, 0, 1]); M.face([[-W, g + .85, -D], [W, g + .85, -D], [W, y0 - .1, -D], [-W, y0 - .1, -D]], tone(A, .6), K.paint, [0, .05, 1], [0, 0, 1]);
         const G = [[.9, .5, .1], [.7, .1, .1], [.2, .5, .15], [.9, .8, .2], [.32, .12, .32], [.75, .2, .15]]; for (let i = 0; i < 4; i++) { const x = -W + .42 + i * .6, c = pick(G, hash(h, i, 2)), t = g + .8 + (i % 2 ? .1 : 0); M.box(x - .25, x + .25, t, t + .14, -.1, .32, tone(WOOD, 1.1), K.wood); M.box(x - .22, x + .22, t + .14, t + .2, -.07, .29, c, K.paint, [0, .3, 1]); M.box(x - .14, x + .14, t + .2, t + .25, 0, .22, tone(c, 1.15), K.paint, [0, .3, 1]); } },
-      /** A portable toilet. */
-      toilet(M, h) { const g = M.drop(0, 0), c = pick([[.1, .3, .55], [.15, .42, .3], [.5, .52, .5], [.75, .4, .1]], h), w = .56; M.box(-.62, .62, g - .05, g + .12, -.62, .62, [.2, .2, .21], K.paint); M.box(-w, w, g + .12, g + 2.15, -w, w, c, K.paint, [0, .3, 1]); for (let k = 0; k < 4; k++) { const Cn = [[-.62, -.62], [.62, -.62], [.62, .62], [-.62, .62]], a = Cn[k], b = Cn[(k + 1) % 4]; M.face([[a[0], g + 2.15, a[1]], [b[0], g + 2.15, b[1]], [0, g + 2.4, 0]], [.9, .9, .86], K.paint, [0, .2, 1], [(a[0] + b[0]) / 2, .8, (a[1] + b[1]) / 2]); }
-        M.box(-.4, .4, g + .16, g + 2.02, w, w + .02, tone(c, 1.18), K.paint, [0, .3, 1]); M.box(.24, .31, g + 1, g + 1.14, w + .02, w + .05, BLACK, K.paint); M.box(.2, .32, g + 1.2, g + 1.26, w + .02, w + .03, [.2, .7, .3], K.paint); for (const s of [-1, 1]) M.box(s > 0 ? w : -w - .005, s > 0 ? w + .005 : -w, g + 1.82, g + 2, -.4, .4, tone(c, .5), K.paint); roll(M, [-.4, g + 1.3, -w - .05], [-.4, g + 2.55, -w - .05], .04, .04, 5, [.2, .2, .2], K.paint, [0, .2, 1], 2); },
+      // UVs are metres from the centre of each moulding, measured before
+      // placement so vents, beads and dirt stay put when the cabin tips over.
+      toilet(M,h) {
+        const g=M.drop(0,0), c=pick([[.075,.32,.55],[.12,.43,.34],[.47,.52,.52],[.79,.39,.08]],h);
+        const white=[.89,.89,.81], trim=tone(c,.52);
+        const front=(x0,x1,y0,y1,z,col,k=K.paint)=>{
+          M.face([[x0,g+y0,z],[x1,g+y0,z],[x1,g+y1,z],[x0,g+y1,z]],col,k,[0,.16,1],[0,0,1]);
+        };
+        M.box(-.62,.62,g-.05,g+.12,-.62,.62,BLACK,K.paint);
+        for(let i=0;i<4;i++){
+          const u=[0,1,0,-1][i], v=[1,0,-1,0][i];
+          const p=(x,y,r)=>[u*r+v*x,g+y,v*r-u*x];
+          const wall=[[-.56,.12],[.56,.12],[.56,2.15],[-.56,2.15]];
+          M.face(wall.map(([x,y])=>p(x,y,.56)),c,K.moulded,[0,0,h],[u,0,v],wall);
+          M.face([p(-.62,2.12,.62),p(.62,2.12,.62),p(.62,2.2,.62),p(-.62,2.2,.62)],white,K.paint,undefined,[u,0,v]);
+          M.face([p(-.62,2.2,.62),p(.62,2.2,.62),p(.44,2.34,.44),p(-.44,2.34,.44)],white,K.paint,undefined,[u,1,v]);
+        }
+        M.face([[-.44,g+2.34,-.44],[.44,g+2.34,-.44],[.44,g+2.34,.44],[-.44,g+2.34,.44]],white,K.paint,undefined,[0,1,0]);
+        front(-.43,.43,.15,2.058,.564,trim);
+        M.box(-.405,.405,g+.175,g+2.035,.565,.591,tone(c,1.13),K.paint);
+        const door=[[-.39,.19],[.39,.19],[.39,2.02],[-.39,2.02]];
+        M.face(door.map(([x,y])=>[x,g+y,.594]),tone(c,1.13),K.moulded,[0,0,h+2],[0,0,1],door);
+        for(const y of [.33,1,1.78]) front(-.46,-.354,y,y+.096,.6,GALV,K.steel);
+        front(.21,.358,.96,1.29,.598,trim);
+        M.box(.261,.309,g+.99,g+1.17,.596,.657,BLACK,K.paint);
+        front(.239,.327,1.21,1.262,.602,h<.24?[.84,.07,.04]:[.25,.81,.32]);
+        // A white WC plate with a dark pictogram.
+        front(-.112,.112,1.49,1.77,.6,white);
+        front(-.026,.026,1.683,1.738,.603,IRON);
+        front(-.064,.064,1.592,1.67,.603,IRON);
+        for(const x of [-.029,.029]) front(x-.018,x+.018,1.52,1.6,.603,IRON);
+        roll(M,[-.4,g+1.3,-.605],[-.4,g+2.53,-.605],.045,.056,5,BLACK,K.paint,undefined,2);
+
+      },
       /** A builder's skip, and what has been thrown into it. */
       skip(M, h) { const g = M.drop(0, 0), c = pick([[.85, .65, .08], [.12, .35, .5], [.5, .14, .1], [.2, .4, .25]], h), L = 1.75, l = 1.1, W = .85, T = 1.15, y0 = g + .1, dk = tone(c, .55);
         for (const s of [-1, 1]) { M.face([[-l, y0, s * W], [l, y0, s * W], [L, g + T, s * W], [-L, g + T, s * W]], c, K.paint, [0, .3, 1.5], [0, 0, s]); M.face([[-l, y0, s * (W - .03)], [l, y0, s * (W - .03)], [L, g + T, s * (W - .03)], [-L, g + T, s * (W - .03)]], dk, K.paint, [0, .1, 1], [0, 0, -s]); M.face([[s * l, y0, -W], [s * l, y0, W], [s * L, g + T, W], [s * L, g + T, -W]], c, K.paint, [0, .3, 1], [s, -.5, 0]); M.face([[s * (l - .03), y0, -W], [s * (l - .03), y0, W], [s * (L - .03), g + T, W], [s * (L - .03), g + T, -W]], dk, K.paint, [0, .1, 1], [-s, .5, 0]); M.bar([-L, g + T, s * W], [L, g + T, s * W], .07, tone(c, .8), K.paint); M.bar([s * L, g + T, -W], [s * L, g + T, W], .07, tone(c, .8), K.paint); for (const x of [-.9, .9]) M.box(x - .06, x + .06, g + .62, g + .82, s > 0 ? W : -W - .07, s > 0 ? W + .07 : -W, dk, K.paint); }
@@ -626,6 +669,11 @@
           shell(M,g+1.33,1.4,1.48,.075,.06,tone(paint,1.14),-.36);
           box(0,.774,1.42,1.33,.027,.95,IRON,rubber);
           box(0,.86,1.41,.62,.18,.65,IRON,steel);
+          for(let j=0;j<4;j++) box(-.21+.14*j,.96,1.41,.055,.04,.51,GALV,steel);
+          for(const s of sides) {
+            bar([s*.53,.79,1.87],[s*.53,1.59,1.38],.023,IRON);
+            box(.821*s,.84,-.35,.147,.105,.217,paint);
+          }
           box(0,1.239,1.11,1.42,.048,1.04,tone(paint,.81),enamel,0,-1.05);
           for(let i=0;i<4;i++) box(0,.539+i*.045,2.009,.827,.02,.045,IRON,steel);
           break;
@@ -686,6 +734,7 @@
           if(bed){
             box(0,.124,0,1.98,.246,1.29,tone(cream,.62),canvas);
             box(0,.381,.033,2.016,.269,1.326,cream,canvas,.098);
+            for(const z of [-.65,.65]) box(0,.473,.033+z,2.01,.016,.017,tone(cream,.64),canvas,.098);
             for(let i=-2;i<=2;i++)for(let j=-1;j<=1;j++)
               turn(i*.34,j*.34,[[.031,.514],[.022,.521]],tone(cream,.61),canvas,6);
             for(let i=0;i<7;i++)box(i*.247-.741,.116,.65,.134,.175,.019,WOOD,timber);
@@ -695,6 +744,9 @@
             for(let i=-1;i<=1;i++){
               box(.513*i,.411-.042*age*(1-Math.abs(i)),.124,.5,.192,.611,tone(cloth,.94+.083*i),canvas,i*.048);
               box(.511*i,.643,-.271,.505,.614,.247,cloth,canvas,0,-.196+i*.082);
+              const sag=.042*age*(1-Math.abs(i));
+              box(.513*i,.476-sag,.432,.49,.016,.018,tone(cloth,1.35),canvas,i*.048);
+              for(const s of sides) box(.513*i+s*.114,.691,-.13,.034,.036,.025,tone(cloth,.43),canvas);
               for(const x of [-.114,.114])turn(.513*i+x,.105,[[.019,.507-.042*age*(1-Math.abs(i))],[.016,.51-.042*age*(1-Math.abs(i))]],tone(cloth,.47),canvas,6);
             }
           }
@@ -729,6 +781,12 @@
           for(let j=0;j<3;j++){
             const y=j*.188;
             turn(-.266,0,[[.31,y],[.34,y+.043],[.34,y+.147],[.301,y+.192],[.169,y+.19],[.16,y+.023]],BLACK,rubber);
+            for(let i=0;i<10;i++){
+              const a=i*TAU/10+j*.19;
+              const tread=(u,v)=>[-.266+.341*Math.cos(a+u),y+v,.341*Math.sin(a+u)];
+              panel([tread(-.065,.045),tread(.012,.045),tread(.065,.143),tread(-.012,.143)],
+                tone(BLACK,1.65),rubber,[Math.cos(a),0,Math.sin(a)]);
+            }
             turn(-.266,0,[[.16,y+.123],[.163,y+.142],[.077,y+.138]],GALV,steel);
           }
           wheel(M,pt(.373,.328,.127),[.7,.714],.328,.188,14,IRON);
@@ -763,20 +821,31 @@
           turn(.34,0,[[.033,.295],[.033,.303]],IRON,steel);
           tube(M,[pt(.34,.28,-.179),pt(.34,.45,-.179),pt(.34,.45,-.02)],.021,6,GALV);
           break;
-        case 'drumPair':
+        case 'drumPair': {
           turn(-.239,0,[[.29,0],[.29,.87]],paint);
           for(const y of [.012,.285,.581,.866])turn(-.239,0,[[.302,y],[.302,y+.025]],tone(paint,.76));
+          // A peeling hazard diamond follows the tangent of the drum.
+          const diamond=(r,z,c)=>panel([[-.239,.432+r,z],[-.239+r,.432,z],[-.239,.432-r,z],[-.239-r,.432,z]],c,canvas,[0,0,1]);
+          diamond(.125,.293,cream);
+          diamond(.103,.296,[.86,.25,.035]);
+          box(-.239,.454,.3,.019,.071,.006,BLACK,rubber);
+          box(-.239,.389,.3,.02,.02,.006,BLACK,rubber);
           turn(-.08,0,[[.041,.89],[.041,.919]],IRON,steel);
           turn(.355,0,[[.128,0],[.128,.053],[.168,.12],[.168,.354],[.102,.439],[.057,.451]],cream);
           turn(.355,0,[[.026,.449],[.026,.522]],IRON,steel);
           ring(.355,.539,0,.088,.012,cream,enamel);
           for(const s of sides)bar([.355+s*.085,.414,0],[.355+s*.085,.54,0],.019,cream,enamel);
           break;
+        }
         case 'blueTarp': {
           box(0,.373,0,1.38,.74,.96,WOOD,timber);
           const fold=(i,j)=>[(i-4)*.229,[.035,.73,.805,.752,.04][j]+.077*hash(h,i,j),[.79,.534,0,-.56,-.78][j]+.045*Math.sin(i*3)];
           for(let i=0;i<8;i++)for(let j=0;j<4;j++)if(!(j===0&&i===5)){
             panel([fold(i,j),fold(i+1,j),fold(i+1,j+1),fold(i,j+1)],tone([.055,.297,.67],.66+.45*hash(h,i)),canvas,[0,1,2-j]);
+          }
+          for(const i of [1,7]) for(let j=0;j<4;j++){
+            const rope=j=>fold(i,j).map((v,k)=>k===1?v+.021:v);
+            bar(rope(j),rope(j+1),.021,cream,canvas);
           }
           for(const s of sides)box(s*.721,.071,.78,.31,.14,.165,CONC,K.concrete);
           break;

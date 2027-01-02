@@ -296,6 +296,7 @@
   function treeOptions(sel) {
     const all = allTrees(), groups = new Map([['Acadian forest', []], ...TREE_GROUPS.map((g) => [g[1], []])]);
     for (const [k, p] of Object.entries(all)) { const m = VT.speciesMeta ? VT.speciesMeta(k) : { builtin: true }, g = m.builtin ? 'Acadian forest' : (TREE_GROUPS.find((q) => q[0] && (' ' + m.regions + ' ').includes(' ' + q[0] + ' ')) || TREE_GROUPS[TREE_GROUPS.length - 1])[1]; groups.get(g).push([k, p]); }
+    groups.set('Garden plants', Object.entries(window.VegGarden?.presets || {}));
     return [...groups].filter(([, l]) => l.length).map(([g, l]) => `<optgroup label="${esc(g)}">` + (g === 'Acadian forest' ? l : l.sort((a, b) => a[1].name.localeCompare(b[1].name))).map(([k, p]) => `<option value="${k}"${k === sel ? ' selected' : ''}>${esc(p.name)}</option>`).join('') + '</optgroup>').join('');
   }
   function optionList(obj, sel) { return Object.entries(obj).map(([k, v]) => `<option value="${k}"${k === sel ? ' selected' : ''}>${esc(v.name || v)}</option>`).join(''); }
@@ -483,17 +484,17 @@
   /* ---- the library pane: every species the engine grows and every definition saved, to search, filter and choose from. The list and
    * its pictures are the Asset Library's own (assetlib.js: one catalogue, one cache of thumbnails, one queue that draws them). */
   let libAll = [], libOn = false, thumbsOn = false, libTimer = 0, favs = new Set();
-  const metaOf = (id) => { const p = woody(id); if (!p) return null; const m = (VT.speciesMeta && VT.speciesMeta(id)) || {}; return { type: p.type, shrub: !!VT.SHRUB_PRESETS[id], palm: !!p.palm, regions: m.regions, habitats: m.habitats, traits: m.traits, heightM: m.fallbackH || 0 }; };
+  const metaOf = (id) => { const p = woody(id); if (!p) return null; const m = (VT.speciesMeta && VT.speciesMeta(id)) || {}; return { type: p.type, group: p.group, shrub: !!VT.SHRUB_PRESETS[id], palm: !!p.palm, regions: m.regions, habitats: m.habitats, traits: m.traits, heightM: m.fallbackH || 0 }; };
   const currentId = () => (V.spec.defId ? 'def:' + V.spec.defId : (V.spec.kind === 'fern' ? 'fern:' : VT.SHRUB_PRESETS[V.spec.species] ? 'shrub:' : 'tree:') + V.spec.species);
   const currentEntry = () => libAll.find((e) => e.id === currentId()) || libAll.find((e) => !e.mine && e.species === V.spec.species) || null;
   async function loadLibrary(local) {
     const A = AUI(); let entries;
     if (A && !local) { entries = await A.entries(); favs = A.favourites(); }
-    else { entries = window.OzoneAssets ? OzoneAssets.catalogue({ trees: allTrees(), speciesMeta: VT.speciesMeta, shrubs: VT.SHRUB_PRESETS, ferns: VF.FERN_PRESETS, definitions: A ? A.definitions() : [] }) : []; if (A) favs = A.favourites(); }
+    else { entries = window.OzoneAssets ? OzoneAssets.catalogue({ trees: allTrees(), speciesMeta: VT.speciesMeta, shrubs: VT.SHRUB_PRESETS, gardens: window.VegGarden?.presets, ferns: VF.FERN_PRESETS, definitions: A ? A.definitions() : [] }) : []; if (A) favs = A.favourites(); }
     libAll = VL.labEntries(entries, metaOf);
     const fc = VL.facets(libAll), opt = (v, t, sel) => `<option value="${esc(v)}"${v === sel ? ' selected' : ''}>${esc(t)}</option>`;
     if (LF.region && !fc.regions.some((r) => r[0] === LF.region)) LF.region = ''; if (LF.habitat && !fc.habitats.some((r) => r[0] === LF.habitat)) LF.habitat = '';
-    const nKind = { '': libAll.length, tree: (fc.kinds.tree || 0) + (fc.kinds.palm || 0), shrub: fc.kinds.shrub || 0, fern: fc.kinds.fern || 0, palm: fc.kinds.palm || 0, definition: fc.mine };
+    const nKind = { '': libAll.length, tree: (fc.kinds.tree || 0) + (fc.kinds.palm || 0), shrub: fc.kinds.shrub || 0, fern: fc.kinds.fern || 0, palm: fc.kinds.palm || 0, garden: fc.kinds.garden || 0, definition: fc.mine };
     $v('vegLibType').innerHTML = VL.TYPE_FILTERS.filter(([k]) => !k || nKind[k]).map(([k, t]) => opt(k, k ? `${t} (${nKind[k]})` : t, LF.type)).join('');
     $v('vegLibCat').innerHTML = opt('', 'All categories', LF.cat) + fc.cats.map(([k, n]) => opt(k, `${VL.CAT_NAMES[k] || VL.title(k)} (${n})`, LF.cat)).join('');
     $v('vegLibRegion').innerHTML = opt('', 'All regions', LF.region) + fc.regions.map(([k, n]) => opt(k, `${VL.title(k)} (${n})`, LF.region)).join('');
@@ -563,7 +564,9 @@
     $v('vegSpecies').innerHTML = V.spec.kind === 'tree' && !V.spec.shrub ? treeOptions(V.spec.species) : optionList(presets(), V.spec.species);
     $v('vegStage').innerHTML = stages().map((s) => `<option value="${s}"${s === V.spec.stage ? ' selected' : ''}>${stageNames[s]}</option>`).join('');
     $v('vegSeed').value = V.spec.seed; $v('vegHeadSeedNo').textContent = V.spec.seed;
-    const tree = V.spec.kind === 'tree'; $v('vegFormRow').hidden = !tree;
+    const tree = V.spec.kind === 'tree' && !woody(V.spec.species).garden;
+    if (!tree && V.spec.kind === 'tree') V.spec.form = 'forest';
+    $v('vegFormRow').hidden = !tree;
     if (tree) { const fs = VT.formsFor(woody(V.spec.species).type); if (!fs.includes(V.spec.form)) V.spec.form = 'forest'; $v('vegForm').innerHTML = fs.map((f) => `<option value="${f}"${f === V.spec.form ? ' selected' : ''}>${esc(VT.GROWTH_FORMS[f].name)}</option>`).join(''); }
   }
   function schema() {
@@ -641,7 +644,7 @@
       readLevels(); if (preview) { if (LAB.lod === 'hero') sp.lod = 0; else if (LAB.lod !== 'auto') sp.lod = +LAB.lod; sp.lod = Math.min(sp.lod, sp.plant.lods.length - 1); preview.lod = heroOn() ? VegPreview.HERO : sp.lod; preview.setPlant(sp.plant, labMaterial()); }
       const P = sp.plant.params;
       $v('vegStudioTitle').textContent = `${P.name} · ${stageNames[P.stage] || P.stage}${sp.kind === 'tree' && P.form !== 'forest' ? ' · ' + VT.GROWTH_FORMS[P.form].name.toLowerCase() : ''}`;
-      $v('vegSpecStats').textContent = sp.kind === 'tree'
+      $v('vegSpecStats').textContent = sp.kind === 'tree' && !P.garden
         ? `${st.heightM.toFixed(1)} m tall · DBH ${(st.dbhM * 100).toFixed(0)} cm · crown ${st.crownWidthM.toFixed(1)} m wide from ${st.crownBaseM.toFixed(1)} m${st.brokenTop ? ' · broken top' : ''}`
         : `${st.heightM.toFixed(2)} m tall · ${st.spreadM.toFixed(2)} m across${st.fertile ? ' · fertile fronds' : ''}`;
       if (rebuildControls !== false) buildParamControls(); else showSummaries();
@@ -735,12 +738,13 @@
     const row = (k, i, label, hex) => `<div class="ozv-colour"><span>${label}</span><input type="color" value="${hex}" data-pal="${k}.${i}" aria-label="${label}" /><input type="text" class="ozv-hex" value="${hex}" maxlength="7" spellcheck="false" data-pal-hex="${k}.${i}" aria-label="${label} as a hex colour" /></div>`;
     const tile = tree && M0.barkLayer != null ? BARK_NAMES()[M0.barkLayer] : null;
     $v('vegMaterial').innerHTML = `
-      <div class="ozv-field"><span>Season</span><div class="ozv-seg ozv-season" role="radiogroup" aria-label="Season">${['spring', 'summer', 'autumn'].map((s) => `<button role="radio" data-season="${s}" class="${V.settings.season === s ? 'active' : ''}" aria-checked="${V.settings.season === s}">${s[0].toUpperCase() + s.slice(1)}</button>`).join('')}</div></div>
+      <div class="ozv-field" ${sp.plant.params.garden ? 'hidden' : ''}><span>Season</span><div class="ozv-seg ozv-season" role="radiogroup" aria-label="Season">${['spring', 'summer', 'autumn'].map((s) => `<button role="radio" data-season="${s}" class="${V.settings.season === s ? 'active' : ''}" aria-checked="${V.settings.season === s}">${s[0].toUpperCase() + s.slice(1)}</button>`).join('')}</div></div>
       <div class="ozv-sec"><span>Render style</span><small>this viewport</small></div>
       <div class="ozv-styles" role="radiogroup" aria-label="Render style">${VL.STYLES.map((s) => `<button role="radio" data-style="${s.id}" class="${s.id === STYLE.id ? 'active' : ''}" aria-checked="${s.id === STYLE.id}" title="${esc(s.about)}"><span class="ozv-style-pic" style="${s.leaf ? `background:linear-gradient(135deg,${s.leaf[2]} 0 33%,${s.leaf[1]} 33% 66%,${s.leaf[0]} 66%)` : ''}"><img alt="" data-style-img="${s.id}" hidden /></span><span>${s.name}</span></button>`).join('')}</div>
       ${st.leaf ? `<div class="ozv-palette"><div class="ozv-sec"><span>Foliage palette</span><button id="vegPalReset">Reset</button></div>${row('leaf', 0, 'Shadows', pal('leaf')[0])}${row('leaf', 1, 'Midtones', pal('leaf')[1])}${row('leaf', 2, 'Lights', pal('leaf')[2])}
         <div class="ozv-sec"><span>Bark palette</span></div>${row('bark', 0, 'Shadows', pal('bark')[0])}${row('bark', 1, 'Midtones', pal('bark')[1])}${row('bark', 2, 'Lights', pal('bark')[2])}
         <p class="ozv-note">${esc(st.about)} A style is how this viewport draws the plant, and is kept with a saved definition; the landscape draws the plant in its own colours.</p></div>`
+      : sp.plant.params.garden ? `<p class="ozv-note">Fruit, flowers and foliage use the colours of the city garden. These colours are included in the .glb.</p>`
       : `<div class="ozv-sec"><span>Colours</span>${o.leafA || o.leafB || o.bark ? '<button id="vegMatReset">Reset</button>' : '<small>viewport and .glb</small>'}</div>
         <div class="ozv-colour"><span>${tree ? 'Foliage, shaded' : 'Frond, base'}</span><input type="color" value="${o.leafA || hexOf(M0.leafA)}" data-mat="leafA" aria-label="Foliage colour A" /><input type="text" class="ozv-hex" value="${o.leafA || hexOf(M0.leafA)}" maxlength="7" spellcheck="false" data-mat-hex="leafA" aria-label="Foliage colour A as a hex colour" /></div>
         <div class="ozv-colour"><span>${tree ? 'Foliage, lit' : 'Frond, tip'}</span><input type="color" value="${o.leafB || hexOf(M0.leafB)}" data-mat="leafB" aria-label="Foliage colour B" /><input type="text" class="ozv-hex" value="${o.leafB || hexOf(M0.leafB)}" maxlength="7" spellcheck="false" data-mat-hex="leafB" aria-label="Foliage colour B as a hex colour" /></div>
@@ -785,7 +789,7 @@
   /* The Scene tab: what planting this specimen takes. In a project, ADD TO TERRAIN; in the Lab, where there is no terrain, the way into Studio. */
   function showScene() {
     const sp = V.spec, pl = sp.plant; if (!pl) return; const st = pl.stats, P = pl.params, n = VL.groupFields(schema()).reduce((a, [, fs]) => a + VL.changedIn(fs, sp.params), 0), w = st.crownWidthM != null ? st.crownWidthM : st.spreadM;
-    const rows = [['Species', P.name], ['Growth stage', stageNames[P.stage] || P.stage], sp.kind === 'tree' ? ['Growth form', VT.GROWTH_FORMS[P.form] ? VT.GROWTH_FORMS[P.form].name : P.form] : null, ['Seed', String(sp.seed)], ['Controls changed', n ? String(n) : 'none: the species as it comes'],
+    const rows = [['Species', P.name], ['Growth stage', stageNames[P.stage] || P.stage], sp.kind === 'tree' && !P.garden ? ['Growth form', VT.GROWTH_FORMS[P.form] ? VT.GROWTH_FORMS[P.form].name : P.form] : null, ['Seed', String(sp.seed)], ['Controls changed', n ? String(n) : 'none: the species as it comes'],
       ['Height', st.heightM.toFixed(st.heightM < 3 ? 2 : 1) + ' m'], w != null ? ['Footprint', `${w.toFixed(1)} m across · ${(Math.PI * w * w / 4).toFixed(w < 3 ? 2 : 0)} m²`] : null, sp.defName ? ['Definition', sp.defName] : null,
       V.engine && !document.body.dataset.lab ? ['On this terrain', `${V.engine.edits.count} edit${V.engine.edits.count === 1 ? '' : 's'} kept`] : null].filter(Boolean);
     $v('vegSceneFacts').innerHTML = rows.map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('');
@@ -819,7 +823,7 @@
     const cell = (ic, v, label, title) => `<span${title ? ` title="${esc(title)}"` : ''}>${ic ? IC[ic] : ''}<b>${v}</b>${label ? ' ' + label : ''}</span>`;
     $v('vegStatus').innerHTML = `<span class="ozv-live"><i></i>${document.body.dataset.lab ? 'Lab' : 'Plant Studio'}</span>`
       + cell('triangle', Math.round(hero ? pl.heroTriangles : pl.triangles[lod]).toLocaleString(), 'tris', 'Triangles at the level of detail shown')
-      + (tree ? (hero ? cell('leaf', (st.leaves || 0).toLocaleString(), 'leaves', 'Individual leaves and shoots at hero detail') : cell('leaf', (st.cards || 0).toLocaleString(), 'sprays', 'Foliage sprays (textured cards) at full detail')) + cell('branch', (st.branches || 0).toLocaleString(), 'branches', 'Branches grown') : cell('leaf', String(st.fronds), 'fronds', 'Fronds') + cell('branch', String(st.pinnaPairs), 'pinna pairs', ''))
+      + (pl.params.garden ? cell('leaf', st.spreadM.toFixed(2), 'm across') : tree ? (hero ? cell('leaf', (st.leaves || 0).toLocaleString(), 'leaves', 'Individual leaves and shoots at hero detail') : cell('leaf', (st.cards || 0).toLocaleString(), 'sprays', 'Foliage sprays (textured cards) at full detail')) + cell('branch', (st.branches || 0).toLocaleString(), 'branches', 'Branches grown') : cell('leaf', String(st.fronds), 'fronds', 'Fronds') + cell('branch', String(st.pinnaPairs), 'pinna pairs', ''))
       + cell('drawcall', String(preview ? preview.draws : 1), preview && preview.draws === 1 ? 'draw call' : 'draw calls', 'Draw calls this plant takes in the viewport: itself and its shadow. On a terrain every plant of one species and level is one instanced call.')
       + cell('cube', hero ? 'Hero' : LOD_NAMES[lod] || String(lod), LAB.lod === 'auto' ? 'auto' : 'detail', 'Level of detail shown')
       + `<span class="ozv-right">` + cell('clock', buildMs.toFixed(0), 'ms build', 'Time the last generation took') + `<span class="ozv-ver">engine ${esc(String(VC.ENGINE_VERSION))}</span></span>`;

@@ -54,6 +54,12 @@
       add({ id: 'tree:' + id, name: p.name, latin: p.latin || '', category: 'trees', sub: p.palm ? 'Palm' : cap(p.type), type: 'procedural', lab: 'veglab', species: id, kind: 'tree', tags: [p.type, p.palm ? 'palm' : '', 'procedural', ...(m.regions || '').split(' ')].filter(Boolean), ...(world ? { source: m.source, licence: 'MIT' } : {}),
         about: world ? 'Grown from a seed by the vegetation engine, from a recipe translated from ' + m.source + '. ' + [m.habitats, m.traits].filter(Boolean).join('; ') + '.' : 'Grown from a seed by the vegetation engine, at four growth stages and three levels of detail.' }); }
     for (const [id, p] of Object.entries(S.shrubs || {})) add({ id: 'shrub:' + id, name: p.name, latin: p.latin || '', category: 'shrubs', sub: cap(p.type), type: 'procedural', lab: 'veglab', species: id, kind: 'tree', tags: [p.type, 'procedural', 'shrub'].filter(Boolean), about: 'A woody shrub grown by the tree generator from its own preset.' });
+    for (const [id, p] of Object.entries(S.gardens || {})) add({
+      id: 'tree:' + id, name: p.name, latin: p.latin,
+      category: p.garden === 'fruit' ? 'trees' : ['hedge', 'topiary', 'rose', 'standard', 'flowering'].includes(p.garden) ? 'shrubs' : 'herbs',
+      sub: p.group === 'crop' ? 'Garden crop' : 'Ornamental',
+      type: 'procedural', lab: 'veglab', species: id, kind: 'tree', tags: ['garden', p.group, 'procedural'], height: p.height.mature,
+    });
     for (const [id, p] of Object.entries(S.ferns || {})) add({ id: 'fern:' + id, name: p.name, latin: p.latin || '', category: 'herbs', sub: 'Fern', type: 'procedural', lab: 'veglab', species: id, kind: 'fern', tags: ['fern', 'procedural'], about: 'Fronds grown from a seed, with fertile fronds and seasons.' });
     for (const [id, c] of Object.entries(S.communities || {})) { const sp = new Set(); for (const k of ['canopy', 'understorey', 'ground']) for (const s of Object.keys((c[k] && c[k].species) || {})) sp.add(s);
       add({ id: 'community:' + id, name: c.name, category: 'assemblies', sub: 'Plant community', type: 'assemblage', about: c.description || '', species: [...sp], tags: ['community', ...sp] }); }
@@ -256,7 +262,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
   async function load() {
     if (!fetched) { const get = (u) => fetch(u).then((r) => (r.ok ? r.json() : null)).catch(() => null); fetched = Promise.all([get('library/index.json'), get('structures/index.json')]); }
     const [library, structures] = await fetched, VT = window.VegTrees || {}, L = window.OzoneLithos || {}; await loadModels();
-    entries = A.catalogue({ library, structures, trees: VT.allTrees ? VT.allTrees() : VT.TREE_PRESETS, speciesMeta: VT.speciesMeta, shrubs: VT.SHRUB_PRESETS, ferns: (window.VegFerns || {}).FERN_PRESETS, communities: (window.VegEcology || {}).COMMUNITIES, rocks: (window.OzoneRockGen || {}).KINDS,
+    entries = A.catalogue({ library, structures, trees: VT.allTrees ? VT.allTrees() : VT.TREE_PRESETS, speciesMeta: VT.speciesMeta, shrubs: VT.SHRUB_PRESETS, gardens: window.VegGarden?.presets, ferns: (window.VegFerns || {}).FERN_PRESETS, communities: (window.VegEcology || {}).COMMUNITIES, rocks: (window.OzoneRockGen || {}).KINDS,
       formations: L.PRESETS, boulders: L.BOULDERS, vehicles: (window.OzonePlanetDrive || {}).SPECS, figures: (window.OzoneFigure || {}).FIGURES, skies: (window.OzoneAtmosphere || {}).SKIES, definitions: defs, imported: models, materials: A.materials(G('GROUND_LAYERS')) });
   }
 
@@ -531,7 +537,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.O
     end() { thumbHold = null; if (box.hidden) dropGL(); },
   };
   SH.register({ id: 'assets', name: 'Asset Library', about: 'Every plant, stone, structure, vehicle, sky and community the engine draws — and the plants you have made', group: 'library', icon: 'assets', open: () => open('home') });
-  SH.register({ id: 'veglab', name: 'Vegetation Lab', about: 'Grow a tree, shrub or fern: architecture, foliage, growth stage and levels of detail — and save it to the library', group: 'lab', icon: 'veglab', open: () => openLab() });
+  SH.register({ id: 'veglab', name: 'Vegetation Lab', about: 'Grow a tree, shrub, fern or garden plant: architecture, foliage, growth stage and levels of detail — and save it to the library', group: 'lab', icon: 'veglab', open: () => openLab() });
   window.OzoneAssetsUI = { open, close, openLab, saveDefinition, thumbs, favourites: () => new Set(favs), toggleFavourite, isOpen: () => !box.hidden, definitions: () => defs.slice(), sessionId: (rec) => SESSION.get(rec) || null, recordOf: (glb) => { for (const [r, g] of SESSION) if (g === glb) return r; return null; }, entries: async () => { await load(); return entries.slice(); },
     importModel, models: async () => { await loadModels(); return models.slice(); }, tags: () => JSON.parse(JSON.stringify(utags)), collections: () => JSON.parse(JSON.stringify(colls)) };
 })();

@@ -22,7 +22,12 @@
     const flat = (M, x, z, w, d, a, c, y = .012, curl = .02) => { const g = M.drop(x, z), C = Math.cos(a), S = Math.sin(a), q = (u, v, up) => [x + u * C - v * S, g + y + up, z + u * S + v * C]; M.face([q(-w, -d, 0), q(w, -d, curl), q(w, d, 0), q(-w, d, curl * .6)], c, K.paint, [0, .05, 1], [0, 1, 0]); };
     const cushion = (M, x0, x1, y0, y1, z0, z1, c) => M.box(x0, x1, y0, y1, z0, z1, c, K.paint, [0, .04, 1], true);
     const PLASTIC = [[.9, .9, .88], [.16, .42, .3], [.7, .16, .12], [.2, .3, .6], [.86, .72, .2]], RUST = [.36, .19, .1];
-    const tyre = (M, x, z, y) => { M.turned(x, z, [[.2, y], [.32, y + .03], [.32, y + .17], [.2, y + .2]], 8, [.05, .05, .055], K.paint, [0, .1, 1], false); M.turned(x, z, [[.2, y + .2], [.2, y]], 8, [.03, .03, .03], K.paint, [0, 0, 1], false); };
+    const tyre = (M,x,z,y) => {
+      const dark=[.038,.038,.042], faded=[.086,.081,.078];
+      M.turned(x,z,[[.19,y],[.306,y+.018],[.325,y+.056],[.325,y+.148],[.306,y+.181],[.19,y+.2]],
+        10,[dark,faded,dark,faded,[.065,.062,.061]],K.rubber,undefined,false);
+      M.turned(x,z,[[.19,y+.2],[.19,y]],10,[.019,.019,.022],K.rubber,undefined,false);
+    };
     /** A quarter pipe as wide as 2 × half (along x), its foot at z0 and rising toward −dir·z, of radius R, with a deck behind it. */
     const quarter = (M, half, z0, dir, R, g) => { const n = 7, top = 1.2, at = (i) => { const a = i / n * top; return [z0 - dir * R * Math.sin(a), g + R * (1 - Math.cos(a))]; }, [ze, ye] = at(n), zb = ze - dir * .7, dark = WOOD.map((v) => v * .68);
       for (let i = 0; i < n; i++) { const [za, ya] = at(i), [zc, yc] = at(i + 1), a = (i + .5) / n * top, P = [[-half, ya, za], [half, ya, za], [half, yc, zc], [-half, yc, zc]]; M.face(dir > 0 ? P : P.reverse(), WOOD.map((v) => v * (.9 + .15 * hash(i, half))), K.wood, [0, .15, 1], [0, Math.cos(a), dir * Math.sin(a)]);
@@ -103,10 +108,33 @@
       },
       junkpile(M, h) { const g = M.drop(0, 0), n = 6 + Math.floor(h * 5), COL = [[.55, .1, .1], [.1, .25, .5], [.6, .47, .31], [.2, .22, .22], [.75, .74, .7], [.34, .3, .2], RUST];
         M.turned(0, 0, [[1.25, g - .04], [.95, g + .16], [.5, g + .3], [.05, g + .34]], 9, [.3, .27, .22], K.gravel, [0, 0, 1]); // what it has all sunk into
+        let mattress = false;
         for (let i = 0; i < n; i++) { const a = hash(h, i, 1) * TAU, d = .95 * Math.sqrt(hash(h, i, 2)), x = Math.cos(a) * d, z = Math.sin(a) * d, y = M.drop(x, z) + .3 * (1 - d) + .04, w = .14 + .3 * hash(h, i, 3), e = .1 + .28 * hash(h, i, 4), u = .12 + .3 * hash(h, i, 5), k = hash(h, i, 6);
           if (k < .14) bag(M, x, z, .32, pick([BLACK, [.1, .14, .1], [.86, .85, .8]], hash(h, i, 7)), i); else if (k < .24) tyre(M, x, z, y); else if (k < .32) { M.box(x - .3, x + .3, y, y + .42, z - .06, z + .2, [.09, .09, .1], K.paint, [0, .3, 1]); M.face([[x - .26, y + .05, z + .201], [x + .26, y + .05, z + .201], [x + .26, y + .38, z + .201], [x - .26, y + .38, z + .201]], [.04, .06, .07], K.glass, [0, .7, 1], [0, 0, 1]); }
-          else if (k < .42) M.face([[x - .5, y, z - .9], [x + .5, y, z - .9], [x + .5, y + .5, z + .8], [x - .5, y + .5, z + .8]], [.74, .7, .6], K.paint, [0, .03, 1], [0, .95, -.3]); // a mattress
-          else M.box(x - w, x + w, y - .1, y + e * 1.6, z - u, z + u, pick(COL, hash(h, i, 8)), hash(h, i, 9) < .3 ? K.wood : K.paint, [0, .2, 1]); }
+          else if (k < .42 && !mattress) {
+            mattress = true;
+            // Sagging mattress with contrasting binding and a torn corner.
+            const foot=M.drop(0,-1.16)+.09;
+            const p=(u,v,r=0)=>[x*.35+u,foot+.62*v+r,-1.16+1.68*v];
+            const cloth=[.72,.66,.52], edge=[.45,.39,.28];
+            for(const s of [-1,1]){
+              M.face([p(0,0),p(s*.5,0,.035),p(s*.5,1,.035),p(0,1)],cloth,K.canvas,undefined,[0,1,-.3]);
+              M.face([p(s*.5,0,.035),p(s*.5,0,-.1),p(s*.5,1,-.1),p(s*.5,1,.035)],edge,K.canvas,undefined,[s,0,0]);
+              M.bar(p(s*.49,0,.04),p(s*.49,1,.04),.017,edge,K.canvas);
+            }
+            for(const v of [0,1]) M.face([p(-.5,v,.035),p(0,v),p(.5,v,.035),p(.5,v,-.1),p(-.5,v,-.1)],edge,K.canvas,undefined,[0,0,2*v-1]);
+            M.face([p(.18,.81,.016),p(.47,.71,.04),p(.36,.88,.031)],[.19,.16,.11],K.canvas,undefined,[0,1,-.3]);
+          } else {
+            const c=pick(COL,hash(h,i,8)), wood=hash(h,i,9)<.3, top=y+e*1.6;
+            M.box(x-w,x+w,y-.1,top,z-u,z+u,c,wood?K.wood:K.enamel);
+            // Broken crates, cases with latches and discarded metal cabinets.
+            if(wood) M.bar([x-w,y,z+u],[x+w,top,z+u],.045,WOOD,K.wood);
+            else {
+              M.face([[x-w,top-.08,z+u+.004],[x+w,top-.08,z+u+.004],[x+w,top-.06,z+u+.004],[x-w,top-.06,z+u+.004]],IRON,K.steel);
+              M.box(x-.061,x+.061,top-.102,top-.04,z+u,z+u+.019,GALV,K.steel);
+            }
+          }
+        }
         for (let i = 0; i < 4; i++) { const a = hash(h, i, 11) * TAU; M.bar([Math.cos(a) * .2, g + .2, Math.sin(a) * .2], [Math.cos(a) * 1.1, g + .5 + .7 * hash(h, i, 12), Math.sin(a) * 1.1], .018, i % 2 ? RUST : WOOD, i % 2 ? K.steel : K.wood); }
       },
       tires(M, h) { const g = M.drop(0, 0), n = 2 + Math.floor(h * 6), up = Math.min(n, 2 + Math.floor(hash(h, 2) * 3)); for (let i = 0; i < n; i++) { if (i < up) tyre(M, (hash(h, i) - .5) * .06, (hash(h, i, 1) - .5) * .06, g + i * .2); else { const a = hash(h, i, 3) * TAU, d = .62 + .5 * hash(h, i, 4); tyre(M, Math.cos(a) * d, Math.sin(a) * d, M.drop(Math.cos(a) * d, Math.sin(a) * d)); } } },
